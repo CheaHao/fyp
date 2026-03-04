@@ -1,0 +1,122 @@
+// ─── User ───────────────────────────────────────────────────────────────────
+
+export enum UserRole {
+  CONSUMER = 'consumer',
+  ADMIN = 'admin',
+}
+
+// ─── Jobs ───────────────────────────────────────────────────────────────────
+
+export enum JobStatus {
+  PENDING = 'pending',
+  RUNNING = 'running',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+}
+
+export enum JobType {
+  INGESTION = 'ingestion',
+  FORECAST = 'forecast',
+  ALERT = 'alert',
+  IMPORT = 'import',
+}
+
+export enum TriggerType {
+  SCHEDULED = 'scheduled',
+  MANUAL = 'manual',
+  EVENT = 'event',
+}
+
+// ─── Imports ────────────────────────────────────────────────────────────────
+
+export enum ImportStatus {
+  PENDING = 'pending',
+  PROCESSING = 'processing',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+}
+
+// ─── Alerts ─────────────────────────────────────────────────────────────────
+
+export enum AlertDirection {
+  ABOVE = 'above',
+  BELOW = 'below',
+}
+
+export enum AlertEventStatus {
+  SENT = 'sent',
+  FAILED = 'failed',
+  SUPPRESSED = 'suppressed',
+}
+
+// ─── Cart ───────────────────────────────────────────────────────────────────
+
+export enum CartStatus {
+  ACTIVE = 'active',
+  ARCHIVED = 'archived',
+}
+
+// ─── Spending ───────────────────────────────────────────────────────────────
+
+export enum TransactionSource {
+  MANUAL = 'manual',
+  RECEIPT_SCAN = 'receipt_scan',
+  IMPORT = 'import',
+}
+
+// ─── Pricing ────────────────────────────────────────────────────────────────
+
+export enum PriceSource {
+  SCRAPE = 'scrape',
+  OPENDOSM = 'opendosm',
+  MANUAL = 'manual',
+}
+
+// ─── Device Tokens ──────────────────────────────────────────────────────────
+
+export enum Platform {
+  IOS = 'ios',
+  ANDROID = 'android',
+  WEB = 'web',
+}
+
+export enum AppEnv {
+  PRODUCTION = 'production',
+  DEVELOPMENT = 'development',
+}
+
+// ─── Common Response Types ──────────────────────────────────────────────────
+
+export interface ApiResponse<T> {
+  data: T;
+  meta: {
+    timestamp: string;
+  };
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    timestamp: string;
+  };
+}
+
+export interface ApiErrorResponse {
+  statusCode: number;
+  message: string;
+  error: string;
+  timestamp: string;
+  path: string;
+}
+
+// ─── Health ─────────────────────────────────────────────────────────────────
+
+export interface HealthStatus {
+  status: 'ok' | 'degraded' | 'down';
+  db: boolean;
+  redis: boolean;
+  uptime: number;
+}

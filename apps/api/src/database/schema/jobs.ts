@@ -1,0 +1,58 @@
+import { pgTable, uuid, varchar, text, integer, timestamp, pgEnum } from 'drizzle-orm/pg-core';
+import { users } from './users';
+
+// ─── Enums ──────────────────────────────────────────────────────────────────
+
+export const jobStatusEnum = pgEnum('job_status', ['pending', 'running', 'completed', 'failed']);
+
+export const importStatusEnum = pgEnum('import_status', [
+  'pending',
+  'processing',
+  'completed',
+  'failed',
+]);
+
+// ─── Job Runs ───────────────────────────────────────────────────────────────
+
+export const jobRuns = pgTable('job_runs', {
+  jobRunId: uuid('job_run_id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').references(() => users.userId, {
+    onDelete: 'set null',
+  }),
+  jobName: varchar('job_name', { length: 255 }).notNull(),
+  jobType: varchar('job_type', { length: 50 }).notNull(),
+  triggerType: varchar('trigger_type', { length: 50 }).notNull(),
+  queueName: varchar('queue_name', { length: 100 }).notNull(),
+  attemptNumber: integer('attempt_number').notNull().default(1),
+  status: jobStatusEnum('status').notNull().default('pending'),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  durationMs: integer('duration_ms'),
+  errorSummary: text('error_summary'),
+  errorStack: text('error_stack'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── OpenDOSM Imports ───────────────────────────────────────────────────────
+
+export const opendosmImports = pgTable('opendosm_imports', {
+  opendosmImportId: uuid('opendosm_import_id').primaryKey().defaultRandom(),
+  jobRunId: uuid('job_run_id').references(() => jobRuns.jobRunId, {
+    onDelete: 'set null',
+  }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.userId, { onDelete: 'cascade' }),
+  filePath: text('file_path').notNull(),
+  fileName: varchar('file_name', { length: 255 }).notNull(),
+  datasetVersion: varchar('dataset_version', { length: 100 }),
+  status: importStatusEnum('status').notNull().default('pending'),
+  rowsRead: integer('rows_read'),
+  rowsLoaded: integer('rows_loaded'),
+  rowsRejected: integer('rows_rejected'),
+  uploadedAt: timestamp('uploaded_at', { withTimezone: true }).notNull().defaultNow(),
+  startedAt: timestamp('started_at', { withTimezone: true }),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  errorSummary: text('error_summary'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

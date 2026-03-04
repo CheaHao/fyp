@@ -1,0 +1,17 @@
+// Barrel export for all database schema tables, enums, and relations.
+// Each domain file exports its table definitions.
+// Relations are defined in relations.ts to avoid circular imports.
+
+// ─── Domain Schemas ─────────────────────────────────────────────────────────
+export * from './users';
+export * from './products';
+export * from './retailers';
+export * from './pricing';
+export * from './carts';
+export * from './alerts';
+export * from './spending';
+export * from './aid';
+export * from './jobs';
+
+// ─── Relations ──────────────────────────────────────────────────────────────
+export * from './relations';

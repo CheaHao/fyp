@@ -1,0 +1,28 @@
+{
+  "name": "valuetrack",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Malaysian consumer price tracking platform",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "lint": "turbo run lint",
+    "lint:fix": "turbo run lint:fix",
+    "db:generate": "pnpm --filter @valuetrack/api run db:generate",
+    "db:migrate": "pnpm --filter @valuetrack/api run db:migrate",
+    "db:push": "pnpm --filter @valuetrack/api run db:push",
+    "db:studio": "pnpm --filter @valuetrack/api run db:studio",
+    "clean": "turbo run clean && rimraf node_modules"
+  },
+  "devDependencies": {
+    "turbo": "^2",
+    "rimraf": "^6"
+  },
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

@@ -1,0 +1,40 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { BullModule } from '@nestjs/bullmq';
+import { validateEnv } from '@valuetrack/config';
+import { DatabaseModule } from './database/database.module';
+import { HealthModule } from './modules/health/health.module';
+import { UsersModule } from './modules/users/users.module';
+import { ProductsModule } from './modules/products/products.module';
+import { RetailersModule } from './modules/retailers/retailers.module';
+
+@Module({
+  imports: [
+    // Global config — validates env vars at startup
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: (config) => validateEnv(config),
+    }),
+
+    // Database (Drizzle ORM + PostgreSQL)
+    DatabaseModule,
+
+    // BullMQ (Redis job queues)
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        connection: {
+          url: configService.getOrThrow<string>('REDIS_URL'),
+        },
+      }),
+    }),
+
+    // Feature modules
+    HealthModule,
+    UsersModule,
+    ProductsModule,
+    RetailersModule,
+  ],
+})
+export class AppModule {}
