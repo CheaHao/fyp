@@ -1,0 +1,151 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { ImportsController } from './imports.controller';
+import { ImportsService } from '../services/imports.service';
+
+describe('ImportsController', () => {
+  let controller: ImportsController;
+  let service: jest.Mocked<ImportsService>;
+
+  const importId = '550e8400-e29b-41d4-a716-446655440010';
+  const userId = '550e8400-e29b-41d4-a716-446655440002';
+
+  const mockResponseDto = {
+    opendosmImportId: importId,
+    jobRunId: null,
+    userId,
+    filePath: '/data/opendosm/cpi-2026-01.csv',
+    fileName: 'cpi-2026-01.csv',
+    datasetVersion: '2026-01',
+    status: 'pending',
+    rowsRead: null,
+    rowsLoaded: null,
+    rowsRejected: null,
+    uploadedAt: new Date('2026-01-15T10:00:00Z'),
+    startedAt: null,
+    finishedAt: null,
+    errorSummary: null,
+    createdAt: new Date('2026-01-15T10:00:00Z'),
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [ImportsController],
+      providers: [
+        {
+          provide: ImportsService,
+          useValue: {
+            create: jest.fn(),
+            findAll: jest.fn(),
+            findById: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn(),
+          },
+        },
+      ],
+    }).compile();
+
+    controller = module.get<ImportsController>(ImportsController);
+    service = module.get(ImportsService) as jest.Mocked<ImportsService>;
+  });
+
+  // ─── create ────────────────────────────────────────────────────────────────
+
+  describe('create', () => {
+    it('should create an import', async () => {
+      service.create.mockResolvedValue(mockResponseDto as any);
+
+      const result = await controller.create(userId, {
+        filePath: '/data/opendosm/cpi-2026-01.csv',
+        fileName: 'cpi-2026-01.csv',
+        datasetVersion: '2026-01',
+      });
+
+      expect(result).toEqual(mockResponseDto);
+      expect(service.create).toHaveBeenCalledWith(userId, {
+        filePath: '/data/opendosm/cpi-2026-01.csv',
+        fileName: 'cpi-2026-01.csv',
+        datasetVersion: '2026-01',
+      });
+    });
+  });
+
+  // ─── findAll ───────────────────────────────────────────────────────────────
+
+  describe('findAll', () => {
+    it('should return paginated imports', async () => {
+      const paged = { data: [mockResponseDto], total: 1, page: 1, limit: 20 };
+      service.findAll.mockResolvedValue(paged as any);
+
+      const result = await controller.findAll();
+
+      expect(result).toEqual(paged);
+      expect(service.findAll).toHaveBeenCalledWith({
+        status: undefined,
+        page: 1,
+        limit: 20,
+      });
+    });
+
+    it('should parse page and limit from strings', async () => {
+      service.findAll.mockResolvedValue({ data: [], total: 0, page: 3, limit: 5 } as any);
+
+      await controller.findAll(undefined, '3', '5');
+
+      expect(service.findAll).toHaveBeenCalledWith({
+        status: undefined,
+        page: 3,
+        limit: 5,
+      });
+    });
+
+    it('should pass status filter', async () => {
+      service.findAll.mockResolvedValue({ data: [], total: 0, page: 1, limit: 20 } as any);
+
+      await controller.findAll('failed');
+
+      expect(service.findAll).toHaveBeenCalledWith({
+        status: 'failed',
+        page: 1,
+        limit: 20,
+      });
+    });
+  });
+
+  // ─── findOne ───────────────────────────────────────────────────────────────
+
+  describe('findOne', () => {
+    it('should return a single import', async () => {
+      service.findById.mockResolvedValue(mockResponseDto as any);
+
+      const result = await controller.findOne(importId);
+
+      expect(result).toEqual(mockResponseDto);
+      expect(service.findById).toHaveBeenCalledWith(importId);
+    });
+  });
+
+  // ─── update ────────────────────────────────────────────────────────────────
+
+  describe('update', () => {
+    it('should update an import', async () => {
+      const updated = { ...mockResponseDto, status: 'completed' };
+      service.update.mockResolvedValue(updated as any);
+
+      const result = await controller.update(importId, { status: 'completed' as any });
+
+      expect(result.status).toBe('completed');
+      expect(service.update).toHaveBeenCalledWith(importId, { status: 'completed' });
+    });
+  });
+
+  // ─── remove ────────────────────────────────────────────────────────────────
+
+  describe('remove', () => {
+    it('should delete an import', async () => {
+      service.delete.mockResolvedValue(undefined);
+
+      await expect(controller.remove(importId)).resolves.toBeUndefined();
+      expect(service.delete).toHaveBeenCalledWith(importId);
+    });
+  });
+});

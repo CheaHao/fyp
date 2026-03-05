@@ -1,6 +1,6 @@
 # ValueTrack — API Modules Reference
 
-> **Last updated**: 2026-03-05 | **Phase**: 9 — Alerts Module
+> **Last updated**: 2026-03-05 | **Phase**: 10 — Jobs & Imports Modules
 
 ## Module Overview
 
@@ -17,8 +17,8 @@
 | Spending  | **Phase 7** ✅ | Spending transaction tracking & analytics     |
 | Aid       | **Phase 8** ✅ | Government aid program eligibility            |
 | Alerts    | **Phase 9** ✅ | Price alert rules CRUD, event history         |
-| Jobs      | Phase 10       | Job run tracking, admin operations            |
-| Imports   | Phase 10       | OpenDOSM CSV upload and import                |
+| Jobs      | **Phase 10** ✅ | Admin-only job run tracking (read-only)       |
+| Imports   | **Phase 10** ✅ | Admin-only OpenDOSM import record CRUD        |
 
 ## Base URL
 
@@ -1858,6 +1858,176 @@ Full-text search across products with optional filters, sorting, and pagination.
 - Sort by `relevance` uses `ts_rank` descending
 - Products without prices show `cheapestPrice: null`, `retailerCount: 0`
 - The `ISearchEngine` interface allows swapping PostgreSQL FTS for Meilisearch (ADR-004)
+
+---
+
+## Jobs Module (Phase 10)
+
+> **Admin-only, read-only** — Workers create/update job runs in Phase 11.
+
+### `GET /jobs`
+
+List all job runs with optional filters. Admin only.
+
+**Query Parameters**:
+
+| Param       | Type   | Required | Description                                    |
+| ----------- | ------ | -------- | ---------------------------------------------- |
+| status      | string | No       | Filter by status: `pending`, `running`, `completed`, `failed` |
+| jobType     | string | No       | Filter by job type: `ingestion`, `forecast`, `alert`, `import` |
+| triggerType | string | No       | Filter by trigger: `scheduled`, `manual`, `event` |
+| page        | number | No       | Page number (default: 1)                       |
+| limit       | number | No       | Items per page (default: 20)                   |
+
+**Response** `200 OK`:
+
+```json
+{
+  "data": [
+    {
+      "jobRunId": "550e8400-...",
+      "userId": "550e8400-...",
+      "jobName": "ingest-opendosm",
+      "jobType": "ingestion",
+      "triggerType": "scheduled",
+      "queueName": "ingestion",
+      "attemptNumber": 1,
+      "status": "completed",
+      "startedAt": "2026-01-01T00:00:00.000Z",
+      "finishedAt": "2026-01-01T00:05:00.000Z",
+      "durationMs": 300000,
+      "errorSummary": null,
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "total": 50,
+  "page": 1,
+  "limit": 20
+}
+```
+
+---
+
+### `GET /jobs/:id`
+
+Get a single job run by ID. Admin only.
+
+**Response** `200 OK`: Single `JobRunResponseDto` object (same shape as list item above).
+
+**Error** `404`: Job run not found.
+
+---
+
+## Imports Module (Phase 10)
+
+> **Admin-only** — Tracks OpenDOSM import records. No file upload yet (Phase 11b).
+
+### `POST /imports`
+
+Create a new import record. Admin only. Sets `userId` from JWT.
+
+**Request Body**:
+
+```json
+{
+  "filePath": "/data/opendosm/cpi-2026-01.csv",
+  "fileName": "cpi-2026-01.csv",
+  "datasetVersion": "2026-01"
+}
+```
+
+| Field          | Type   | Required | Description               |
+| -------------- | ------ | -------- | ------------------------- |
+| filePath       | string | Yes      | Path to the CSV file      |
+| fileName       | string | Yes      | Original file name        |
+| datasetVersion | string | No       | Version tag for dataset   |
+
+**Response** `201 Created`: `OpendosmImportResponseDto`.
+
+---
+
+### `GET /imports`
+
+List all import records. Admin only.
+
+**Query Parameters**:
+
+| Param  | Type   | Required | Description                                          |
+| ------ | ------ | -------- | ---------------------------------------------------- |
+| status | string | No       | Filter: `pending`, `processing`, `completed`, `failed` |
+| page   | number | No       | Page number (default: 1)                             |
+| limit  | number | No       | Items per page (default: 20)                         |
+
+**Response** `200 OK`:
+
+```json
+{
+  "data": [
+    {
+      "opendosmImportId": "550e8400-...",
+      "jobRunId": null,
+      "userId": "550e8400-...",
+      "filePath": "/data/opendosm/cpi-2026-01.csv",
+      "fileName": "cpi-2026-01.csv",
+      "datasetVersion": "2026-01",
+      "status": "pending",
+      "rowsRead": null,
+      "rowsLoaded": null,
+      "rowsRejected": null,
+      "uploadedAt": "2026-01-15T10:00:00.000Z",
+      "startedAt": null,
+      "finishedAt": null,
+      "errorSummary": null,
+      "createdAt": "2026-01-15T10:00:00.000Z"
+    }
+  ],
+  "total": 12,
+  "page": 1,
+  "limit": 20
+}
+```
+
+---
+
+### `GET /imports/:id`
+
+Get a single import by ID. Admin only.
+
+**Response** `200 OK`: Single `OpendosmImportResponseDto`.
+
+**Error** `404`: Import not found.
+
+---
+
+### `PATCH /imports/:id`
+
+Update an import record. Admin only.
+
+**Request Body** (all optional):
+
+```json
+{
+  "status": "completed",
+  "rowsRead": 500,
+  "rowsLoaded": 498,
+  "rowsRejected": 2,
+  "errorSummary": null
+}
+```
+
+**Response** `200 OK`: Updated `OpendosmImportResponseDto`.
+
+**Error** `404`: Import not found.
+
+---
+
+### `DELETE /imports/:id`
+
+Delete an import record. Admin only.
+
+**Response** `204 No Content`.
+
+**Error** `404`: Import not found.
 
 ---
 

@@ -13,6 +13,8 @@ import { SearchModule } from './modules/search/search.module';
 import { SpendingModule } from './modules/spending/spending.module';
 import { AidModule } from './modules/aid/aid.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
+import { JobsModule } from './modules/jobs/jobs.module';
+import { ImportsModule } from './modules/imports/imports.module';
 
 @Module({
   imports: [
@@ -47,6 +49,8 @@ import { AlertsModule } from './modules/alerts/alerts.module';
     SpendingModule,
     AidModule,
     AlertsModule,
+    JobsModule,
+    ImportsModule,
   ],
 })
 export class AppModule {}

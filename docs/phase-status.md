@@ -1,7 +1,7 @@
 # ValueTrack — Phase Status Tracker
 
 > **Last updated**: 2026-03-05
-> **Current phase**: 9 — Alerts Module (completed)
+> **Current phase**: 10 — Jobs & Imports Modules (completed)
 
 ## Phase Overview
 
@@ -16,7 +16,7 @@
 | **7**   | Spending Module                           | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **8**   | Aid Module                                | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
 | **9**   | Alerts Module                             | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
-| **10**  | Jobs & Admin Module                       | ⚪ Not Started | —          | —          |
+| **10**  | Jobs & Imports Modules                    | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
 | **11a** | BullMQ Worker Infrastructure              | ⚪ Not Started | —          | —          |
 | **11b** | OpenDOSM CSV Import Worker                | ⚪ Not Started | —          | —          |
 | **11c** | Ingestion Worker (Scraper)                | ⚪ Not Started | —          | —          |
@@ -199,6 +199,65 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 | 2026-05-03 | Phase 7 | Spending module: CRUD + full analytics (monthly, category, store, trends), nested items, user-scoped + admin override, Redis caching (300s TTL), raw SQL CTEs, 4 spec files, 34 total suites, 292 tests |
 | 2026-03-05 | Phase 8 | Aid module: AidSource enum, unique constraints + migration, CRUD + eligibility (products/supermarkets), Redis caching, 4 spec files, 38 total suites, 339 tests |
 | 2026-03-05 | Phase 9 | Alerts module: Alert rules CRUD (user-scoped + admin read-all), read-only alert events per rule, product validation, max 10 rules/user limit (422), ownership + admin bypass, 4 spec files, 42 total suites, 378 tests |
+| 2026-03-05 | Phase 10 | Jobs & Imports modules: Admin-only read-only job runs (list/get with status/jobType/triggerType filters), OpenDOSM imports CRUD (admin-only, no file upload yet), 4 spec files, 46 total suites, 409 tests |
+
+---
+
+## Phase 10: Jobs & Imports Modules
+
+### Deliverables
+
+| Task                                                                                       | Status       |
+| ------------------------------------------------------------------------------------------ | ------------ |
+| Job interfaces (JobRun, NewJobRun from Drizzle schema)                                     | 🟢 Completed |
+| Import interfaces (OpendosmImport, NewOpendosmImport from Drizzle schema)                  | 🟢 Completed |
+| Job DTOs (JobRunResponseDto, JobRunsQueryDto with status/jobType/triggerType filters)       | 🟢 Completed |
+| Import DTOs (Create/Update/Response + ImportsQueryDto with status filter)                   | 🟢 Completed |
+| JobRunsRepository (findById, findAll with dynamic WHERE + pagination)                      | 🟢 Completed |
+| OpendosmImportsRepository (full CRUD with status filter + pagination)                      | 🟢 Completed |
+| JobsService (read-only: findAll, findById with NotFoundException)                          | 🟢 Completed |
+| ImportsService (full CRUD: create, findAll, findById, update, delete)                      | 🟢 Completed |
+| JobsController (2 endpoints: GET /jobs, GET /jobs/:id — admin-only)                        | 🟢 Completed |
+| ImportsController (5 endpoints: POST/GET/GET/:id/PATCH/:id/DELETE/:id — admin-only)        | 🟢 Completed |
+| JobsModule + ImportsModule registered in AppModule                                         | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+
+### Test Results (Phase 10)
+
+```
+Test Suites: 46 total (4 new specs + 42 existing)
+Tests:       409 passed
+New Specs:   jobs.service.spec.ts, jobs.controller.spec.ts,
+             imports.service.spec.ts, imports.controller.spec.ts
+```
+
+### Files Created
+
+| Module  | Layer        | Files                                                    |
+| ------- | ------------ | -------------------------------------------------------- |
+| Jobs    | Interfaces   | `job.interface.ts` (JobRun, NewJobRun)                    |
+| Jobs    | DTOs         | `job.dto.ts` (JobRunResponseDto, JobRunsQueryDto)         |
+| Jobs    | Repositories | `job-runs.repository.ts`                                  |
+| Jobs    | Services     | `jobs.service.ts`                                         |
+| Jobs    | Controllers  | `jobs.controller.ts`                                      |
+| Jobs    | Tests        | 1 service spec, 1 controller spec                         |
+| Jobs    | Module       | `jobs.module.ts`                                          |
+| Imports | Interfaces   | `import.interface.ts` (OpendosmImport, NewOpendosmImport) |
+| Imports | DTOs         | `import.dto.ts` (4 DTO classes)                           |
+| Imports | Repositories | `opendosm-imports.repository.ts`                          |
+| Imports | Services     | `imports.service.ts`                                      |
+| Imports | Controllers  | `imports.controller.ts`                                   |
+| Imports | Tests        | 1 service spec, 1 controller spec                         |
+| Imports | Module       | `imports.module.ts`                                       |
+
+### Key Design Decisions
+
+- **Access model**: Admin-only for both jobs and imports (no consumer access)
+- **Jobs**: Read-only — workers create/update job runs in Phase 11
+- **Imports**: Track import records CRUD — no file upload yet (Phase 11b)
+- **File storage**: Local disk planned for when upload arrives
+- **No errorStack in response**: Excluded from JobRunResponseDto for security
 
 ---
 

@@ -1,0 +1,63 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { eq, and, sql, desc } from 'drizzle-orm';
+import { DRIZZLE, DrizzleDB } from '@database/database.providers';
+import { jobRuns } from '@database/schema';
+import { JobRun } from '../interfaces';
+
+@Injectable()
+export class JobRunsRepository {
+  private readonly logger = new Logger(JobRunsRepository.name);
+
+  constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
+
+  async findById(id: string): Promise<JobRun | undefined> {
+    const [run] = await this.db
+      .select()
+      .from(jobRuns)
+      .where(eq(jobRuns.jobRunId, id))
+      .limit(1);
+    return run;
+  }
+
+  async findAll(options?: {
+    status?: string;
+    jobType?: string;
+    triggerType?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{ data: JobRun[]; total: number }> {
+    const page = options?.page ?? 1;
+    const limit = options?.limit ?? 20;
+    const offset = (page - 1) * limit;
+
+    const conditions = [];
+
+    if (options?.status) {
+      conditions.push(eq(jobRuns.status, options.status as any));
+    }
+    if (options?.jobType) {
+      conditions.push(eq(jobRuns.jobType, options.jobType));
+    }
+    if (options?.triggerType) {
+      conditions.push(eq(jobRuns.triggerType, options.triggerType));
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [data, countResult] = await Promise.all([
+      this.db
+        .select()
+        .from(jobRuns)
+        .where(whereClause)
+        .limit(limit)
+        .offset(offset)
+        .orderBy(desc(jobRuns.createdAt)),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(jobRuns)
+        .where(whereClause),
+    ]);
+
+    return { data, total: countResult[0]?.count ?? 0 };
+  }
+}
