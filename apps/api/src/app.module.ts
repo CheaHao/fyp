@@ -12,6 +12,7 @@ import { CartModule } from './modules/cart/cart.module';
 import { SearchModule } from './modules/search/search.module';
 import { SpendingModule } from './modules/spending/spending.module';
 import { AidModule } from './modules/aid/aid.module';
+import { AlertsModule } from './modules/alerts/alerts.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { AidModule } from './modules/aid/aid.module';
     SearchModule,
     SpendingModule,
     AidModule,
+    AlertsModule,
   ],
 })
 export class AppModule {}

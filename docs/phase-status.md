@@ -1,7 +1,7 @@
 # ValueTrack — Phase Status Tracker
 
 > **Last updated**: 2026-03-05
-> **Current phase**: 8 — Aid Module (completed)
+> **Current phase**: 9 — Alerts Module (completed)
 
 ## Phase Overview
 
@@ -15,7 +15,7 @@
 | **6**   | Search Module                             | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **7**   | Spending Module                           | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **8**   | Aid Module                                | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
-| **9**   | Alerts Module                             | ⚪ Not Started | —          | —          |
+| **9**   | Alerts Module                             | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
 | **10**  | Jobs & Admin Module                       | ⚪ Not Started | —          | —          |
 | **11a** | BullMQ Worker Infrastructure              | ⚪ Not Started | —          | —          |
 | **11b** | OpenDOSM CSV Import Worker                | ⚪ Not Started | —          | —          |
@@ -197,6 +197,57 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 | 2026-05-03 | Phase 5 | Cart module: DB unique constraint (cartId+productId), upsert repo, cross-retailer comparison, 10 endpoints, 4 spec files, 27 total suites, 229 tests |
 | 2026-05-03 | Phase 6 | Search module: PostgreSQL FTS (tsvector + GIN index, trigger-based), ISearchEngine facade (ADR-004), Redis caching (60s TTL), 1 endpoint, 3 spec files, 30 total suites, 244 tests |
 | 2026-05-03 | Phase 7 | Spending module: CRUD + full analytics (monthly, category, store, trends), nested items, user-scoped + admin override, Redis caching (300s TTL), raw SQL CTEs, 4 spec files, 34 total suites, 292 tests |
+| 2026-03-05 | Phase 8 | Aid module: AidSource enum, unique constraints + migration, CRUD + eligibility (products/supermarkets), Redis caching, 4 spec files, 38 total suites, 339 tests |
+| 2026-03-05 | Phase 9 | Alerts module: Alert rules CRUD (user-scoped + admin read-all), read-only alert events per rule, product validation, max 10 rules/user limit (422), ownership + admin bypass, 4 spec files, 42 total suites, 378 tests |
+
+---
+
+## Phase 9: Alerts Module
+
+### Deliverables
+
+| Task                                                                                       | Status       |
+| ------------------------------------------------------------------------------------------ | ------------ |
+| Alert interfaces (AlertRule, AlertEvent, NewAlertRule, NewAlertEvent, AlertRuleWithEvents)  | 🟢 Completed |
+| Alert DTOs (7 classes: Create/Update/Response for Rule + EventResponse + EventsQuery)       | 🟢 Completed |
+| AlertRulesRepository (CRUD, findByUserId, findAll, countActiveByUserId with pagination)     | 🟢 Completed |
+| AlertEventsRepository (read-only findByRuleId with pagination)                              | 🟢 Completed |
+| AlertRulesService (CRUD, ownership validation, product validation, max 10 rule limit)       | 🟢 Completed |
+| AlertEventsService (read-only listing, ownership check via rule ownership)                  | 🟢 Completed |
+| AlertRulesController (5 endpoints: create, list, get, update, delete)                      | 🟢 Completed |
+| AlertEventsController (1 endpoint: list events per rule)                                   | 🟢 Completed |
+| AlertsModule registered in AppModule (imports ProductsModule)                              | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+
+### Test Results (Phase 9)
+
+```
+Test Suites: 42 total (4 new alerts specs + 38 existing)
+Tests:       378 passed
+New Specs:   alert-rules.service.spec.ts, alert-events.service.spec.ts,
+             alert-rules.controller.spec.ts, alert-events.controller.spec.ts
+```
+
+### Files Created
+
+| Module | Layer        | Files                                                               |
+| ------ | ------------ | ------------------------------------------------------------------- |
+| Alerts | Interfaces   | `alert.interface.ts` (4 types + 1 composite)                        |
+| Alerts | DTOs         | `alert.dto.ts` (7 DTO classes)                                      |
+| Alerts | Repositories | `alert-rules.repository.ts`, `alert-events.repository.ts`           |
+| Alerts | Services     | `alert-rules.service.ts`, `alert-events.service.ts`                 |
+| Alerts | Controllers  | `alert-rules.controller.ts`, `alert-events.controller.ts`           |
+| Alerts | Tests        | 2 service specs, 2 controller specs                                  |
+| Alerts | Module       | `alerts.module.ts`                                                   |
+
+### Key Design Decisions
+
+- **Access model**: Users see only their own rules; admin can list/view all
+- **Rule limit**: Max 10 active rules per user (`ALERT_MAX_RULES_PER_USER` env var), returns 422 on exceed
+- **Events**: Read-only per-rule listing (worker writes events in Phase 11d)
+- **No Redis caching**: Simple DB reads for CRUD operations
+- **Product validation**: ProductsService.findById validates product exists before rule creation
 
 ---
 

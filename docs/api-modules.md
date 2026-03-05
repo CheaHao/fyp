@@ -1,6 +1,6 @@
 # ValueTrack — API Modules Reference
 
-> **Last updated**: 2026-03-05 | **Phase**: 8 — Aid Module
+> **Last updated**: 2026-03-05 | **Phase**: 9 — Alerts Module
 
 ## Module Overview
 
@@ -16,7 +16,7 @@
 | Search    | **Phase 6** ✅ | Full-text product search (PostgreSQL FTS)     |
 | Spending  | **Phase 7** ✅ | Spending transaction tracking & analytics     |
 | Aid       | **Phase 8** ✅ | Government aid program eligibility            |
-| Alerts    | Phase 9        | Price alert rules CRUD, event history         |
+| Alerts    | **Phase 9** ✅ | Price alert rules CRUD, event history         |
 | Jobs      | Phase 10       | Job run tracking, admin operations            |
 | Imports   | Phase 10       | OpenDOSM CSV upload and import                |
 
@@ -93,7 +93,138 @@ Returns system health status.
 
 ---
 
-_Modules for Phases 9-10 will be documented as they are implemented._
+## Alerts Module (Phase 9)
+
+### `POST /alerts/rules`
+
+Create a new price alert rule.
+
+**Auth**: JWT (any authenticated user)
+
+**Body**:
+
+```json
+{
+  "productId": "uuid",
+  "targetPrice": 5.50,
+  "direction": "below",
+  "cooldownMinutes": 1440
+}
+```
+
+**Response** `201 Created`:
+
+```json
+{
+  "alertRuleId": "uuid",
+  "userId": "uuid",
+  "productId": "uuid",
+  "targetPrice": 5.50,
+  "direction": "below",
+  "cooldownMinutes": 1440,
+  "isActive": true,
+  "createdAt": "2026-03-05T10:00:00.000Z",
+  "updatedAt": "2026-03-05T10:00:00.000Z"
+}
+```
+
+**Errors**: `404` product not found, `422` max rules per user reached
+
+---
+
+### `GET /alerts/rules`
+
+List alert rules. Consumers see their own rules; admins see all.
+
+**Auth**: JWT (any authenticated user)
+
+**Query**: `?page=1&limit=20`
+
+**Response** `200 OK`: Paginated list of alert rules.
+
+---
+
+### `GET /alerts/rules/:id`
+
+Get a single alert rule by ID.
+
+**Auth**: JWT (owner or admin)
+
+**Response** `200 OK`: Alert rule object.
+
+**Errors**: `403` forbidden (not owner/admin), `404` not found
+
+---
+
+### `PATCH /alerts/rules/:id`
+
+Update an alert rule.
+
+**Auth**: JWT (owner or admin)
+
+**Body** (all optional):
+
+```json
+{
+  "targetPrice": 8.00,
+  "direction": "above",
+  "cooldownMinutes": 720,
+  "isActive": false
+}
+```
+
+**Response** `200 OK`: Updated alert rule.
+
+**Errors**: `403` forbidden, `404` not found
+
+---
+
+### `DELETE /alerts/rules/:id`
+
+Delete an alert rule.
+
+**Auth**: JWT (owner or admin)
+
+**Response** `204 No Content`
+
+**Errors**: `403` forbidden, `404` not found
+
+---
+
+### `GET /alerts/rules/:ruleId/events`
+
+List alert events (notifications) for a specific rule.
+
+**Auth**: JWT (rule owner or admin)
+
+**Query**: `?page=1&limit=20`
+
+**Response** `200 OK`:
+
+```json
+{
+  "data": [
+    {
+      "alertEventId": "uuid",
+      "alertRuleId": "uuid",
+      "observedPrice": 4.80,
+      "triggeredAt": "2026-03-05T08:00:00.000Z",
+      "status": "sent",
+      "errorCode": null,
+      "payloadRef": null
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "limit": 20
+}
+```
+
+**Errors**: `403` forbidden (not rule owner/admin), `404` rule not found
+
+---
+
+_Modules for Phase 10 will be documented as they are implemented._
 
 ---
 
