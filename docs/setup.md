@@ -46,7 +46,7 @@ All configuration is loaded from environment variables. See `.env.example` for t
 | ------------------------- | -------------------------------------- | -------------------------------------------------------------- |
 | `NODE_ENV`                | Environment mode                       | `development`                                                  |
 | `PORT`                    | API server port                        | `3000`                                                         |
-| `DATABASE_URL`            | PostgreSQL connection string           | `postgresql://valuetrack:valuetrack@localhost:5432/valuetrack` |
+| `DATABASE_URL`            | PostgreSQL connection string           | `postgresql://valuetrack:valuetrack@localhost:5433/valuetrack` |
 | `REDIS_URL`               | Redis connection string                | `redis://localhost:6379`                                       |
 | `JWT_SECRET`              | Access token signing secret            | _(must set)_                                                   |
 | `JWT_REFRESH_SECRET`      | Refresh token signing secret           | _(must set)_                                                   |
@@ -136,7 +136,7 @@ pnpm --filter @valuetrack/web run dev
 | -------------- | ---- |
 | API            | 3000 |
 | Web (Next.js)  | 3001 |
-| PostgreSQL     | 5432 |
+| PostgreSQL     | 5433 | ← Docker container (host port; avoids conflict with local PG on 5432) |
 | Redis          | 6379 |
 | Drizzle Studio | 4983 |
 | Prometheus     | 9090 |

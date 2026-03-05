@@ -1,5 +1,9 @@
-import 'dotenv/config';
+import { config } from 'dotenv';
+import { resolve } from 'path';
 import { defineConfig } from 'drizzle-kit';
+
+// Load .env from monorepo root (two levels up from apps/api)
+config({ path: resolve(__dirname, '../../../../.env') });
 
 export default defineConfig({
   dialect: 'postgresql',
