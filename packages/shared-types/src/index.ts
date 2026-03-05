@@ -85,6 +85,16 @@ export enum AppEnv {
   DEVELOPMENT = 'development',
 }
 
+// ─── Search ─────────────────────────────────────────────────────────────────
+
+export enum SearchSortBy {
+  RELEVANCE = 'relevance',
+  PRICE_ASC = 'price_asc',
+  PRICE_DESC = 'price_desc',
+  NAME_ASC = 'name_asc',
+  NAME_DESC = 'name_desc',
+}
+
 // ─── Common Response Types ──────────────────────────────────────────────────
 
 export interface ApiResponse<T> {

@@ -11,7 +11,7 @@
 | **3**   | Catalog (Products, Categories, Retailers) | 🟢 Completed   | 2026-04-03 | 2026-04-03 |
 | **4**   | Pricing Module                            | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **5**   | Cart Module                               | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
-| **6**   | Search Module                             | ⚪ Not Started | —          | —          |
+| **6**   | Search Module                             | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **7**   | Spending Module                           | ⚪ Not Started | —          | —          |
 | **8**   | Aid Module                                | ⚪ Not Started | —          | —          |
 | **9**   | Alerts Module                             | ⚪ Not Started | —          | —          |
@@ -194,6 +194,55 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 | 2026-04-03 | Phase 1 | Implementation complete: monorepo config, Docker infra, NestJS bootstrap, Drizzle ORM, shared packages, health module, 10 unit tests passing |
 | 2026-05-03 | Phase 4 | Pricing module: 3 repos (upsert, batch, date-range), 3 services (Redis caching, batch validation), 3 controllers (17 endpoints), 6 spec files, 23 total suites |
 | 2026-05-03 | Phase 5 | Cart module: DB unique constraint (cartId+productId), upsert repo, cross-retailer comparison, 10 endpoints, 4 spec files, 27 total suites, 229 tests |
+| 2026-05-03 | Phase 6 | Search module: PostgreSQL FTS (tsvector + GIN index, trigger-based), ISearchEngine facade (ADR-004), Redis caching (60s TTL), 1 endpoint, 3 spec files, 30 total suites, 244 tests |
+
+---
+
+## Phase 6: Search Module
+
+### Deliverables
+
+| Task                                                                                       | Status       |
+| ------------------------------------------------------------------------------------------ | ------------ |
+| `name` column added to products table (varchar 255, NOT NULL)                               | 🟢 Completed |
+| `search_vector` tsvector column with GIN index on products                                  | 🟢 Completed |
+| Drizzle custom type for tsvector (`custom-types.ts`)                                        | 🟢 Completed |
+| Migration `0002_chunky_shinko_yamashiro.sql` (column, index, trigger, backfill)              | 🟢 Completed |
+| DB trigger: auto-update search_vector on INSERT/UPDATE of name/brand                        | 🟢 Completed |
+| `SearchSortBy` enum in `@valuetrack/shared-types`                                           | 🟢 Completed |
+| Product DTOs updated with `name` field (Create, Update, Response)                           | 🟢 Completed |
+| `ISearchEngine` interface + `SEARCH_ENGINE` injection token (ADR-004 facade)                | 🟢 Completed |
+| Search DTOs (SearchQueryDto, SearchProductResponseDto, SearchResultResponseDto)              | 🟢 Completed |
+| PostgresFtsEngine (CTE-based raw SQL, FTS match, price aggregation, all filters/sorts)      | 🟢 Completed |
+| SearchService (Redis caching with SHA256 hash keys, configurable TTL, cache invalidation)   | 🟢 Completed |
+| SearchController (`GET /search/products` with query params)                                  | 🟢 Completed |
+| SearchModule registered in AppModule                                                        | 🟢 Completed |
+| ProductsService updated: `create()`, `update()`, `toResponseDto()` include `name`           | 🟢 Completed |
+| Unit tests: 3 spec files (engine, service, controller) + existing specs fixed                | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                     | 🟢 Completed |
+
+### Test Results (Phase 6)
+
+```
+Test Suites: 30 total (3 new search specs + 27 existing)
+Tests:       244 passed
+New Specs:   postgres-fts.engine.spec.ts, search.service.spec.ts,
+             search.controller.spec.ts
+```
+
+### Files Created
+
+| Module  | Layer        | Files                                                          |
+| ------- | ------------ | -------------------------------------------------------------- |
+| Search  | Interfaces   | `search.interface.ts` (ISearchEngine, SearchOptions, etc.)     |
+| Search  | DTOs         | `search.dto.ts` (3 DTO classes)                                |
+| Search  | Repositories | `postgres-fts.engine.ts` (ISearchEngine implementation)        |
+| Search  | Services     | `search.service.ts` (Redis caching layer)                      |
+| Search  | Controllers  | `search.controller.ts` (1 endpoint)                            |
+| Search  | Tests        | 1 engine spec, 1 service spec, 1 controller spec               |
+| Search  | Module       | `search.module.ts`                                             |
+| Schema  | Custom Types | `custom-types.ts` (tsvector Drizzle custom type)               |
+| Schema  | Migration    | `0002_chunky_shinko_yamashiro.sql`                             |
 
 ---
 

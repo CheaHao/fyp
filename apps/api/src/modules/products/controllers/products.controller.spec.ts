@@ -9,6 +9,7 @@ describe('ProductsController', () => {
 
   const mockProductResponse = {
     productId: '550e8400-e29b-41d4-a716-446655440010',
+    name: 'Test Product',
     categoryId: '550e8400-e29b-41d4-a716-446655440001',
     brand: 'TestBrand',
     unitLabel: 'kg',
@@ -45,7 +46,7 @@ describe('ProductsController', () => {
     it('should create a product', async () => {
       service.create.mockResolvedValue(mockProductResponse as any);
 
-      const result = await controller.create({ brand: 'TestBrand' });
+      const result = await controller.create({ name: 'Test Product', brand: 'TestBrand' });
       expect(result).toEqual(mockProductResponse);
     });
   });

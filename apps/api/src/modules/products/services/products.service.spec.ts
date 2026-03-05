@@ -17,10 +17,12 @@ describe('ProductsService', () => {
 
   const mockProduct = {
     productId: '550e8400-e29b-41d4-a716-446655440010',
+    name: 'Test Product',
     categoryId: mockCategory.categoryId,
     brand: 'TestBrand',
     unitLabel: 'kg',
     unitSize: '1',
+    searchVector: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -61,6 +63,7 @@ describe('ProductsService', () => {
       productsRepo.create.mockResolvedValue(mockProduct);
 
       const result = await service.create({
+        name: 'Test Product',
         categoryId: mockCategory.categoryId,
         brand: 'TestBrand',
         unitLabel: 'kg',
@@ -76,7 +79,7 @@ describe('ProductsService', () => {
       const noCategoryProduct = { ...mockProduct, categoryId: null };
       productsRepo.create.mockResolvedValue(noCategoryProduct);
 
-      const result = await service.create({ brand: 'TestBrand' });
+      const result = await service.create({ name: 'Test Product', brand: 'TestBrand' });
 
       expect(result.categoryId).toBeNull();
       expect(categoriesRepo.findById).not.toHaveBeenCalled();
@@ -85,7 +88,7 @@ describe('ProductsService', () => {
     it('should throw NotFoundException for invalid category', async () => {
       categoriesRepo.findById.mockResolvedValue(undefined);
 
-      await expect(service.create({ categoryId: 'non-existent', brand: 'X' })).rejects.toThrow(
+      await expect(service.create({ name: 'X Product', categoryId: 'non-existent', brand: 'X' })).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -135,7 +138,7 @@ describe('ProductsService', () => {
 
   describe('update', () => {
     it('should update product fields', async () => {
-      const updated = { ...mockProduct, brand: 'NewBrand' };
+      const updated = { ...mockProduct, brand: 'NewBrand' } as typeof mockProduct;
       productsRepo.findById.mockResolvedValue(mockProduct);
       productsRepo.update.mockResolvedValue(updated);
 

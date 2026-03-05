@@ -22,6 +22,7 @@ export class ProductsService {
     }
 
     const product = await this.productsRepository.create({
+      name: dto.name,
       categoryId: dto.categoryId ?? null,
       brand: dto.brand ?? null,
       unitLabel: dto.unitLabel ?? null,
@@ -81,6 +82,7 @@ export class ProductsService {
 
     const updateData: Record<string, unknown> = {};
 
+    if (dto.name !== undefined) updateData.name = dto.name;
     if (dto.categoryId !== undefined) updateData.categoryId = dto.categoryId;
     if (dto.brand !== undefined) updateData.brand = dto.brand;
     if (dto.unitLabel !== undefined) updateData.unitLabel = dto.unitLabel;
@@ -105,6 +107,7 @@ export class ProductsService {
   private toResponseDto(product: Product): ProductResponseDto {
     return {
       productId: product.productId,
+      name: product.name,
       categoryId: product.categoryId,
       brand: product.brand,
       unitLabel: product.unitLabel,

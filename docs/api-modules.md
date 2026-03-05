@@ -1,6 +1,6 @@
 # ValueTrack — API Modules Reference
 
-> **Last updated**: 2026-05-03 | **Phase**: 5 — Cart Module
+> **Last updated**: 2026-05-03 | **Phase**: 6 — Search Module
 
 ## Module Overview
 
@@ -13,7 +13,7 @@
 | Retailers | **Phase 3** ✅ | Supermarket, store, product listing CRUD      |
 | Pricing   | **Phase 4** ✅ | Current prices, price history, predictions    |
 | Cart      | **Phase 5** ✅ | Shopping cart CRUD, cross-retailer comparison |
-| Search    | Phase 6        | Full-text product search                      |
+| Search    | **Phase 6** ✅ | Full-text product search (PostgreSQL FTS)     |
 | Spending  | Phase 7        | Spending transaction tracking, analytics      |
 | Aid       | Phase 8        | Government aid program eligibility            |
 | Alerts    | Phase 9        | Price alert rules CRUD, event history         |
@@ -93,7 +93,7 @@ Returns system health status.
 
 ---
 
-_Modules for Phases 5-10 will be documented as they are implemented._
+_Modules for Phases 7-10 will be documented as they are implemented._
 
 ---
 
@@ -1284,6 +1284,60 @@ Clear all items from the cart.
 **Response** `204 No Content`.
 
 **Errors**: `403 Forbidden`.
+
+---
+
+## Search Endpoints (Phase 6)
+
+### `GET /search/products`
+
+Full-text search across products with optional filters, sorting, and pagination. Results include the cheapest price and retailer count for each product. Uses **PostgreSQL FTS** with tsvector/GIN index (ADR-004). Results are **cached in Redis** (TTL = `SEARCH_CACHE_TTL_SECONDS`, default 60s).
+
+**Auth**: Bearer JWT
+
+**Query Parameters**:
+
+| Parameter      | Type   | Required | Default     | Description                                          |
+| -------------- | ------ | -------- | ----------- | ---------------------------------------------------- |
+| `q`            | string | Yes      | —           | Search query (min 1 char). Matched via `plainto_tsquery` |
+| `categoryId`   | UUID   | No       | —           | Filter by category                                   |
+| `supermarketId`| UUID   | No       | —           | Filter by supermarket (must have listing)            |
+| `minPrice`     | number | No       | —           | Minimum cheapest price filter                        |
+| `maxPrice`     | number | No       | —           | Maximum cheapest price filter                        |
+| `sort`         | enum   | No       | `relevance` | Sort: `relevance`, `price_asc`, `price_desc`, `name_asc`, `name_desc` |
+| `page`         | number | No       | 1           | Page number (min 1)                                  |
+| `limit`        | number | No       | 20          | Items per page (1–100)                               |
+
+**Response** `200 OK`:
+
+```json
+{
+  "data": [
+    {
+      "productId": "550e8400-...",
+      "name": "Gardenia White Bread",
+      "brand": "Gardenia",
+      "unitLabel": "g",
+      "unitSize": "400",
+      "categoryId": "550e8400-...",
+      "categoryName": "Bread & Bakery",
+      "cheapestPrice": 3.50,
+      "cheapestRetailer": "99 Speedmart",
+      "retailerCount": 3,
+      "isActive": true
+    }
+  ],
+  "total": 42,
+  "page": 1,
+  "limit": 20
+}
+```
+
+**Notes**:
+- FTS uses weighted vectors: **A** (name), **B** (brand)
+- Sort by `relevance` uses `ts_rank` descending
+- Products without prices show `cheapestPrice: null`, `retailerCount: 0`
+- The `ISearchEngine` interface allows swapping PostgreSQL FTS for Meilisearch (ADR-004)
 
 ---
 

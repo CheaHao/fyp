@@ -2,6 +2,9 @@
 // Each domain file exports its table definitions.
 // Relations are defined in relations.ts to avoid circular imports.
 
+// ─── Custom Types ───────────────────────────────────────────────────────────
+export * from './custom-types';
+
 // ─── Domain Schemas ─────────────────────────────────────────────────────────
 export * from './users';
 export * from './products';

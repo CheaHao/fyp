@@ -35,6 +35,11 @@ export class CategoryResponseDto {
 // ─── Product DTOs ───────────────────────────────────────────────────────────
 
 export class CreateProductDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  name!: string;
+
   @IsUUID()
   @IsOptional()
   categoryId?: string;
@@ -56,6 +61,11 @@ export class CreateProductDto {
 }
 
 export class UpdateProductDto {
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  name?: string;
+
   @IsUUID()
   @IsOptional()
   categoryId?: string;
@@ -82,6 +92,7 @@ export class UpdateProductDto {
 
 export class ProductResponseDto {
   productId!: string;
+  name!: string;
   categoryId!: string | null;
   brand!: string | null;
   unitLabel!: string | null;

@@ -15,6 +15,13 @@
       "when": 1772680269063,
       "tag": "0001_dapper_wild_pack",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1772685791227,
+      "tag": "0002_chunky_shinko_yamashiro",
+      "breakpoints": true
     }
   ]
 }
