@@ -1,0 +1,2 @@
+ALTER TABLE "aid_product_eligibility" ADD CONSTRAINT "uq_aid_product" UNIQUE("aid_program_id","product_id");--> statement-breakpoint
+ALTER TABLE "aid_supermarket_eligibility" ADD CONSTRAINT "uq_aid_supermarket" UNIQUE("aid_program_id","supermarket_id");

@@ -1,7 +1,7 @@
 # ValueTrack — Phase Status Tracker
 
-> **Last updated**: 2026-05-03
-> **Current phase**: 7 — Spending Module (completed)
+> **Last updated**: 2026-03-05
+> **Current phase**: 8 — Aid Module (completed)
 
 ## Phase Overview
 
@@ -14,7 +14,7 @@
 | **5**   | Cart Module                               | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **6**   | Search Module                             | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **7**   | Spending Module                           | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
-| **8**   | Aid Module                                | ⚪ Not Started | —          | —          |
+| **8**   | Aid Module                                | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
 | **9**   | Alerts Module                             | ⚪ Not Started | —          | —          |
 | **10**  | Jobs & Admin Module                       | ⚪ Not Started | —          | —          |
 | **11a** | BullMQ Worker Infrastructure              | ⚪ Not Started | —          | —          |
@@ -197,6 +197,52 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 | 2026-05-03 | Phase 5 | Cart module: DB unique constraint (cartId+productId), upsert repo, cross-retailer comparison, 10 endpoints, 4 spec files, 27 total suites, 229 tests |
 | 2026-05-03 | Phase 6 | Search module: PostgreSQL FTS (tsvector + GIN index, trigger-based), ISearchEngine facade (ADR-004), Redis caching (60s TTL), 1 endpoint, 3 spec files, 30 total suites, 244 tests |
 | 2026-05-03 | Phase 7 | Spending module: CRUD + full analytics (monthly, category, store, trends), nested items, user-scoped + admin override, Redis caching (300s TTL), raw SQL CTEs, 4 spec files, 34 total suites, 292 tests |
+
+---
+
+## Phase 8: Aid Module
+
+### Deliverables
+
+| Task                                                                                       | Status       |
+| ------------------------------------------------------------------------------------------ | ------------ |
+| `AidSource` enum added to `@valuetrack/shared-types` (`MANUAL`, `AUTOMATED`)               | 🟢 Completed |
+| Unique constraints on `aid_product_eligibility(program, product)` + `aid_supermarket_eligibility(program, supermarket)` | 🟢 Completed |
+| Migration `0003_add_aid_unique_constraints.sql` generated and applied                       | 🟢 Completed |
+| Aid interfaces (AidProgram, AidProductEligibility, AidSupermarketEligibility + composites) | 🟢 Completed |
+| Aid DTOs (13 classes: Create/Update/Response for Program + ProductEligibility + SupermarketEligibility + EligibilityQuery) | 🟢 Completed |
+| AidProgramsRepository (CRUD with pagination)                                               | 🟢 Completed |
+| AidProductEligibilityRepository (CRUD, effective-date filtering, uniqueness check)          | 🟢 Completed |
+| AidSupermarketEligibilityRepository (CRUD, effective-date filtering, uniqueness check)      | 🟢 Completed |
+| AidProgramsService (CRUD, NotFoundException on missing)                                    | 🟢 Completed |
+| AidEligibilityService (product/supermarket validation, Redis caching 300s TTL, conflict detection) | 🟢 Completed |
+| AidProgramsController (5 endpoints: create, list, get, update, delete)                    | 🟢 Completed |
+| AidEligibilityController (8 endpoints: CRUD for product + supermarket eligibility)         | 🟢 Completed |
+| AidModule registered in AppModule (imports ProductsModule, RetailersModule)                | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+
+### Test Results (Phase 8)
+
+```
+Test Suites: 38 total (4 new aid specs + 34 existing)
+Tests:       339 passed
+New Specs:   aid-programs.service.spec.ts, aid-eligibility.service.spec.ts,
+             aid-programs.controller.spec.ts, aid-eligibility.controller.spec.ts
+```
+
+### Files Created
+
+| Module | Layer        | Files                                                                            |
+| ------ | ------------ | -------------------------------------------------------------------------------- |
+| Aid    | Interfaces   | `aid.interface.ts` (6 types + 1 composite)                                       |
+| Aid    | DTOs         | `aid.dto.ts` (13 DTO classes)                                                    |
+| Aid    | Repositories | `aid-programs.repository.ts`, `aid-product-eligibility.repository.ts`, `aid-supermarket-eligibility.repository.ts` |
+| Aid    | Services     | `aid-programs.service.ts`, `aid-eligibility.service.ts`                           |
+| Aid    | Controllers  | `aid-programs.controller.ts`, `aid-eligibility.controller.ts`                     |
+| Aid    | Tests        | 2 service specs, 2 controller specs                                               |
+| Aid    | Module       | `aid.module.ts`                                                                   |
+| Schema | Migration    | `0003_add_aid_unique_constraints.sql`                                             |
 
 ---
 

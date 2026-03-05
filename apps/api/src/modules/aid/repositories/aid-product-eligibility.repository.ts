@@ -1,0 +1,86 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { eq, and, sql, lte, gte, or, isNull } from 'drizzle-orm';
+import { DRIZZLE, DrizzleDB } from '@database/database.providers';
+import { aidProductEligibility } from '@database/schema';
+import { AidProductEligibility, NewAidProductEligibility } from '../interfaces';
+
+@Injectable()
+export class AidProductEligibilityRepository {
+  private readonly logger = new Logger(AidProductEligibilityRepository.name);
+
+  constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
+
+  async create(data: NewAidProductEligibility): Promise<AidProductEligibility> {
+    const [record] = await this.db.insert(aidProductEligibility).values(data).returning();
+    this.logger.log(`Aid product eligibility created: ${record.aidProductEligibilityId}`);
+    return record;
+  }
+
+  async findById(id: string): Promise<AidProductEligibility | undefined> {
+    const [record] = await this.db
+      .select()
+      .from(aidProductEligibility)
+      .where(eq(aidProductEligibility.aidProductEligibilityId, id))
+      .limit(1);
+    return record;
+  }
+
+  async findByProgramId(
+    programId: string,
+    options?: { includeExpired?: boolean },
+  ): Promise<AidProductEligibility[]> {
+    const conditions = [eq(aidProductEligibility.aidProgramId, programId)];
+
+    if (!options?.includeExpired) {
+      const today = sql`CURRENT_DATE`;
+      conditions.push(
+        or(isNull(aidProductEligibility.effectiveFrom), lte(aidProductEligibility.effectiveFrom, today))!,
+      );
+      conditions.push(
+        or(isNull(aidProductEligibility.effectiveTo), gte(aidProductEligibility.effectiveTo, today))!,
+      );
+    }
+
+    return this.db
+      .select()
+      .from(aidProductEligibility)
+      .where(and(...conditions));
+  }
+
+  async findByProgramAndProduct(
+    programId: string,
+    productId: string,
+  ): Promise<AidProductEligibility | undefined> {
+    const [record] = await this.db
+      .select()
+      .from(aidProductEligibility)
+      .where(
+        and(
+          eq(aidProductEligibility.aidProgramId, programId),
+          eq(aidProductEligibility.productId, productId),
+        ),
+      )
+      .limit(1);
+    return record;
+  }
+
+  async update(
+    id: string,
+    data: Partial<NewAidProductEligibility>,
+  ): Promise<AidProductEligibility | undefined> {
+    const [record] = await this.db
+      .update(aidProductEligibility)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(aidProductEligibility.aidProductEligibilityId, id))
+      .returning();
+    return record;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const result = await this.db
+      .delete(aidProductEligibility)
+      .where(eq(aidProductEligibility.aidProductEligibilityId, id))
+      .returning();
+    return result.length > 0;
+  }
+}

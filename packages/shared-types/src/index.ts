@@ -64,6 +64,13 @@ export enum TransactionSource {
   RECEIPT_SCAN = 'receipt_scan',
 }
 
+// ─── Aid ────────────────────────────────────────────────────────────────────
+
+export enum AidSource {
+  MANUAL = 'manual',
+  AUTOMATED = 'automated',
+}
+
 // ─── Pricing ────────────────────────────────────────────────────────────────
 
 export enum PriceSource {

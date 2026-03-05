@@ -22,6 +22,13 @@
       "when": 1772685791227,
       "tag": "0002_chunky_shinko_yamashiro",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1772695247533,
+      "tag": "0003_add_aid_unique_constraints",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 # ValueTrack — API Modules Reference
 
-> **Last updated**: 2026-05-03 | **Phase**: 7 — Spending Module
+> **Last updated**: 2026-03-05 | **Phase**: 8 — Aid Module
 
 ## Module Overview
 
@@ -15,7 +15,7 @@
 | Cart      | **Phase 5** ✅ | Shopping cart CRUD, cross-retailer comparison |
 | Search    | **Phase 6** ✅ | Full-text product search (PostgreSQL FTS)     |
 | Spending  | **Phase 7** ✅ | Spending transaction tracking & analytics     |
-| Aid       | Phase 8        | Government aid program eligibility            |
+| Aid       | **Phase 8** ✅ | Government aid program eligibility            |
 | Alerts    | Phase 9        | Price alert rules CRUD, event history         |
 | Jobs      | Phase 10       | Job run tracking, admin operations            |
 | Imports   | Phase 10       | OpenDOSM CSV upload and import                |
@@ -93,7 +93,229 @@ Returns system health status.
 
 ---
 
-_Modules for Phases 8-10 will be documented as they are implemented._
+_Modules for Phases 9-10 will be documented as they are implemented._
+
+---
+
+## Aid Endpoints (Phase 8)
+
+Admin-only writes (`@Roles('admin')`), authenticated reads. Programs are the top-level entity; product and supermarket eligibility are nested under a program. Eligibility reads are **cached in Redis** (TTL = `AID_CACHE_TTL_SECONDS`, default 300s). By default only currently-effective records are returned; pass `?includeExpired=true` to include all.
+
+### `POST /aid/programs`
+
+Create an aid program.
+
+**Auth**: Bearer JWT (admin only)
+
+**Body**:
+
+```json
+{
+  "name": "eBelia",
+  "description": "Youth e-wallet credit program"
+}
+```
+
+- `name` (string, required, max 255)
+- `description` (string, optional)
+
+**Response** `201 Created`: `AidProgramResponseDto`.
+
+---
+
+### `GET /aid/programs`
+
+List all aid programs (paginated).
+
+**Auth**: Bearer JWT
+
+**Query Parameters**:
+
+| Parameter | Type   | Default | Description      |
+| --------- | ------ | ------- | ---------------- |
+| `page`    | number | 1       | Page number      |
+| `limit`   | number | 20      | Items per page   |
+
+**Response** `200 OK`: Paginated list of `AidProgramResponseDto`.
+
+---
+
+### `GET /aid/programs/:id`
+
+Get a single aid program by ID.
+
+**Auth**: Bearer JWT
+
+**Response** `200 OK`: `AidProgramResponseDto`.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `PATCH /aid/programs/:id`
+
+Update an aid program.
+
+**Auth**: Bearer JWT (admin only)
+
+**Body**: Partial `CreateAidProgramDto` (all fields optional).
+
+**Response** `200 OK`: Updated `AidProgramResponseDto`.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `DELETE /aid/programs/:id`
+
+Delete an aid program (cascades to eligibility records).
+
+**Auth**: Bearer JWT (admin only)
+
+**Response** `204 No Content`.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `POST /aid/programs/:programId/products`
+
+Add product eligibility to a program.
+
+**Auth**: Bearer JWT (admin only)
+
+**Body**:
+
+```json
+{
+  "productId": "550e8400-...",
+  "eligible": true,
+  "effectiveFrom": "2026-01-01",
+  "effectiveTo": "2026-12-31",
+  "source": "manual"
+}
+```
+
+- `productId` (UUID, required): Must reference an existing product.
+- `eligible` (boolean, optional, default: true)
+- `effectiveFrom` / `effectiveTo` (date string, optional): Effective date range.
+- `source` (enum, optional): `manual` | `automated`.
+
+**Response** `201 Created`: `AidProductEligibilityResponseDto`.
+
+**Errors**: `404 Not Found` (program or product), `409 Conflict` (duplicate).
+
+---
+
+### `GET /aid/programs/:programId/products`
+
+List product eligibility for a program. By default returns only currently-effective records.
+
+**Auth**: Bearer JWT
+
+**Query Parameters**:
+
+| Parameter        | Type   | Default | Description                          |
+| ---------------- | ------ | ------- | ------------------------------------ |
+| `includeExpired` | string | —       | Pass `true` to include all records   |
+
+**Response** `200 OK`: Array of `AidProductEligibilityResponseDto`.
+
+**Errors**: `404 Not Found` (program).
+
+---
+
+### `PATCH /aid/programs/:programId/products/:eligibilityId`
+
+Update a product eligibility record.
+
+**Auth**: Bearer JWT (admin only)
+
+**Body**: Partial update (eligible, effectiveFrom, effectiveTo, source — all optional).
+
+**Response** `200 OK`: Updated `AidProductEligibilityResponseDto`.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `DELETE /aid/programs/:programId/products/:eligibilityId`
+
+Remove a product eligibility record.
+
+**Auth**: Bearer JWT (admin only)
+
+**Response** `204 No Content`.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `POST /aid/programs/:programId/supermarkets`
+
+Add supermarket eligibility to a program.
+
+**Auth**: Bearer JWT (admin only)
+
+**Body**:
+
+```json
+{
+  "supermarketId": "550e8400-...",
+  "eligible": true,
+  "effectiveFrom": "2026-01-01",
+  "effectiveTo": "2026-12-31",
+  "source": "manual"
+}
+```
+
+**Response** `201 Created`: `AidSupermarketEligibilityResponseDto`.
+
+**Errors**: `404 Not Found` (program or supermarket), `409 Conflict` (duplicate).
+
+---
+
+### `GET /aid/programs/:programId/supermarkets`
+
+List supermarket eligibility for a program. By default returns only currently-effective records.
+
+**Auth**: Bearer JWT
+
+**Query Parameters**:
+
+| Parameter        | Type   | Default | Description                          |
+| ---------------- | ------ | ------- | ------------------------------------ |
+| `includeExpired` | string | —       | Pass `true` to include all records   |
+
+**Response** `200 OK`: Array of `AidSupermarketEligibilityResponseDto`.
+
+**Errors**: `404 Not Found` (program).
+
+---
+
+### `PATCH /aid/programs/:programId/supermarkets/:eligibilityId`
+
+Update a supermarket eligibility record.
+
+**Auth**: Bearer JWT (admin only)
+
+**Body**: Partial update (eligible, effectiveFrom, effectiveTo, source — all optional).
+
+**Response** `200 OK`: Updated `AidSupermarketEligibilityResponseDto`.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `DELETE /aid/programs/:programId/supermarkets/:eligibilityId`
+
+Remove a supermarket eligibility record.
+
+**Auth**: Bearer JWT (admin only)
+
+**Response** `204 No Content`.
+
+**Errors**: `404 Not Found`.
 
 ---
 
