@@ -1,0 +1,29 @@
+import { Module } from '@nestjs/common';
+import { RetailersModule } from '@modules/retailers/retailers.module';
+import { ProductsModule } from '@modules/products/products.module';
+import {
+  CurrentPricesController,
+  PriceHistoriesController,
+  PricePredictionsController,
+} from './controllers';
+import { CurrentPricesService, PriceHistoriesService, PricePredictionsService } from './services';
+import {
+  CurrentPricesRepository,
+  PriceHistoriesRepository,
+  PricePredictionsRepository,
+} from './repositories';
+
+@Module({
+  imports: [RetailersModule, ProductsModule],
+  controllers: [CurrentPricesController, PriceHistoriesController, PricePredictionsController],
+  providers: [
+    CurrentPricesService,
+    PriceHistoriesService,
+    PricePredictionsService,
+    CurrentPricesRepository,
+    PriceHistoriesRepository,
+    PricePredictionsRepository,
+  ],
+  exports: [CurrentPricesService, PriceHistoriesService, PricePredictionsService],
+})
+export class PricingModule {}

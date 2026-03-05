@@ -1,0 +1,81 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import { DRIZZLE, DrizzleDB } from '@database/database.providers';
+import { currentPrices } from '@database/schema';
+import { CurrentPrice, NewCurrentPrice } from '../interfaces';
+
+@Injectable()
+export class CurrentPricesRepository {
+  private readonly logger = new Logger(CurrentPricesRepository.name);
+
+  constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
+
+  /**
+   * Upsert a current price — inserts or updates based on the UNIQUE constraint
+   * on product_listing_id.
+   */
+  async upsert(data: NewCurrentPrice): Promise<CurrentPrice> {
+    const [price] = await this.db
+      .insert(currentPrices)
+      .values(data)
+      .onConflictDoUpdate({
+        target: currentPrices.productListingId,
+        set: {
+          price: data.price,
+          unitPrice: data.unitPrice,
+          unitPriceUnit: data.unitPriceUnit,
+          currency: data.currency,
+          observedAt: data.observedAt,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    this.logger.log(`Current price upserted for listing: ${data.productListingId}`);
+    return price;
+  }
+
+  async findById(currentPriceId: string): Promise<CurrentPrice | undefined> {
+    const [price] = await this.db
+      .select()
+      .from(currentPrices)
+      .where(eq(currentPrices.currentPriceId, currentPriceId))
+      .limit(1);
+    return price;
+  }
+
+  async findByListingId(productListingId: string): Promise<CurrentPrice | undefined> {
+    const [price] = await this.db
+      .select()
+      .from(currentPrices)
+      .where(eq(currentPrices.productListingId, productListingId))
+      .limit(1);
+    return price;
+  }
+
+  async findAll(
+    page: number = 1,
+    limit: number = 20,
+  ): Promise<{ data: CurrentPrice[]; total: number }> {
+    const offset = (page - 1) * limit;
+
+    const [data, countResult] = await Promise.all([
+      this.db
+        .select()
+        .from(currentPrices)
+        .limit(limit)
+        .offset(offset)
+        .orderBy(currentPrices.updatedAt),
+      this.db.select({ count: currentPrices.currentPriceId }).from(currentPrices),
+    ]);
+
+    return { data, total: countResult.length };
+  }
+
+  async delete(currentPriceId: string): Promise<boolean> {
+    const result = await this.db
+      .delete(currentPrices)
+      .where(eq(currentPrices.currentPriceId, currentPriceId))
+      .returning();
+    return result.length > 0;
+  }
+}

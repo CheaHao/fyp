@@ -1,6 +1,6 @@
 # ValueTrack — Phase Status Tracker
 
-> **Last updated**: 2026-04-03
+> **Last updated**: 2026-05-03
 
 ## Phase Overview
 
@@ -9,7 +9,7 @@
 | **1**   | Foundation & Infrastructure               | 🟢 Completed   | 2026-03-04 | 2026-04-03 |
 | **2**   | Auth & Users Module                       | 🟢 Completed   | 2026-04-03 | 2026-04-03 |
 | **3**   | Catalog (Products, Categories, Retailers) | 🟢 Completed   | 2026-04-03 | 2026-04-03 |
-| **4**   | Pricing Module                            | ⚪ Not Started | —          | —          |
+| **4**   | Pricing Module                            | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **5**   | Cart Module                               | ⚪ Not Started | —          | —          |
 | **6**   | Search Module                             | ⚪ Not Started | —          | —          |
 | **7**   | Spending Module                           | ⚪ Not Started | —          | —          |
@@ -139,6 +139,51 @@ Time:        101.24 s
 
 ---
 
+## Phase 4: Pricing Module
+
+### Deliverables
+
+| Task                                                                                      | Status       |
+| ----------------------------------------------------------------------------------------- | ------------ |
+| Pricing interfaces (CurrentPrice, PriceHistory, PricePrediction + New* variants)           | 🟢 Completed |
+| Pricing DTOs (10 classes: Create/Update/Response for each entity + Batch + Query)           | 🟢 Completed |
+| CurrentPricesRepository (with upsert via onConflictDoUpdate)                               | 🟢 Completed |
+| PriceHistoriesRepository (with createBatch, date-range query)                              | 🟢 Completed |
+| PricePredictionsRepository (with findLatestByProductId, horizon filter)                    | 🟢 Completed |
+| CurrentPricesService (Redis caching: TTL 300s, cache invalidation on write)                | 🟢 Completed |
+| PriceHistoriesService (batch create with listing validation)                               | 🟢 Completed |
+| PricePredictionsService (product validation, read-heavy for Forecast Worker)               | 🟢 Completed |
+| CurrentPricesController (6 endpoints: upsert, list, get, getByListing, update, delete)     | 🟢 Completed |
+| PriceHistoriesController (5 endpoints: create, batch, list with filters, get, delete)      | 🟢 Completed |
+| PricePredictionsController (6 endpoints: create, get, byProduct, latest, horizon, delete)  | 🟢 Completed |
+| PricingModule (imports RetailersModule, ProductsModule; exports all 3 services)            | 🟢 Completed |
+| Registered PricingModule in AppModule                                                      | 🟢 Completed |
+| Unit tests: 6 spec files (3 service + 3 controller)                                       | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+
+### Test Results (Phase 4)
+
+```
+Test Suites: 23 total (6 new pricing specs + 17 existing)
+New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
+             price-predictions.service.spec.ts, current-prices.controller.spec.ts,
+             price-histories.controller.spec.ts, price-predictions.controller.spec.ts
+```
+
+### Files Created
+
+| Module  | Layer        | Files                                                                                        |
+| ------- | ------------ | -------------------------------------------------------------------------------------------- |
+| Pricing | Interfaces   | `pricing.interface.ts`                                                                       |
+| Pricing | DTOs         | `pricing.dto.ts` (10 DTO classes)                                                            |
+| Pricing | Repositories | `current-prices.repository.ts`, `price-histories.repository.ts`, `price-predictions.repository.ts` |
+| Pricing | Services     | `current-prices.service.ts`, `price-histories.service.ts`, `price-predictions.service.ts`    |
+| Pricing | Controllers  | `current-prices.controller.ts`, `price-histories.controller.ts`, `price-predictions.controller.ts` |
+| Pricing | Tests        | 3 service specs, 3 controller specs                                                          |
+| Pricing | Module       | `pricing.module.ts`                                                                          |
+
+---
+
 ## Completion Log
 
 | Date       | Phase   | Notes                                                                                                                                        |
@@ -147,3 +192,4 @@ Time:        101.24 s
 | 2026-04-03 | Phase 2 | All 21 Drizzle schema tables, Users + Auth modules, JWT guards/decorators, 40 unit tests passing                                             |
 | 2026-04-03 | Phase 3 | Products + Retailers modules (Categories, Products, Supermarkets, Stores, ProductListings), 135 total unit tests passing across 17 suites    |
 | 2026-04-03 | Phase 1 | Implementation complete: monorepo config, Docker infra, NestJS bootstrap, Drizzle ORM, shared packages, health module, 10 unit tests passing |
+| 2026-05-03 | Phase 4 | Pricing module: 3 repos (upsert, batch, date-range), 3 services (Redis caching, batch validation), 3 controllers (17 endpoints), 6 spec files, 23 total suites |

@@ -1,6 +1,6 @@
 # ValueTrack — API Modules Reference
 
-> **Last updated**: 2026-04-03 | **Phase**: 3 — Catalog Module
+> **Last updated**: 2026-05-03 | **Phase**: 4 — Pricing Module
 
 ## Module Overview
 
@@ -11,7 +11,7 @@
 | Users     | **Phase 2** ✅ | User profile CRUD, admin user management      |
 | Products  | **Phase 3** ✅ | Product and category CRUD                     |
 | Retailers | **Phase 3** ✅ | Supermarket, store, product listing CRUD      |
-| Pricing   | Phase 4        | Current prices, price history                 |
+| Pricing   | **Phase 4** ✅ | Current prices, price history, predictions    |
 | Cart      | Phase 5        | Shopping cart CRUD, cross-retailer comparison |
 | Search    | Phase 6        | Full-text product search                      |
 | Spending  | Phase 7        | Spending transaction tracking, analytics      |
@@ -93,7 +93,312 @@ Returns system health status.
 
 ---
 
-_Modules for Phases 4-10 will be documented as they are implemented._
+_Modules for Phases 5-10 will be documented as they are implemented._
+
+---
+
+## Current Prices Endpoints (Phase 4)
+
+All write endpoints require JWT authentication with admin role.
+
+### `POST /current-prices` (Admin only)
+
+Upsert a current price for a product listing. Inserts or updates based on the UNIQUE constraint on `product_listing_id`.
+
+**Auth**: Bearer JWT (admin)
+
+**Body**:
+
+```json
+{
+  "productListingId": "550e8400-...",
+  "price": 12.50,
+  "unitPrice": 12.50,
+  "unitPriceUnit": "kg",
+  "currency": "MYR",
+  "observedAt": "2026-03-01T10:00:00Z"
+}
+```
+
+**Validation**: `productListingId`, `price`, `observedAt` required. `currency` defaults to `MYR`.
+
+**Response** `201 Created`: Current price object.
+
+**Errors**: `404 Not Found` — product listing does not exist.
+
+---
+
+### `GET /current-prices`
+
+List all current prices with pagination.
+
+**Auth**: Bearer JWT
+
+**Query**: `?page=1&limit=20`
+
+**Response** `200 OK`: Paginated array of current price objects.
+
+---
+
+### `GET /current-prices/:id`
+
+Get a current price by ID.
+
+**Auth**: Bearer JWT
+
+**Response** `200 OK`: Single current price object.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `GET /current-prices/listing/:listingId`
+
+Get the current price for a specific product listing. **Uses Redis cache** (TTL = `PRICE_CACHE_TTL_SECONDS`, default 300s).
+
+**Auth**: Bearer JWT
+
+**Response** `200 OK`: Single current price object.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `PATCH /current-prices/:id` (Admin only)
+
+Update a current price.
+
+**Auth**: Bearer JWT (admin)
+
+**Body** (all fields optional):
+
+```json
+{
+  "price": 15.00,
+  "unitPrice": 15.00,
+  "unitPriceUnit": "kg",
+  "observedAt": "2026-03-02T10:00:00Z"
+}
+```
+
+**Response** `200 OK`: Updated current price object. Invalidates Redis cache.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `DELETE /current-prices/:id` (Admin only)
+
+Delete a current price.
+
+**Auth**: Bearer JWT (admin)
+
+**Response** `204 No Content`. Invalidates Redis cache.
+
+**Errors**: `404 Not Found`.
+
+---
+
+## Price Histories Endpoints (Phase 4)
+
+All write endpoints require JWT authentication with admin role.
+
+### `POST /price-histories` (Admin only)
+
+Create a single price history record.
+
+**Auth**: Bearer JWT (admin)
+
+**Body**:
+
+```json
+{
+  "productListingId": "550e8400-...",
+  "price": 12.50,
+  "unitPrice": 12.50,
+  "unitPriceUnit": "kg",
+  "currency": "MYR",
+  "observedAt": "2026-03-01T10:00:00Z",
+  "source": "scrape",
+  "sourceBatchId": "batch-001"
+}
+```
+
+**Validation**: `productListingId`, `price`, `observedAt`, `source` required. `source` must be one of: `scrape`, `opendosm`, `manual`.
+
+**Response** `201 Created`: Price history object.
+
+**Errors**: `404 Not Found` — product listing does not exist.
+
+---
+
+### `POST /price-histories/batch` (Admin only)
+
+Create multiple price history records in a single batch.
+
+**Auth**: Bearer JWT (admin)
+
+**Body**:
+
+```json
+{
+  "items": [
+    {
+      "productListingId": "550e8400-...",
+      "price": 12.50,
+      "observedAt": "2026-03-01T10:00:00Z",
+      "source": "scrape"
+    },
+    {
+      "productListingId": "550e8400-...",
+      "price": 13.00,
+      "observedAt": "2026-03-02T10:00:00Z",
+      "source": "scrape"
+    }
+  ]
+}
+```
+
+**Response** `201 Created`: Array of price history objects.
+
+**Errors**: `404 Not Found` — any product listing does not exist.
+
+---
+
+### `GET /price-histories`
+
+List price histories with optional filtering.
+
+**Auth**: Bearer JWT
+
+**Query**: `?page=1&limit=20&productListingId=UUID&startDate=2026-03-01&endDate=2026-03-31`
+
+- Without filters: returns all price histories paginated.
+- With `productListingId`: filters by listing.
+- With `productListingId` + `startDate` + `endDate`: filters by listing and date range.
+
+**Response** `200 OK`: Paginated array of price history objects.
+
+---
+
+### `GET /price-histories/:id`
+
+Get a price history record by ID.
+
+**Auth**: Bearer JWT
+
+**Response** `200 OK`: Single price history object.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `DELETE /price-histories/:id` (Admin only)
+
+Delete a price history record.
+
+**Auth**: Bearer JWT (admin)
+
+**Response** `204 No Content`.
+
+**Errors**: `404 Not Found`.
+
+---
+
+## Price Predictions Endpoints (Phase 4)
+
+Predictions are primarily written by the Forecast Worker (Phase 11). The API provides read access and admin write/delete.
+
+### `POST /price-predictions` (Admin only)
+
+Create a price prediction.
+
+**Auth**: Bearer JWT (admin)
+
+**Body**:
+
+```json
+{
+  "productId": "550e8400-...",
+  "horizonDays": 7,
+  "predictedAt": "2026-03-01T00:00:00Z",
+  "targetDate": "2026-03-08",
+  "yhat": 13.50,
+  "yhatLower": 12.00,
+  "yhatUpper": 15.00,
+  "modelName": "prophet-v1",
+  "modelVersion": "1.0.0",
+  "datasetVersion": "ds-2026-03-01"
+}
+```
+
+**Validation**: `productId`, `horizonDays`, `predictedAt`, `targetDate`, `yhat`, `modelName`, `modelVersion` required.
+
+**Response** `201 Created`: Price prediction object.
+
+**Errors**: `404 Not Found` — product does not exist.
+
+---
+
+### `GET /price-predictions/:id`
+
+Get a prediction by ID.
+
+**Auth**: Bearer JWT
+
+**Response** `200 OK`: Single prediction object.
+
+**Errors**: `404 Not Found`.
+
+---
+
+### `GET /price-predictions/product/:productId`
+
+List predictions for a product with pagination.
+
+**Auth**: Bearer JWT
+
+**Query**: `?page=1&limit=20`
+
+**Response** `200 OK`: Paginated array of prediction objects (ordered by `predictedAt` descending).
+
+**Errors**: `404 Not Found` — product does not exist.
+
+---
+
+### `GET /price-predictions/product/:productId/latest`
+
+Get the most recent prediction for a product.
+
+**Auth**: Bearer JWT
+
+**Response** `200 OK`: Single prediction object.
+
+**Errors**: `404 Not Found` — product or prediction not found.
+
+---
+
+### `GET /price-predictions/product/:productId/horizon/:horizonDays`
+
+Get predictions for a product filtered by forecast horizon (e.g., 7-day, 14-day, 30-day).
+
+**Auth**: Bearer JWT
+
+**Response** `200 OK`: Array of prediction objects.
+
+**Errors**: `404 Not Found` — product does not exist.
+
+---
+
+### `DELETE /price-predictions/:id` (Admin only)
+
+Delete a prediction.
+
+**Auth**: Bearer JWT (admin)
+
+**Response** `204 No Content`.
+
+**Errors**: `404 Not Found`.
 
 ---
 
