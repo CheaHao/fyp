@@ -1,6 +1,6 @@
 # ValueTrack — API Modules Reference
 
-> **Last updated**: 2026-05-03 | **Phase**: 4 — Pricing Module
+> **Last updated**: 2026-05-03 | **Phase**: 5 — Cart Module
 
 ## Module Overview
 
@@ -12,7 +12,7 @@
 | Products  | **Phase 3** ✅ | Product and category CRUD                     |
 | Retailers | **Phase 3** ✅ | Supermarket, store, product listing CRUD      |
 | Pricing   | **Phase 4** ✅ | Current prices, price history, predictions    |
-| Cart      | Phase 5        | Shopping cart CRUD, cross-retailer comparison |
+| Cart      | **Phase 5** ✅ | Shopping cart CRUD, cross-retailer comparison |
 | Search    | Phase 6        | Full-text product search                      |
 | Spending  | Phase 7        | Spending transaction tracking, analytics      |
 | Aid       | Phase 8        | Government aid program eligibility            |
@@ -1090,6 +1090,200 @@ Delete a user.
 **Response** `204 No Content`.
 
 **Errors**: `404 Not Found`.
+
+---
+
+## Cart Endpoints (Phase 5)
+
+### `POST /carts`
+
+Create a new shopping cart for the authenticated user.
+
+**Auth**: Bearer JWT
+
+**Body**:
+
+```json
+{
+  "name": "Weekly Groceries",
+  "status": "active"
+}
+```
+
+- `name` (string, required): Cart name (max 255 chars).
+- `status` (string, optional): `active` (default) or `archived`.
+
+**Response** `201 Created`: `CartResponseDto`.
+
+---
+
+### `GET /carts`
+
+List all carts for the authenticated user (paginated).
+
+**Auth**: Bearer JWT
+
+**Query**: `?page=1&limit=20`
+
+**Response** `200 OK`: `{ data: CartResponseDto[], total, page, limit }`.
+
+---
+
+### `GET /carts/:id`
+
+Get cart detail including all cart items.
+
+**Auth**: Bearer JWT (owner only)
+
+**Response** `200 OK`: `CartDetailResponseDto` (cart + items array).
+
+**Errors**: `403 Forbidden` (not owner), `404 Not Found`.
+
+---
+
+### `GET /carts/:id/compare`
+
+Compare prices across retailers for all items in the cart.
+
+**Auth**: Bearer JWT (owner only)
+
+**Response** `200 OK`: `CartComparisonResponseDto`.
+
+```json
+{
+  "cartId": "uuid",
+  "cartName": "Weekly Groceries",
+  "retailers": [
+    {
+      "supermarketId": "uuid",
+      "supermarketName": "99 Speedmart",
+      "items": [
+        {
+          "productId": "uuid",
+          "brand": "Gardenia",
+          "unitLabel": "g",
+          "unitSize": "400",
+          "listingId": "uuid",
+          "price": "3.50",
+          "unitPrice": "0.88",
+          "unitPriceUnit": "per 100g",
+          "available": true
+        }
+      ],
+      "totalCost": 45.50,
+      "availableCount": 8,
+      "totalItems": 10
+    }
+  ]
+}
+```
+
+Retailers are sorted by `totalCost` ascending (cheapest first).
+
+**Errors**: `403 Forbidden`, `404 Not Found`.
+
+---
+
+### `PATCH /carts/:id`
+
+Update cart name or status.
+
+**Auth**: Bearer JWT (owner only)
+
+**Body**:
+
+```json
+{
+  "name": "Updated Cart Name",
+  "status": "archived"
+}
+```
+
+**Response** `200 OK`: Updated `CartResponseDto`.
+
+**Errors**: `403 Forbidden`, `404 Not Found`.
+
+---
+
+### `DELETE /carts/:id`
+
+Delete a cart and all its items (cascade).
+
+**Auth**: Bearer JWT (owner only)
+
+**Response** `204 No Content`.
+
+**Errors**: `403 Forbidden`, `404 Not Found`.
+
+---
+
+## Cart Items Endpoints (Phase 5)
+
+### `POST /carts/:cartId/items`
+
+Add a product to the cart. If the product already exists in the cart, the quantity is incremented (upsert via DB unique constraint).
+
+**Auth**: Bearer JWT (cart owner only)
+
+**Body**:
+
+```json
+{
+  "productId": "uuid",
+  "quantity": 2
+}
+```
+
+- `productId` (UUID, required): Must reference an existing product.
+- `quantity` (integer, optional, default: 1, min: 1).
+
+**Response** `201 Created`: `CartItemResponseDto`.
+
+**Errors**: `403 Forbidden`, `404 Not Found` (product not found).
+
+---
+
+### `PATCH /carts/:cartId/items/:itemId`
+
+Update the quantity of a cart item.
+
+**Auth**: Bearer JWT (cart owner only)
+
+**Body**:
+
+```json
+{
+  "quantity": 5
+}
+```
+
+**Response** `200 OK`: Updated `CartItemResponseDto`.
+
+**Errors**: `403 Forbidden`, `404 Not Found`.
+
+---
+
+### `DELETE /carts/:cartId/items/:itemId`
+
+Remove a single item from the cart.
+
+**Auth**: Bearer JWT (cart owner only)
+
+**Response** `204 No Content`.
+
+**Errors**: `403 Forbidden`, `404 Not Found`.
+
+---
+
+### `DELETE /carts/:cartId/items`
+
+Clear all items from the cart.
+
+**Auth**: Bearer JWT (cart owner only)
+
+**Response** `204 No Content`.
+
+**Errors**: `403 Forbidden`.
 
 ---
 

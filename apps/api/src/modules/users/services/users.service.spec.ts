@@ -1,8 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcrypt';
 import { UsersService } from '../services/users.service';
 import { UsersRepository } from '../repositories/users.repository';
+
+jest.mock('bcrypt', () => ({
+  hash: jest.fn().mockResolvedValue('$2b$12$mockedhashedpassword'),
+  compare: jest.fn().mockResolvedValue(true),
+}));
 
 describe('UsersService', () => {
   let service: UsersService;

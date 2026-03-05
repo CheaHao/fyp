@@ -10,7 +10,7 @@
 | **2**   | Auth & Users Module                       | 🟢 Completed   | 2026-04-03 | 2026-04-03 |
 | **3**   | Catalog (Products, Categories, Retailers) | 🟢 Completed   | 2026-04-03 | 2026-04-03 |
 | **4**   | Pricing Module                            | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
-| **5**   | Cart Module                               | ⚪ Not Started | —          | —          |
+| **5**   | Cart Module                               | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **6**   | Search Module                             | ⚪ Not Started | —          | —          |
 | **7**   | Spending Module                           | ⚪ Not Started | —          | —          |
 | **8**   | Aid Module                                | ⚪ Not Started | —          | —          |
@@ -193,3 +193,48 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 | 2026-04-03 | Phase 3 | Products + Retailers modules (Categories, Products, Supermarkets, Stores, ProductListings), 135 total unit tests passing across 17 suites    |
 | 2026-04-03 | Phase 1 | Implementation complete: monorepo config, Docker infra, NestJS bootstrap, Drizzle ORM, shared packages, health module, 10 unit tests passing |
 | 2026-05-03 | Phase 4 | Pricing module: 3 repos (upsert, batch, date-range), 3 services (Redis caching, batch validation), 3 controllers (17 endpoints), 6 spec files, 23 total suites |
+| 2026-05-03 | Phase 5 | Cart module: DB unique constraint (cartId+productId), upsert repo, cross-retailer comparison, 10 endpoints, 4 spec files, 27 total suites, 229 tests |
+
+---
+
+## Phase 5: Cart Module
+
+### Deliverables
+
+| Task                                                                                       | Status       |
+| ------------------------------------------------------------------------------------------ | ------------ |
+| Composite unique constraint on `cart_items (cart_id, product_id)`                           | 🟢 Completed |
+| Migration `0001_dapper_wild_pack.sql` generated and applied                                | 🟢 Completed |
+| Cart interfaces (Cart, CartItem, ComparisonItem, RetailerPriceComparison)                  | 🟢 Completed |
+| Cart DTOs (11 classes: Create/Update/Response for Cart + CartItem + Comparison)             | 🟢 Completed |
+| CartsRepository (CRUD with pagination)                                                     | 🟢 Completed |
+| CartItemsRepository (upsert via onConflictDoUpdate, quantity increment on conflict)        | 🟢 Completed |
+| CartsService (CRUD, findDetail, ownership validation)                                      | 🟢 Completed |
+| CartItemsService (addItem with product validation, compare across retailers)               | 🟢 Completed |
+| CartsController (6 endpoints: create, list, detail, compare, update, delete)               | 🟢 Completed |
+| CartItemsController (4 endpoints: add, update, remove, clear)                              | 🟢 Completed |
+| CartModule registered in AppModule (imports Products, Retailers, Pricing)                  | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+| Fix: users.service.spec.ts bcrypt mock (pre-existing timeout)                              | 🟢 Completed |
+
+### Test Results (Phase 5)
+
+```
+Test Suites: 27 total (4 new cart specs + 23 existing)
+Tests:       229 passed
+New Specs:   carts.service.spec.ts, cart-items.service.spec.ts,
+             carts.controller.spec.ts, cart-items.controller.spec.ts
+```
+
+### Files Created
+
+| Module | Layer        | Files                                                     |
+| ------ | ------------ | --------------------------------------------------------- |
+| Cart   | Interfaces   | `cart.interface.ts`                                       |
+| Cart   | DTOs         | `cart.dto.ts` (11 DTO classes)                            |
+| Cart   | Repositories | `carts.repository.ts`, `cart-items.repository.ts`         |
+| Cart   | Services     | `carts.service.ts`, `cart-items.service.ts`               |
+| Cart   | Controllers  | `carts.controller.ts`, `cart-items.controller.ts`         |
+| Cart   | Tests        | 2 service specs, 2 controller specs                       |
+| Cart   | Module       | `cart.module.ts`                                          |

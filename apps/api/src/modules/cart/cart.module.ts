@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+import { ProductsModule } from '@modules/products/products.module';
+import { RetailersModule } from '@modules/retailers/retailers.module';
+import { PricingModule } from '@modules/pricing/pricing.module';
+import { CartsController, CartItemsController } from './controllers';
+import { CartsService, CartItemsService } from './services';
+import { CartsRepository, CartItemsRepository } from './repositories';
+
+@Module({
+  imports: [ProductsModule, RetailersModule, PricingModule],
+  controllers: [CartsController, CartItemsController],
+  providers: [CartsService, CartItemsService, CartsRepository, CartItemsRepository],
+  exports: [CartsService, CartItemsService],
+})
+export class CartModule {}

@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, integer, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, integer, timestamp, unique } from 'drizzle-orm/pg-core';
 import { users } from './users';
 import { products } from './products';
 
@@ -17,15 +17,19 @@ export const carts = pgTable('carts', {
 
 // ─── Cart Items ─────────────────────────────────────────────────────────────
 
-export const cartItems = pgTable('cart_items', {
-  cartItemId: uuid('cart_item_id').primaryKey().defaultRandom(),
-  cartId: uuid('cart_id')
-    .notNull()
-    .references(() => carts.cartId, { onDelete: 'cascade' }),
-  productId: uuid('product_id')
-    .notNull()
-    .references(() => products.productId, { onDelete: 'cascade' }),
-  quantity: integer('quantity').notNull().default(1),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const cartItems = pgTable(
+  'cart_items',
+  {
+    cartItemId: uuid('cart_item_id').primaryKey().defaultRandom(),
+    cartId: uuid('cart_id')
+      .notNull()
+      .references(() => carts.cartId, { onDelete: 'cascade' }),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.productId, { onDelete: 'cascade' }),
+    quantity: integer('quantity').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('cart_items_cart_id_product_id_unique').on(t.cartId, t.productId)],
+);
