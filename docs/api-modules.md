@@ -1,6 +1,6 @@
 # ValueTrack — API Modules Reference
 
-> **Last updated**: 2026-05-03 | **Phase**: 6 — Search Module
+> **Last updated**: 2026-05-03 | **Phase**: 7 — Spending Module
 
 ## Module Overview
 
@@ -14,7 +14,7 @@
 | Pricing   | **Phase 4** ✅ | Current prices, price history, predictions    |
 | Cart      | **Phase 5** ✅ | Shopping cart CRUD, cross-retailer comparison |
 | Search    | **Phase 6** ✅ | Full-text product search (PostgreSQL FTS)     |
-| Spending  | Phase 7        | Spending transaction tracking, analytics      |
+| Spending  | **Phase 7** ✅ | Spending transaction tracking & analytics     |
 | Aid       | Phase 8        | Government aid program eligibility            |
 | Alerts    | Phase 9        | Price alert rules CRUD, event history         |
 | Jobs      | Phase 10       | Job run tracking, admin operations            |
@@ -93,7 +93,174 @@ Returns system health status.
 
 ---
 
-_Modules for Phases 7-10 will be documented as they are implemented._
+_Modules for Phases 8-10 will be documented as they are implemented._
+
+---
+
+## Spending Endpoints (Phase 7)
+
+All endpoints require JWT authentication. Transactions are user-scoped; admin can view/modify any user's data.
+
+### `POST /spending`
+
+Create a spending transaction with items.
+
+**Auth**: Bearer JWT
+
+**Body**:
+
+```json
+{
+  "storeId": "550e8400-...",
+  "occurredAt": "2026-03-15T10:00:00Z",
+  "totalAmount": 45.50,
+  "currency": "MYR",
+  "source": "manual",
+  "items": [
+    {
+      "productId": "550e8400-...",
+      "quantity": 2,
+      "unitPrice": 10.50,
+      "lineTotal": 21.00
+    }
+  ]
+}
+```
+
+**Response** `201 Created`: SpendingTransactionResponseDto with nested items.
+
+### `GET /spending`
+
+List current user's transactions (paginated, date-filterable).
+
+**Auth**: Bearer JWT
+
+**Query**: `startDate`, `endDate`, `page` (default 1), `limit` (default 20)
+
+### `GET /spending/:id`
+
+Get a single transaction with items. Admin can view any user's transaction.
+
+**Auth**: Bearer JWT
+
+### `PATCH /spending/:id`
+
+Update transaction metadata (not items). Invalidates analytics cache.
+
+**Auth**: Bearer JWT
+
+**Body** (all optional):
+
+```json
+{
+  "storeId": "550e8400-...",
+  "occurredAt": "2026-03-16T10:00:00Z",
+  "totalAmount": 50.00,
+  "currency": "MYR",
+  "source": "automated"
+}
+```
+
+### `DELETE /spending/:id`
+
+Delete a transaction (cascade deletes items). Invalidates analytics cache.
+
+**Auth**: Bearer JWT | **Response**: `204 No Content`
+
+---
+
+## Spending Analytics Endpoints (Phase 7)
+
+All analytics endpoints require JWT. Results are cached in Redis (TTL 300s). Admin users can pass `?userId=` to query another user's data.
+
+### `GET /spending/analytics/monthly`
+
+Monthly spending summary.
+
+**Auth**: Bearer JWT
+
+**Query**: `startDate`, `endDate`, `userId` (admin only)
+
+**Response** `200 OK`:
+
+```json
+[
+  { "month": "2026-03", "totalAmount": 450.50, "transactionCount": 5 },
+  { "month": "2026-02", "totalAmount": 320.00, "transactionCount": 3 }
+]
+```
+
+### `GET /spending/analytics/by-category`
+
+Spending breakdown by product category.
+
+**Auth**: Bearer JWT
+
+**Query**: `startDate`, `endDate`, `userId` (admin only)
+
+**Response** `200 OK`:
+
+```json
+[
+  {
+    "categoryId": "550e8400-...",
+    "categoryName": "Dairy",
+    "totalAmount": 120.50,
+    "itemCount": 8,
+    "percentage": 40.50
+  }
+]
+```
+
+### `GET /spending/analytics/by-store`
+
+Spending breakdown by store.
+
+**Auth**: Bearer JWT
+
+**Query**: `startDate`, `endDate`, `userId` (admin only)
+
+**Response** `200 OK`:
+
+```json
+[
+  {
+    "storeId": "550e8400-...",
+    "storeName": "Tesco Ampang",
+    "supermarketName": "Tesco",
+    "totalAmount": 200.00,
+    "transactionCount": 4,
+    "percentage": 55.50
+  }
+]
+```
+
+### `GET /spending/analytics/trends`
+
+Spending trends over time (monthly or weekly).
+
+**Auth**: Bearer JWT
+
+**Query**: `period` (`monthly` | `weekly`, default `monthly`), `startDate`, `endDate`, `userId` (admin only)
+
+**Response** `200 OK`:
+
+```json
+[
+  {
+    "period": "2026-03",
+    "totalAmount": 450.50,
+    "transactionCount": 5,
+    "averagePerTransaction": 90.10
+  }
+]
+```
+
+**Notes**:
+- `source` enum accepts: `manual`, `automated`, `receipt_scan`
+- Items are created with the transaction (nested); no separate items CRUD
+- Analytics use raw SQL with CTEs for efficient aggregation
+- Cache is keyed per-user and invalidated on transaction writes
 
 ---
 

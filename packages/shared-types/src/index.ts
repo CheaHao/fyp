@@ -60,8 +60,8 @@ export enum CartStatus {
 
 export enum TransactionSource {
   MANUAL = 'manual',
+  AUTOMATED = 'automated',
   RECEIPT_SCAN = 'receipt_scan',
-  IMPORT = 'import',
 }
 
 // ─── Pricing ────────────────────────────────────────────────────────────────

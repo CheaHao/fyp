@@ -1,0 +1,89 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Body,
+  Query,
+  ParseUUIDPipe,
+  HttpCode,
+  HttpStatus,
+  UseGuards,
+} from '@nestjs/common';
+import { SpendingService, SpendingAnalyticsService } from '../services';
+import { CreateSpendingTransactionDto, UpdateSpendingTransactionDto } from '../dto';
+import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
+import { RolesGuard } from '@common/guards/roles.guard';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { UserRole } from '@valuetrack/shared-types';
+
+@Controller('spending')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class SpendingController {
+  constructor(
+    private readonly spendingService: SpendingService,
+    private readonly analyticsService: SpendingAnalyticsService,
+  ) {}
+
+  @Post()
+  async create(
+    @CurrentUser('userId') userId: string,
+    @Body() dto: CreateSpendingTransactionDto,
+  ) {
+    return this.spendingService.create(userId, dto);
+  }
+
+  @Get()
+  async findAll(
+    @CurrentUser('userId') userId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.spendingService.findByUserId(userId, {
+      startDate,
+      endDate,
+      page: page ? parseInt(page, 10) : 1,
+      limit: limit ? parseInt(limit, 10) : 20,
+    });
+  }
+
+  @Get(':id')
+  async findOne(
+    @CurrentUser() user: { userId: string; role: string },
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.spendingService.findById(id, user.userId, user.role === UserRole.ADMIN);
+  }
+
+  @Patch(':id')
+  async update(
+    @CurrentUser() user: { userId: string; role: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateSpendingTransactionDto,
+  ) {
+    const result = await this.spendingService.update(
+      id,
+      user.userId,
+      user.role === UserRole.ADMIN,
+      dto,
+    );
+    // Invalidate analytics cache on write
+    await this.analyticsService.invalidateCache(user.userId);
+    return result;
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(
+    @CurrentUser() user: { userId: string; role: string },
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    await this.spendingService.delete(id, user.userId, user.role === UserRole.ADMIN);
+    // Invalidate analytics cache on write
+    await this.analyticsService.invalidateCache(user.userId);
+  }
+}

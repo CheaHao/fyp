@@ -1,6 +1,7 @@
 # ValueTrack — Phase Status Tracker
 
 > **Last updated**: 2026-05-03
+> **Current phase**: 7 — Spending Module (completed)
 
 ## Phase Overview
 
@@ -12,7 +13,7 @@
 | **4**   | Pricing Module                            | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **5**   | Cart Module                               | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **6**   | Search Module                             | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
-| **7**   | Spending Module                           | ⚪ Not Started | —          | —          |
+| **7**   | Spending Module                           | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
 | **8**   | Aid Module                                | ⚪ Not Started | —          | —          |
 | **9**   | Alerts Module                             | ⚪ Not Started | —          | —          |
 | **10**  | Jobs & Admin Module                       | ⚪ Not Started | —          | —          |
@@ -195,6 +196,49 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 | 2026-05-03 | Phase 4 | Pricing module: 3 repos (upsert, batch, date-range), 3 services (Redis caching, batch validation), 3 controllers (17 endpoints), 6 spec files, 23 total suites |
 | 2026-05-03 | Phase 5 | Cart module: DB unique constraint (cartId+productId), upsert repo, cross-retailer comparison, 10 endpoints, 4 spec files, 27 total suites, 229 tests |
 | 2026-05-03 | Phase 6 | Search module: PostgreSQL FTS (tsvector + GIN index, trigger-based), ISearchEngine facade (ADR-004), Redis caching (60s TTL), 1 endpoint, 3 spec files, 30 total suites, 244 tests |
+| 2026-05-03 | Phase 7 | Spending module: CRUD + full analytics (monthly, category, store, trends), nested items, user-scoped + admin override, Redis caching (300s TTL), raw SQL CTEs, 4 spec files, 34 total suites, 292 tests |
+
+---
+
+## Phase 7: Spending Module
+
+### Deliverables
+
+| Task                                                                                       | Status       |
+| ------------------------------------------------------------------------------------------ | ------------ |
+| `TransactionSource` enum updated: `MANUAL`, `AUTOMATED`, `RECEIPT_SCAN`                    | 🟢 Completed |
+| Spending interfaces (Transaction, Item, TransactionWithItems + 4 analytics interfaces)     | 🟢 Completed |
+| Spending DTOs (12 classes: Create/Update/Response for Transaction + Item + Analytics)       | 🟢 Completed |
+| SpendingTransactionsRepository (CRUD, date-range filters, paginated findByUserId)           | 🟢 Completed |
+| SpendingItemsRepository (createBatch, findByTransactionId, deleteByTransactionId)           | 🟢 Completed |
+| SpendingService (CRUD with nested items, ownership validation, admin bypass)                | 🟢 Completed |
+| SpendingAnalyticsService (4 raw SQL analytics, Redis caching, cache invalidation)           | 🟢 Completed |
+| SpendingController (5 endpoints: create, list, get, update, delete)                        | 🟢 Completed |
+| SpendingAnalyticsController (4 endpoints: monthly, by-category, by-store, trends)          | 🟢 Completed |
+| SpendingModule registered in AppModule                                                     | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+
+### Test Results (Phase 7)
+
+```
+Test Suites: 34 total (4 new spending specs + 30 existing)
+Tests:       292 passed
+New Specs:   spending.service.spec.ts, spending-analytics.service.spec.ts,
+             spending.controller.spec.ts, spending-analytics.controller.spec.ts
+```
+
+### Files Created
+
+| Module   | Layer        | Files                                                                 |
+| -------- | ------------ | --------------------------------------------------------------------- |
+| Spending | Interfaces   | `spending.interface.ts` (6 types + 4 analytics interfaces)            |
+| Spending | DTOs         | `spending.dto.ts` (12 DTO classes)                                    |
+| Spending | Repositories | `spending-transactions.repository.ts`, `spending-items.repository.ts` |
+| Spending | Services     | `spending.service.ts`, `spending-analytics.service.ts`                |
+| Spending | Controllers  | `spending.controller.ts`, `spending-analytics.controller.ts`          |
+| Spending | Tests        | 2 service specs, 2 controller specs                                   |
+| Spending | Module       | `spending.module.ts`                                                  |
 
 ---
 
