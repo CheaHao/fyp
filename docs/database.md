@@ -1,6 +1,6 @@
 # ValueTrack — Database Schema
 
-> **Last updated**: 2026-04-03 | **Phase**: 2 — Auth & Users Module
+> **Last updated**: 2026-03-06 | **Phase**: 11b — OpenDOSM Parquet Import Worker
 
 ## ERD Reference
 
@@ -8,7 +8,7 @@ See [docs/ERD/ERD.png](ERD/ERD.png) for the visual entity-relationship diagram.
 
 ## Overview
 
-The database contains **21 tables** organized into the following domains:
+The database contains **24 tables** organized into the following domains:
 
 | Domain   | Tables                                                                   | Description                                |
 | -------- | ------------------------------------------------------------------------ | ------------------------------------------ |
@@ -20,6 +20,7 @@ The database contains **21 tables** organized into the following domains:
 | Spending | `spending_transactions`, `spending_items`                                | User spending tracking                     |
 | Aid      | `aid_programs`, `aid_product_eligibility`, `aid_supermarket_eligibility` | Government aid programs                    |
 | Jobs     | `job_runs`, `opendosm_imports`                                           | Background job tracking and data imports   |
+| OpenDOSM | `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings`         | Malaysian government price data            |
 
 ## Schema Definitions
 
@@ -36,6 +37,7 @@ All Drizzle schema files live in `apps/api/src/database/schema/`:
 | `spending.ts`  | `spending_transactions`, `spending_items`                                |
 | `aid.ts`       | `aid_programs`, `aid_product_eligibility`, `aid_supermarket_eligibility` |
 | `jobs.ts`      | `job_runs`, `opendosm_imports`                                           |
+| `opendosm.ts`  | `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings`         |
 | `relations.ts` | All inter-table relations                                                |
 | `index.ts`     | Barrel export of all schemas                                             |
 
@@ -317,6 +319,47 @@ All Drizzle schema files live in `apps/api/src/database/schema/`:
 | `finished_at`        | `timestamp with time zone`                                            |                                 |
 | `error_summary`      | `text`                                                                |                                 |
 | `created_at`         | `timestamp with time zone`                                            | NOT NULL, default `now()`       |
+
+### opendosm_items
+
+| Column          | Type                       | Constraints                     |
+| --------------- | -------------------------- | ------------------------------- |
+| `item_id`       | `uuid`                     | PK, default `gen_random_uuid()` |
+| `item_code`     | `varchar(20)`              | NOT NULL, UNIQUE                |
+| `item`          | `text`                     | NOT NULL (Malay name)           |
+| `unit`          | `varchar(50)`              |                                 |
+| `item_group`    | `varchar(100)`             |                                 |
+| `item_category` | `varchar(100)`             |                                 |
+| `created_at`    | `timestamp with time zone` | NOT NULL, default `now()`       |
+| `updated_at`    | `timestamp with time zone` | NOT NULL, default `now()`       |
+
+**Indexes**: `item_code` (unique)
+
+### opendosm_prices
+
+| Column            | Type                       | Constraints                                |
+| ----------------- | -------------------------- | ------------------------------------------ |
+| `price_id`        | `uuid`                     | PK, default `gen_random_uuid()`            |
+| `item_code`       | `varchar(20)`              | FK → `opendosm_items.item_code`, NOT NULL  |
+| `date`            | `date`                     | NOT NULL                                   |
+| `price`           | `numeric(10,2)`            | NOT NULL                                   |
+| `source_batch_id` | `uuid`                     | FK → `opendosm_imports.opendosm_import_id` |
+| `created_at`      | `timestamp with time zone` | NOT NULL, default `now()`                  |
+
+**Indexes**: `(item_code, date)`, `source_batch_id`
+
+### product_opendosm_mappings
+
+| Column       | Type                       | Constraints                               |
+| ------------ | -------------------------- | ----------------------------------------- |
+| `mapping_id` | `uuid`                     | PK, default `gen_random_uuid()`           |
+| `product_id` | `uuid`                     | FK → `products.product_id`, NOT NULL      |
+| `item_code`  | `varchar(20)`              | FK → `opendosm_items.item_code`, NOT NULL |
+| `confidence` | `numeric(3,2)`             |                                           |
+| `mapped_by`  | `varchar(50)`              |                                           |
+| `created_at` | `timestamp with time zone` | NOT NULL, default `now()`                 |
+
+**Unique constraint**: `(product_id, item_code)`
 
 ## Migration Workflow
 

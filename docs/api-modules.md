@@ -1920,27 +1920,58 @@ Get a single job run by ID. Admin only.
 
 ---
 
-## Imports Module (Phase 10)
+## Imports Module (Phase 10 + 11b)
 
-> **Admin-only** — Tracks OpenDOSM import records. No file upload yet (Phase 11b).
+> **Admin-only** — Tracks OpenDOSM import records and handles parquet file uploads.
+
+### `POST /imports/opendosm/lookup-item`
+
+Upload a `lookup_item.parquet` file to upsert OpenDOSM item master data. **Synchronous** — returns when parsing and upsert completes.
+
+**Request**: `multipart/form-data` with field `file` (max 50 MB, `.parquet` only).
+
+**Response** `201 Created`:
+
+```json
+{
+  "message": "Lookup items imported successfully",
+  "count": 752
+}
+```
+
+**Errors**: `400` invalid file type, `413` file too large.
+
+---
+
+### `POST /imports/opendosm/pricecatcher`
+
+Upload a `pricecatcher_YYYY-MM.parquet` file to import OpenDOSM price data. **Asynchronous** — creates an import record, enqueues a BullMQ job, and returns immediately.
+
+**Request**: `multipart/form-data` with field `file` (max 500 MB, `.parquet` only). Optional field `datasetVersion` (string, max 100 chars).
+
+**Response** `201 Created`: `OpendosmImportResponseDto` (same shape as list item below, status = `pending`).
+
+Worker processing: parses parquet via `hyparquet` → validates columns → streams 1000-row batches → bulk inserts into `opendosm_prices` → updates import record progress.
+
+---
 
 ### `POST /imports`
 
-Create a new import record. Admin only. Sets `userId` from JWT.
+Create a new import record manually. Admin only. Sets `userId` from JWT.
 
 **Request Body**:
 
 ```json
 {
-  "filePath": "/data/opendosm/cpi-2026-01.csv",
-  "fileName": "cpi-2026-01.csv",
+  "filePath": "/data/opendosm/cpi-2026-01.parquet",
+  "fileName": "cpi-2026-01.parquet",
   "datasetVersion": "2026-01"
 }
 ```
 
 | Field          | Type   | Required | Description             |
 | -------------- | ------ | -------- | ----------------------- |
-| filePath       | string | Yes      | Path to the CSV file    |
+| filePath       | string | Yes      | Path to the file        |
 | fileName       | string | Yes      | Original file name      |
 | datasetVersion | string | No       | Version tag for dataset |
 
@@ -1969,8 +2000,8 @@ List all import records. Admin only.
       "opendosmImportId": "550e8400-...",
       "jobRunId": null,
       "userId": "550e8400-...",
-      "filePath": "/data/opendosm/cpi-2026-01.csv",
-      "fileName": "cpi-2026-01.csv",
+      "filePath": "/data/opendosm/cpi-2026-01.parquet",
+      "fileName": "cpi-2026-01.parquet",
       "datasetVersion": "2026-01",
       "status": "pending",
       "rowsRead": null,

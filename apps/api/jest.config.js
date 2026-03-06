@@ -13,5 +13,6 @@ module.exports = {
     '^@database/(.*)$': '<rootDir>/database/$1',
     '^@modules/(.*)$': '<rootDir>/modules/$1',
     '^@common/(.*)$': '<rootDir>/common/$1',
+    '^hyparquet$': '<rootDir>/../test/__mocks__/hyparquet.ts',
   },
 };

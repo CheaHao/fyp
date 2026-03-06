@@ -43,6 +43,11 @@ export enum ImportStatus {
   FAILED = 'failed',
 }
 
+export enum OpenDosmFileType {
+  PRICECATCHER = 'pricecatcher',
+  LOOKUP_ITEM = 'lookup_item',
+}
+
 // ─── Alerts ─────────────────────────────────────────────────────────────────
 
 export enum AlertDirection {

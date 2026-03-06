@@ -1,6 +1,6 @@
 # ValueTrack — Workers Architecture
 
-> **Last updated**: 2026-03-06 | **Phase**: 11a — BullMQ Worker Infrastructure
+> **Last updated**: 2026-03-06 | **Phase**: 11b — OpenDOSM Parquet Import Worker
 
 ## Overview
 
@@ -8,12 +8,12 @@ ValueTrack uses **BullMQ** (Redis-backed) for all background job processing. Wor
 
 There are 4 workers:
 
-| Worker               | Technology                        | Queue Name  | Trigger                        | Phase |
-| -------------------- | --------------------------------- | ----------- | ------------------------------ | ----- |
-| OpenDOSM CSV Import  | Node.js (BullMQ)                  | `import`    | Admin CSV upload               | 11b   |
-| Ingestion (Scraper)  | Node.js (BullMQ + Playwright)     | `ingestion` | Scheduled (cron)               | 11c   |
-| Alert & Notification | Node.js (BullMQ + Firebase Admin) | `alert`     | Scheduled / price update event | 11d   |
-| Forecast             | Python 3.12 (Prophet)             | `forecast`  | Scheduled (cron)               | 11e   |
+| Worker                  | Technology                        | Queue Name  | Trigger                        | Phase |
+| ----------------------- | --------------------------------- | ----------- | ------------------------------ | ----- |
+| OpenDOSM Parquet Import | Node.js (BullMQ + hyparquet)      | `import`    | Admin parquet upload           | 11b   |
+| Ingestion (Scraper)     | Node.js (BullMQ + Playwright)     | `ingestion` | Scheduled (cron)               | 11c   |
+| Alert & Notification    | Node.js (BullMQ + Firebase Admin) | `alert`     | Scheduled / price update event | 11d   |
+| Forecast                | Python 3.12 (Prophet)             | `forecast`  | Scheduled (cron)               | 11e   |
 
 ## Infrastructure (Phase 11a)
 
@@ -127,12 +127,24 @@ All workers share a base retry configuration:
 
 ## Worker Details
 
-### OpenDOSM CSV Import Worker
+### OpenDOSM Parquet Import Worker (Phase 11b — Completed)
 
 **Queue**: `import`
-**Flow**: Locate CSV → stream parse → validate schema → normalize → entity map → merge policy → bulk load → reindex search → audit record
+**Processor**: `OpendosmImportProcessor` (extends `BaseWorkerProcessor`)
+**Library**: `hyparquet` (pure JS, zero dependencies)
 
-**Merge Policy**: OpenDOSM data backfills historical prices. For overlapping date windows, scrape data takes precedence over OpenDOSM data.
+**Two upload flows**:
+
+1. **Lookup Item** (`POST /imports/opendosm/lookup-item`) — **Sync**: Upload `lookup_item.parquet` → parse → upsert all items into `opendosm_items` → return count
+2. **Pricecatcher** (`POST /imports/opendosm/pricecatcher`) — **Async**: Upload `pricecatcher_YYYY-MM.parquet` → save file → create import record → enqueue BullMQ job → worker processes in 1000-row batches → insert `opendosm_prices`
+
+**Database tables**: `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings` (admin-curated linking of Malay OpenDOSM items → English supermarket products for forecast enrichment)
+
+**Flow**: Upload .parquet → validate columns → parse via hyparquet → batch insert (1000 rows) → update import record progress → set final status
+
+**File storage**: Multer diskStorage → `uploads/opendosm/` (persistent volume in Docker)
+
+**Error handling**: Per-batch error capture — rejected rows are counted without aborting the entire import. Import record tracks `rows_read`, `rows_loaded`, `rows_rejected` progressively.
 
 ### Ingestion Worker (Scraper)
 

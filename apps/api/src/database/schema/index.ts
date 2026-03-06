@@ -15,6 +15,7 @@ export * from './alerts';
 export * from './spending';
 export * from './aid';
 export * from './jobs';
+export * from './opendosm';
 
 // ─── Relations ──────────────────────────────────────────────────────────────
 export * from './relations';

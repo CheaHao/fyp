@@ -29,6 +29,13 @@
       "when": 1772695247533,
       "tag": "0003_add_aid_unique_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1772778097821,
+      "tag": "0004_damp_yellowjacket",
+      "breakpoints": true
     }
   ]
 }

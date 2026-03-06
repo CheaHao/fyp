@@ -8,6 +8,7 @@ import { alertRules, alertEvents } from './alerts';
 import { spendingTransactions, spendingItems } from './spending';
 import { aidPrograms, aidProductEligibility, aidSupermarketEligibility } from './aid';
 import { jobRuns, opendosmImports } from './jobs';
+import { opendosmItems, opendosmPrices, productOpendosmMappings } from './opendosm';
 
 // ─── Users Relations ────────────────────────────────────────────────────────
 
@@ -219,5 +220,30 @@ export const opendosmImportsRelations = relations(opendosmImports, ({ one }) => 
   user: one(users, {
     fields: [opendosmImports.userId],
     references: [users.userId],
+  }),
+}));
+
+// ─── OpenDOSM Relations ─────────────────────────────────────────────────────
+
+export const opendosmItemsRelations = relations(opendosmItems, ({ many }) => ({
+  prices: many(opendosmPrices),
+  productMappings: many(productOpendosmMappings),
+}));
+
+export const opendosmPricesRelations = relations(opendosmPrices, ({ one }) => ({
+  item: one(opendosmItems, {
+    fields: [opendosmPrices.itemCode],
+    references: [opendosmItems.itemCode],
+  }),
+}));
+
+export const productOpendosmMappingsRelations = relations(productOpendosmMappings, ({ one }) => ({
+  product: one(products, {
+    fields: [productOpendosmMappings.productId],
+    references: [products.productId],
+  }),
+  opendosmItem: one(opendosmItems, {
+    fields: [productOpendosmMappings.itemCode],
+    references: [opendosmItems.itemCode],
   }),
 }));

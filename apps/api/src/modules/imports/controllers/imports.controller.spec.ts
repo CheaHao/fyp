@@ -39,6 +39,8 @@ describe('ImportsController', () => {
             findById: jest.fn(),
             update: jest.fn(),
             delete: jest.fn(),
+            uploadLookupItem: jest.fn(),
+            uploadPricecatcher: jest.fn(),
           },
         },
       ],
@@ -146,6 +148,64 @@ describe('ImportsController', () => {
 
       await expect(controller.remove(importId)).resolves.toBeUndefined();
       expect(service.delete).toHaveBeenCalledWith(importId);
+    });
+  });
+
+  // ─── uploadLookupItem ──────────────────────────────────────────────────────
+
+  describe('uploadLookupItem', () => {
+    const mockFile = {
+      path: '/uploads/opendosm/lookup.parquet',
+      originalname: 'lookup_item.parquet',
+    } as Express.Multer.File;
+
+    it('should call service.uploadLookupItem with userId and file', async () => {
+      service.uploadLookupItem.mockResolvedValue({ itemsUpserted: 150 } as any);
+
+      const result = await controller.uploadLookupItem(userId, mockFile);
+
+      expect(result).toEqual({ itemsUpserted: 150 });
+      expect(service.uploadLookupItem).toHaveBeenCalledWith(userId, mockFile);
+    });
+
+    it('should throw BadRequestException when file is missing', async () => {
+      await expect(controller.uploadLookupItem(userId, undefined as any)).rejects.toThrow(
+        'File is required',
+      );
+    });
+  });
+
+  // ─── uploadPricecatcher ────────────────────────────────────────────────────
+
+  describe('uploadPricecatcher', () => {
+    const mockFile = {
+      path: '/uploads/opendosm/pricecatcher.parquet',
+      originalname: 'pricecatcher_2026-01.parquet',
+    } as Express.Multer.File;
+
+    it('should call service.uploadPricecatcher with userId, file, and version', async () => {
+      service.uploadPricecatcher.mockResolvedValue(mockResponseDto as any);
+
+      const result = await controller.uploadPricecatcher(userId, mockFile, {
+        datasetVersion: '2026-01',
+      });
+
+      expect(result).toEqual(mockResponseDto);
+      expect(service.uploadPricecatcher).toHaveBeenCalledWith(userId, mockFile, '2026-01');
+    });
+
+    it('should pass undefined datasetVersion when not provided', async () => {
+      service.uploadPricecatcher.mockResolvedValue(mockResponseDto as any);
+
+      await controller.uploadPricecatcher(userId, mockFile, {});
+
+      expect(service.uploadPricecatcher).toHaveBeenCalledWith(userId, mockFile, undefined);
+    });
+
+    it('should throw BadRequestException when file is missing', async () => {
+      await expect(controller.uploadPricecatcher(userId, undefined as any, {})).rejects.toThrow(
+        'File is required',
+      );
     });
   });
 });

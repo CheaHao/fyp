@@ -1,7 +1,7 @@
 # ValueTrack — Phase Status Tracker
 
 > **Last updated**: 2026-03-06
-> **Current phase**: 11a — BullMQ Worker Infrastructure (completed)
+> **Current phase**: 11b — OpenDOSM Parquet Import Worker (completed)
 
 ## Phase Overview
 
@@ -18,7 +18,7 @@
 | **9**   | Alerts Module                             | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
 | **10**  | Jobs & Imports Modules                    | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
 | **11a** | BullMQ Worker Infrastructure              | 🟢 Completed   | 2026-03-06 | 2026-03-06 |
-| **11b** | OpenDOSM CSV Import Worker                | ⚪ Not Started | —          | —          |
+| **11b** | OpenDOSM Parquet Import Worker            | 🟢 Completed   | 2026-03-06 | 2026-03-06 |
 | **11c** | Ingestion Worker (Scraper)                | ⚪ Not Started | —          | —          |
 | **11d** | Alert & Notification Worker               | ⚪ Not Started | —          | —          |
 | **11e** | Forecast Worker (Python)                  | ⚪ Not Started | —          | —          |
@@ -199,8 +199,9 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 | 2026-05-03 | Phase 7   | Spending module: CRUD + full analytics (monthly, category, store, trends), nested items, user-scoped + admin override, Redis caching (300s TTL), raw SQL CTEs, 4 spec files, 34 total suites, 292 tests                                                                                                                                                   |
 | 2026-03-05 | Phase 8   | Aid module: AidSource enum, unique constraints + migration, CRUD + eligibility (products/supermarkets), Redis caching, 4 spec files, 38 total suites, 339 tests                                                                                                                                                                                           |
 | 2026-03-05 | Phase 9   | Alerts module: Alert rules CRUD (user-scoped + admin read-all), read-only alert events per rule, product validation, max 10 rules/user limit (422), ownership + admin bypass, 4 spec files, 42 total suites, 378 tests                                                                                                                                    |
-| 2026-03-05 | Phase 10  | Jobs & Imports modules: Admin-only read-only job runs (list/get with status/jobType/triggerType filters), OpenDOSM imports CRUD (admin-only, no file upload yet), 4 spec files, 46 total suites, 409 tests                                                                                                                                                |
+| 2026-03-05 | Phase 10  | Jobs & Imports modules: Admin-only read-only job runs (list/get with status/jobType/triggerType filters), OpenDOSM imports CRUD (admin-only), 4 spec files, 46 total suites, 409 tests                                                                                                                                                                    |
 | 2026-03-06 | Phase 11a | BullMQ Worker Infrastructure: separate worker process (worker.ts), BaseWorkerProcessor with auto job_runs lifecycle tracking, QueueName enum, shared retry/DLQ constants, QueueAdminController (GET /admin/queues stats), health check queue integration, Dockerfile.worker + docker-compose worker service, 2 new spec files, 48 total suites, 432 tests |
+| 2026-03-06 | Phase 11b | OpenDOSM Parquet Import Worker: 3 new tables (opendosm_items/prices/mappings), hyparquet parser with 1000-row batch streaming, Multer upload endpoints (lookup-item sync + pricecatcher async via BullMQ), OpendosmImportProcessor, 4 new/extended spec files, 52 total suites, 471 tests                                                                 |
 
 ---
 
@@ -279,6 +280,78 @@ Updated:     jobs.service.spec.ts (+3 tests), health.service.spec.ts (+2 tests)
 
 ---
 
+## Phase 11b: OpenDOSM Parquet Import Worker
+
+### Deliverables
+
+| Task                                                                                          | Status       |
+| --------------------------------------------------------------------------------------------- | ------------ |
+| `opendosm.ts` schema: `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings`        | 🟢 Completed |
+| `OpenDosmFileType` enum in shared-types                                                       | 🟢 Completed |
+| `hyparquet` dependency (pure JS parquet reader, zero deps, Alpine-safe)                       | 🟢 Completed |
+| `ParquetParserService` — async generator, 1000-row batch chunking, column validation          | 🟢 Completed |
+| `OpendosmItemsRepository` — upsertBatch with ON CONFLICT                                      | 🟢 Completed |
+| `OpendosmPricesRepository` — createBatch, deleteByBatchId                                     | 🟢 Completed |
+| `UploadOpendosmFileDto` — optional datasetVersion                                             | 🟢 Completed |
+| `ImportsService` — uploadLookupItem (sync), uploadPricecatcher (async), processImportJob      | 🟢 Completed |
+| `ImportsController` — POST /imports/opendosm/lookup-item (50MB), /pricecatcher (500MB)        | 🟢 Completed |
+| `OpendosmImportProcessor` — extends BaseWorkerProcessor, processes pricecatcher queue jobs    | 🟢 Completed |
+| Module wiring: ImportsModule + WorkerModule updated                                           | 🟢 Completed |
+| Migration `0004_damp_yellowjacket.sql` — 3 tables, indexes, FKs                               | 🟢 Completed |
+| Drizzle relations for opendosm tables                                                         | 🟢 Completed |
+| Unit tests: 4 new/extended spec files (parquet-parser, imports controller/service, processor) | 🟢 Completed |
+| Jest hyparquet mock (`__mocks__/hyparquet.ts`) + moduleNameMapper                             | 🟢 Completed |
+| Documentation: phase-status.md, database.md, workers.md, api-modules.md updated               | 🟢 Completed |
+
+### Test Results (Phase 11b)
+
+```
+Test Suites: 52 passed, 52 total
+Tests:       471 passed, 471 total
+New Specs:   parquet-parser.service.spec.ts, opendosm-import.processor.spec.ts
+Extended:    imports.service.spec.ts, imports.controller.spec.ts
+```
+
+### Files Created
+
+| Area         | Files                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| Schema       | `database/schema/opendosm.ts` (opendosm_items, opendosm_prices, product_opendosm_mappings) |
+| Migration    | `database/migrations/0004_damp_yellowjacket.sql`                                           |
+| Services     | `imports/services/parquet-parser.service.ts` (hyparquet reader + batch chunking)           |
+| Repositories | `imports/repositories/opendosm-items.repository.ts` (upsertBatch, ON CONFLICT)             |
+| Repositories | `imports/repositories/opendosm-prices.repository.ts` (createBatch, deleteByBatchId)        |
+| DTOs         | `imports/dto/upload.dto.ts` (UploadOpendosmFileDto)                                        |
+| Workers      | `workers/processors/opendosm-import.processor.ts` (extends BaseWorkerProcessor)            |
+| Mocks        | `__mocks__/hyparquet.ts` (Jest mock for ESM-only package)                                  |
+| Tests        | `parquet-parser.service.spec.ts`, `opendosm-import.processor.spec.ts`                      |
+
+### Files Modified
+
+| File                                        | Changes                                                        |
+| ------------------------------------------- | -------------------------------------------------------------- |
+| `shared-types/src/index.ts`                 | Added OpenDosmFileType enum                                    |
+| `database/schema/index.ts`                  | Re-exports opendosm                                            |
+| `database/schema/relations.ts`              | Added opendosm relations (items↔prices, items↔mappings)        |
+| `imports/imports.module.ts`                 | BullMQ queue, ParquetParserService, new repositories           |
+| `imports/controllers/imports.controller.ts` | Upload endpoints with Multer diskStorage                       |
+| `imports/services/imports.service.ts`       | uploadLookupItem, uploadPricecatcher, processImportJob         |
+| `workers/worker.module.ts`                  | Registered OpendosmImportProcessor + ImportsModule             |
+| `api/package.json`                          | hyparquet ^1.25.1, @types/multer ^2.0.0, Jest moduleNameMapper |
+| Barrel exports                              | Updated index.ts for repos, DTOs, services                     |
+
+### Key Design Decisions
+
+- **hyparquet over parquetjs**: Pure JS, zero native dependencies — safe for Alpine Docker without python/gcc build tools
+- **Streaming batch model**: AsyncGenerator yields 1000-row chunks — constant memory regardless of file size
+- **Two upload flows**: Lookup items (small, sync) vs pricecatcher (large, async via BullMQ) — different UX for different file sizes
+- **Multer diskStorage**: Files saved to `uploads/opendosm/` with UUID filenames — persistent volume in Docker
+- **ON CONFLICT upsert**: `opendosm_items.item_code` unique constraint enables idempotent re-imports
+- **Separate OpenDOSM tables**: Not merged into products — Malay-language government data stays distinct from English supermarket products, linked via `product_opendosm_mappings`
+- **inline asyncBufferFromFile**: hyparquet's `hyparquet/node` subpath export not resolvable under `moduleResolution: "node"` — inlined equivalent helper
+
+---
+
 ## Phase 10: Jobs & Imports Modules
 
 ### Deliverables
@@ -331,7 +404,7 @@ New Specs:   jobs.service.spec.ts, jobs.controller.spec.ts,
 
 - **Access model**: Admin-only for both jobs and imports (no consumer access)
 - **Jobs**: Read-only — workers create/update job runs in Phase 11
-- **Imports**: Track import records CRUD — no file upload yet (Phase 11b)
+- **Imports**: Track import records CRUD + OpenDOSM parquet upload (Phase 11b)
 - **File storage**: Local disk planned for when upload arrives
 - **No errorStack in response**: Excluded from JobRunResponseDto for security
 
