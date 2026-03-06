@@ -1,6 +1,6 @@
 # ValueTrack — Development Setup Guide
 
-> **Last updated**: 2026-03-04 | **Phase**: 1 — Foundation & Infrastructure
+> **Last updated**: 2026-03-06 | **Phase**: 11a — Worker Infrastructure
 
 ## Prerequisites
 
@@ -79,6 +79,38 @@ docker compose -f infrastructure/docker/docker-compose.yml up -d postgres redis
 docker compose -f infrastructure/docker/docker-compose.yml logs -f api
 ```
 
+### Start with admin UIs (pgAdmin + RedisInsight)
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml up -d postgres redis pgadmin redisinsight
+```
+
+### Connecting pgAdmin 4
+
+1. Open **http://localhost:5050**
+2. Login: `admin@valuetrack.dev` / `admin`
+3. **Add New Server** → Connection tab:
+   - Host: `postgres` (Docker network name)
+   - Port: `5432`
+   - Username: `valuetrack`
+   - Password: `valuetrack`
+   - Database: `valuetrack`
+
+### Connecting RedisInsight
+
+1. Open **http://localhost:5540**
+2. **Add Redis Database**:
+   - Host: `redis` (if accessing from the Docker network) or `localhost` (if accessing from your machine — since port 6379 is mapped)
+   - Port: `6379`
+   - No password
+
+RedisInsight lets you:
+
+- **Browse all Redis keys** (cache entries, BullMQ queue data)
+- **Inspect BullMQ queues** — keys like `bull:import:*`, `bull:ingestion:*`, `bull:alert:*`, `bull:forecast:*`
+- **Monitor commands** in real-time (like `MONITOR` in redis-cli)
+- **View memory usage** and performance metrics
+
 ### Stop all
 
 ```bash
@@ -132,12 +164,14 @@ pnpm --filter @valuetrack/web run dev
 
 ## Project Ports
 
-| Service        | Port |
-| -------------- | ---- |
-| API            | 3000 |
-| Web (Next.js)  | 3001 |
-| PostgreSQL     | 5433 | ← Docker container (host port; avoids conflict with local PG on 5432) |
-| Redis          | 6379 |
-| Drizzle Studio | 4983 |
-| Prometheus     | 9090 |
-| Grafana        | 3002 |
+| Service        | Port | URL                       |
+| -------------- | ---- | ------------------------- |
+| API            | 3000 | http://localhost:3000     |
+| Web (Next.js)  | 3001 | http://localhost:3001     |
+| PostgreSQL     | 5433 | ← host port (avoids 5432) |
+| Redis          | 6379 |                           |
+| pgAdmin 4      | 5050 | http://localhost:5050     |
+| RedisInsight   | 5540 | http://localhost:5540     |
+| Drizzle Studio | 4983 | http://localhost:4983     |
+| Prometheus     | 9090 | http://localhost:9090     |
+| Grafana        | 3002 | http://localhost:3002     |

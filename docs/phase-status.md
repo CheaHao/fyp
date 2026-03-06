@@ -1,7 +1,7 @@
 # ValueTrack — Phase Status Tracker
 
-> **Last updated**: 2026-03-05
-> **Current phase**: 10 — Jobs & Imports Modules (completed)
+> **Last updated**: 2026-03-06
+> **Current phase**: 11a — BullMQ Worker Infrastructure (completed)
 
 ## Phase Overview
 
@@ -17,7 +17,7 @@
 | **8**   | Aid Module                                | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
 | **9**   | Alerts Module                             | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
 | **10**  | Jobs & Imports Modules                    | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
-| **11a** | BullMQ Worker Infrastructure              | ⚪ Not Started | —          | —          |
+| **11a** | BullMQ Worker Infrastructure              | 🟢 Completed   | 2026-03-06 | 2026-03-06 |
 | **11b** | OpenDOSM CSV Import Worker                | ⚪ Not Started | —          | —          |
 | **11c** | Ingestion Worker (Scraper)                | ⚪ Not Started | —          | —          |
 | **11d** | Alert & Notification Worker               | ⚪ Not Started | —          | —          |
@@ -146,21 +146,21 @@ Time:        101.24 s
 
 | Task                                                                                      | Status       |
 | ----------------------------------------------------------------------------------------- | ------------ |
-| Pricing interfaces (CurrentPrice, PriceHistory, PricePrediction + New* variants)           | 🟢 Completed |
-| Pricing DTOs (10 classes: Create/Update/Response for each entity + Batch + Query)           | 🟢 Completed |
-| CurrentPricesRepository (with upsert via onConflictDoUpdate)                               | 🟢 Completed |
-| PriceHistoriesRepository (with createBatch, date-range query)                              | 🟢 Completed |
-| PricePredictionsRepository (with findLatestByProductId, horizon filter)                    | 🟢 Completed |
-| CurrentPricesService (Redis caching: TTL 300s, cache invalidation on write)                | 🟢 Completed |
-| PriceHistoriesService (batch create with listing validation)                               | 🟢 Completed |
-| PricePredictionsService (product validation, read-heavy for Forecast Worker)               | 🟢 Completed |
-| CurrentPricesController (6 endpoints: upsert, list, get, getByListing, update, delete)     | 🟢 Completed |
-| PriceHistoriesController (5 endpoints: create, batch, list with filters, get, delete)      | 🟢 Completed |
-| PricePredictionsController (6 endpoints: create, get, byProduct, latest, horizon, delete)  | 🟢 Completed |
-| PricingModule (imports RetailersModule, ProductsModule; exports all 3 services)            | 🟢 Completed |
-| Registered PricingModule in AppModule                                                      | 🟢 Completed |
+| Pricing interfaces (CurrentPrice, PriceHistory, PricePrediction + New\* variants)         | 🟢 Completed |
+| Pricing DTOs (10 classes: Create/Update/Response for each entity + Batch + Query)         | 🟢 Completed |
+| CurrentPricesRepository (with upsert via onConflictDoUpdate)                              | 🟢 Completed |
+| PriceHistoriesRepository (with createBatch, date-range query)                             | 🟢 Completed |
+| PricePredictionsRepository (with findLatestByProductId, horizon filter)                   | 🟢 Completed |
+| CurrentPricesService (Redis caching: TTL 300s, cache invalidation on write)               | 🟢 Completed |
+| PriceHistoriesService (batch create with listing validation)                              | 🟢 Completed |
+| PricePredictionsService (product validation, read-heavy for Forecast Worker)              | 🟢 Completed |
+| CurrentPricesController (6 endpoints: upsert, list, get, getByListing, update, delete)    | 🟢 Completed |
+| PriceHistoriesController (5 endpoints: create, batch, list with filters, get, delete)     | 🟢 Completed |
+| PricePredictionsController (6 endpoints: create, get, byProduct, latest, horizon, delete) | 🟢 Completed |
+| PricingModule (imports RetailersModule, ProductsModule; exports all 3 services)           | 🟢 Completed |
+| Registered PricingModule in AppModule                                                     | 🟢 Completed |
 | Unit tests: 6 spec files (3 service + 3 controller)                                       | 🟢 Completed |
-| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                   | 🟢 Completed |
 
 ### Test Results (Phase 4)
 
@@ -173,33 +173,109 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 
 ### Files Created
 
-| Module  | Layer        | Files                                                                                        |
-| ------- | ------------ | -------------------------------------------------------------------------------------------- |
-| Pricing | Interfaces   | `pricing.interface.ts`                                                                       |
-| Pricing | DTOs         | `pricing.dto.ts` (10 DTO classes)                                                            |
+| Module  | Layer        | Files                                                                                              |
+| ------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| Pricing | Interfaces   | `pricing.interface.ts`                                                                             |
+| Pricing | DTOs         | `pricing.dto.ts` (10 DTO classes)                                                                  |
 | Pricing | Repositories | `current-prices.repository.ts`, `price-histories.repository.ts`, `price-predictions.repository.ts` |
-| Pricing | Services     | `current-prices.service.ts`, `price-histories.service.ts`, `price-predictions.service.ts`    |
+| Pricing | Services     | `current-prices.service.ts`, `price-histories.service.ts`, `price-predictions.service.ts`          |
 | Pricing | Controllers  | `current-prices.controller.ts`, `price-histories.controller.ts`, `price-predictions.controller.ts` |
-| Pricing | Tests        | 3 service specs, 3 controller specs                                                          |
-| Pricing | Module       | `pricing.module.ts`                                                                          |
+| Pricing | Tests        | 3 service specs, 3 controller specs                                                                |
+| Pricing | Module       | `pricing.module.ts`                                                                                |
 
 ---
 
 ## Completion Log
 
-| Date       | Phase   | Notes                                                                                                                                        |
-| ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-03-04 | Phase 1 | Documentation created: architecture.md, setup.md, database.md, api-modules.md, workers.md, testing.md, phase-status.md                       |
-| 2026-04-03 | Phase 2 | All 21 Drizzle schema tables, Users + Auth modules, JWT guards/decorators, 40 unit tests passing                                             |
-| 2026-04-03 | Phase 3 | Products + Retailers modules (Categories, Products, Supermarkets, Stores, ProductListings), 135 total unit tests passing across 17 suites    |
-| 2026-04-03 | Phase 1 | Implementation complete: monorepo config, Docker infra, NestJS bootstrap, Drizzle ORM, shared packages, health module, 10 unit tests passing |
-| 2026-05-03 | Phase 4 | Pricing module: 3 repos (upsert, batch, date-range), 3 services (Redis caching, batch validation), 3 controllers (17 endpoints), 6 spec files, 23 total suites |
-| 2026-05-03 | Phase 5 | Cart module: DB unique constraint (cartId+productId), upsert repo, cross-retailer comparison, 10 endpoints, 4 spec files, 27 total suites, 229 tests |
-| 2026-05-03 | Phase 6 | Search module: PostgreSQL FTS (tsvector + GIN index, trigger-based), ISearchEngine facade (ADR-004), Redis caching (60s TTL), 1 endpoint, 3 spec files, 30 total suites, 244 tests |
-| 2026-05-03 | Phase 7 | Spending module: CRUD + full analytics (monthly, category, store, trends), nested items, user-scoped + admin override, Redis caching (300s TTL), raw SQL CTEs, 4 spec files, 34 total suites, 292 tests |
-| 2026-03-05 | Phase 8 | Aid module: AidSource enum, unique constraints + migration, CRUD + eligibility (products/supermarkets), Redis caching, 4 spec files, 38 total suites, 339 tests |
-| 2026-03-05 | Phase 9 | Alerts module: Alert rules CRUD (user-scoped + admin read-all), read-only alert events per rule, product validation, max 10 rules/user limit (422), ownership + admin bypass, 4 spec files, 42 total suites, 378 tests |
-| 2026-03-05 | Phase 10 | Jobs & Imports modules: Admin-only read-only job runs (list/get with status/jobType/triggerType filters), OpenDOSM imports CRUD (admin-only, no file upload yet), 4 spec files, 46 total suites, 409 tests |
+| Date       | Phase     | Notes                                                                                                                                                                                                                                                                                                                                                     |
+| ---------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-03-04 | Phase 1   | Documentation created: architecture.md, setup.md, database.md, api-modules.md, workers.md, testing.md, phase-status.md                                                                                                                                                                                                                                    |
+| 2026-04-03 | Phase 2   | All 21 Drizzle schema tables, Users + Auth modules, JWT guards/decorators, 40 unit tests passing                                                                                                                                                                                                                                                          |
+| 2026-04-03 | Phase 3   | Products + Retailers modules (Categories, Products, Supermarkets, Stores, ProductListings), 135 total unit tests passing across 17 suites                                                                                                                                                                                                                 |
+| 2026-04-03 | Phase 1   | Implementation complete: monorepo config, Docker infra, NestJS bootstrap, Drizzle ORM, shared packages, health module, 10 unit tests passing                                                                                                                                                                                                              |
+| 2026-05-03 | Phase 4   | Pricing module: 3 repos (upsert, batch, date-range), 3 services (Redis caching, batch validation), 3 controllers (17 endpoints), 6 spec files, 23 total suites                                                                                                                                                                                            |
+| 2026-05-03 | Phase 5   | Cart module: DB unique constraint (cartId+productId), upsert repo, cross-retailer comparison, 10 endpoints, 4 spec files, 27 total suites, 229 tests                                                                                                                                                                                                      |
+| 2026-05-03 | Phase 6   | Search module: PostgreSQL FTS (tsvector + GIN index, trigger-based), ISearchEngine facade (ADR-004), Redis caching (60s TTL), 1 endpoint, 3 spec files, 30 total suites, 244 tests                                                                                                                                                                        |
+| 2026-05-03 | Phase 7   | Spending module: CRUD + full analytics (monthly, category, store, trends), nested items, user-scoped + admin override, Redis caching (300s TTL), raw SQL CTEs, 4 spec files, 34 total suites, 292 tests                                                                                                                                                   |
+| 2026-03-05 | Phase 8   | Aid module: AidSource enum, unique constraints + migration, CRUD + eligibility (products/supermarkets), Redis caching, 4 spec files, 38 total suites, 339 tests                                                                                                                                                                                           |
+| 2026-03-05 | Phase 9   | Alerts module: Alert rules CRUD (user-scoped + admin read-all), read-only alert events per rule, product validation, max 10 rules/user limit (422), ownership + admin bypass, 4 spec files, 42 total suites, 378 tests                                                                                                                                    |
+| 2026-03-05 | Phase 10  | Jobs & Imports modules: Admin-only read-only job runs (list/get with status/jobType/triggerType filters), OpenDOSM imports CRUD (admin-only, no file upload yet), 4 spec files, 46 total suites, 409 tests                                                                                                                                                |
+| 2026-03-06 | Phase 11a | BullMQ Worker Infrastructure: separate worker process (worker.ts), BaseWorkerProcessor with auto job_runs lifecycle tracking, QueueName enum, shared retry/DLQ constants, QueueAdminController (GET /admin/queues stats), health check queue integration, Dockerfile.worker + docker-compose worker service, 2 new spec files, 48 total suites, 432 tests |
+
+---
+
+## Phase 11a: BullMQ Worker Infrastructure
+
+### Deliverables
+
+| Task                                                                                         | Status       |
+| -------------------------------------------------------------------------------------------- | ------------ |
+| QueueName enum in shared-types (IMPORT, INGESTION, ALERT, FORECAST)                          | 🟢 Completed |
+| Worker constants (retry policy, DLQ suffix, remove-on-complete/fail TTL)                     | 🟢 Completed |
+| JobRunsRepository enhanced with create() and update() methods                                | 🟢 Completed |
+| JobsService enhanced with createRun(), completeRun(), failRun() lifecycle methods            | 🟢 Completed |
+| BaseWorkerProcessor abstract class (extends WorkerHost, auto job_runs tracking)              | 🟢 Completed |
+| WorkerModule (registers 4 BullMQ queues with shared default job options)                     | 🟢 Completed |
+| WorkerAppModule (standalone root module for worker process)                                  | 🟢 Completed |
+| worker.ts entrypoint (standalone NestJS app, no HTTP, graceful shutdown)                     | 🟢 Completed |
+| QueueAdminController (GET /admin/queues — stats for all 4 queues, admin-only)                | 🟢 Completed |
+| QueueAdminModule (API-side queue registration + admin controller)                            | 🟢 Completed |
+| HealthService extended with queue health (waiting/active/failed counts)                      | 🟢 Completed |
+| HealthStatus type extended with optional queues array in shared-types                        | 🟢 Completed |
+| Dockerfile.worker (multi-stage, CMD node dist/worker.js)                                     | 🟢 Completed |
+| docker-compose.yml worker service (headless, depends on postgres + redis)                    | 🟢 Completed |
+| nest-cli.json worker project + build scripts (build, build:worker)                           | 🟢 Completed |
+| Unit tests: 2 new spec files (base-worker.processor.spec.ts, queue-admin.controller.spec.ts) | 🟢 Completed |
+| Updated jobs.service.spec.ts + health.service.spec.ts with new test cases                    | 🟢 Completed |
+| Documentation: workers.md, api-modules.md, phase-status.md updated                           | 🟢 Completed |
+
+### Test Results (Phase 11a)
+
+```
+Test Suites: 48 passed, 48 total
+Tests:       432 passed, 432 total
+New Specs:   base-worker.processor.spec.ts, queue-admin.controller.spec.ts
+Updated:     jobs.service.spec.ts (+3 tests), health.service.spec.ts (+2 tests)
+```
+
+### Files Created
+
+| Area       | Files                                                                        |
+| ---------- | ---------------------------------------------------------------------------- |
+| Workers    | `constants.ts` (QueueName refs, DEFAULT_JOB_OPTIONS, DLQ_SUFFIX)             |
+| Workers    | `base-worker.processor.ts` (abstract, extends WorkerHost)                    |
+| Workers    | `worker.module.ts` (registers 4 queues, imports DatabaseModule + JobsModule) |
+| Workers    | `queue-admin.module.ts` (API-side queue registration + admin controller)     |
+| Workers    | `controllers/queue-admin.controller.ts` (GET /admin/queues)                  |
+| Workers    | `index.ts` (barrel export for constants)                                     |
+| Entrypoint | `worker.ts` (standalone NestJS app, graceful shutdown)                       |
+| Entrypoint | `worker-app.module.ts` (root module for worker process)                      |
+| Docker     | `Dockerfile.worker` (multi-stage build, CMD node dist/worker.js)             |
+| Tests      | `base-worker.processor.spec.ts`, `queue-admin.controller.spec.ts`            |
+
+### Files Modified
+
+| File                                       | Changes                                                 |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `shared-types/src/index.ts`                | Added QueueName enum, extended HealthStatus with queues |
+| `jobs/repositories/job-runs.repository.ts` | Added create(), update() methods                        |
+| `jobs/services/jobs.service.ts`            | Added createRun(), completeRun(), failRun()             |
+| `app.module.ts`                            | Imported QueueAdminModule                               |
+| `health/health.service.ts`                 | Added queue health check via @InjectQueue               |
+| `health/health.module.ts`                  | Imported BullModule.registerQueue for 4 queues          |
+| `docker-compose.yml`                       | Added worker service                                    |
+| `nest-cli.json`                            | Added worker project entry                              |
+| `package.json`                             | Added build:worker script                               |
+
+### Key Design Decisions
+
+- **Separate process model**: Workers run via dedicated `worker.ts` entrypoint (not in-process with API) for independent scaling and process isolation
+- **Abstract base processor**: `BaseWorkerProcessor` provides automatic `job_runs` lifecycle tracking — concrete workers only implement `process(job)`
+- **Job lifecycle tracking**: `@OnWorkerEvent('active'|'completed'|'failed')` hooks create/update `job_runs` records automatically
+- **Shared retry policy**: 3 attempts, exponential backoff (5s base), configurable via constants
+- **Admin stats only**: `GET /admin/queues` provides queue counts (no pause/resume/retry in this phase)
+- **Health check integration**: `/health` endpoint now reports queue health alongside db/redis
+- **Cron scheduling deferred**: Each sub-phase (11b-11e) registers its own repeat jobs
 
 ---
 
@@ -207,21 +283,21 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 
 ### Deliverables
 
-| Task                                                                                       | Status       |
-| ------------------------------------------------------------------------------------------ | ------------ |
-| Job interfaces (JobRun, NewJobRun from Drizzle schema)                                     | 🟢 Completed |
-| Import interfaces (OpendosmImport, NewOpendosmImport from Drizzle schema)                  | 🟢 Completed |
-| Job DTOs (JobRunResponseDto, JobRunsQueryDto with status/jobType/triggerType filters)       | 🟢 Completed |
-| Import DTOs (Create/Update/Response + ImportsQueryDto with status filter)                   | 🟢 Completed |
-| JobRunsRepository (findById, findAll with dynamic WHERE + pagination)                      | 🟢 Completed |
-| OpendosmImportsRepository (full CRUD with status filter + pagination)                      | 🟢 Completed |
-| JobsService (read-only: findAll, findById with NotFoundException)                          | 🟢 Completed |
-| ImportsService (full CRUD: create, findAll, findById, update, delete)                      | 🟢 Completed |
-| JobsController (2 endpoints: GET /jobs, GET /jobs/:id — admin-only)                        | 🟢 Completed |
-| ImportsController (5 endpoints: POST/GET/GET/:id/PATCH/:id/DELETE/:id — admin-only)        | 🟢 Completed |
-| JobsModule + ImportsModule registered in AppModule                                         | 🟢 Completed |
-| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
-| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+| Task                                                                                  | Status       |
+| ------------------------------------------------------------------------------------- | ------------ |
+| Job interfaces (JobRun, NewJobRun from Drizzle schema)                                | 🟢 Completed |
+| Import interfaces (OpendosmImport, NewOpendosmImport from Drizzle schema)             | 🟢 Completed |
+| Job DTOs (JobRunResponseDto, JobRunsQueryDto with status/jobType/triggerType filters) | 🟢 Completed |
+| Import DTOs (Create/Update/Response + ImportsQueryDto with status filter)             | 🟢 Completed |
+| JobRunsRepository (findById, findAll with dynamic WHERE + pagination)                 | 🟢 Completed |
+| OpendosmImportsRepository (full CRUD with status filter + pagination)                 | 🟢 Completed |
+| JobsService (read-only: findAll, findById with NotFoundException)                     | 🟢 Completed |
+| ImportsService (full CRUD: create, findAll, findById, update, delete)                 | 🟢 Completed |
+| JobsController (2 endpoints: GET /jobs, GET /jobs/:id — admin-only)                   | 🟢 Completed |
+| ImportsController (5 endpoints: POST/GET/GET/:id/PATCH/:id/DELETE/:id — admin-only)   | 🟢 Completed |
+| JobsModule + ImportsModule registered in AppModule                                    | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                   | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                               | 🟢 Completed |
 
 ### Test Results (Phase 10)
 
@@ -234,8 +310,8 @@ New Specs:   jobs.service.spec.ts, jobs.controller.spec.ts,
 
 ### Files Created
 
-| Module  | Layer        | Files                                                    |
-| ------- | ------------ | -------------------------------------------------------- |
+| Module  | Layer        | Files                                                     |
+| ------- | ------------ | --------------------------------------------------------- |
 | Jobs    | Interfaces   | `job.interface.ts` (JobRun, NewJobRun)                    |
 | Jobs    | DTOs         | `job.dto.ts` (JobRunResponseDto, JobRunsQueryDto)         |
 | Jobs    | Repositories | `job-runs.repository.ts`                                  |
@@ -267,16 +343,16 @@ New Specs:   jobs.service.spec.ts, jobs.controller.spec.ts,
 
 | Task                                                                                       | Status       |
 | ------------------------------------------------------------------------------------------ | ------------ |
-| Alert interfaces (AlertRule, AlertEvent, NewAlertRule, NewAlertEvent, AlertRuleWithEvents)  | 🟢 Completed |
-| Alert DTOs (7 classes: Create/Update/Response for Rule + EventResponse + EventsQuery)       | 🟢 Completed |
-| AlertRulesRepository (CRUD, findByUserId, findAll, countActiveByUserId with pagination)     | 🟢 Completed |
-| AlertEventsRepository (read-only findByRuleId with pagination)                              | 🟢 Completed |
-| AlertRulesService (CRUD, ownership validation, product validation, max 10 rule limit)       | 🟢 Completed |
-| AlertEventsService (read-only listing, ownership check via rule ownership)                  | 🟢 Completed |
+| Alert interfaces (AlertRule, AlertEvent, NewAlertRule, NewAlertEvent, AlertRuleWithEvents) | 🟢 Completed |
+| Alert DTOs (7 classes: Create/Update/Response for Rule + EventResponse + EventsQuery)      | 🟢 Completed |
+| AlertRulesRepository (CRUD, findByUserId, findAll, countActiveByUserId with pagination)    | 🟢 Completed |
+| AlertEventsRepository (read-only findByRuleId with pagination)                             | 🟢 Completed |
+| AlertRulesService (CRUD, ownership validation, product validation, max 10 rule limit)      | 🟢 Completed |
+| AlertEventsService (read-only listing, ownership check via rule ownership)                 | 🟢 Completed |
 | AlertRulesController (5 endpoints: create, list, get, update, delete)                      | 🟢 Completed |
 | AlertEventsController (1 endpoint: list events per rule)                                   | 🟢 Completed |
 | AlertsModule registered in AppModule (imports ProductsModule)                              | 🟢 Completed |
-| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                        | 🟢 Completed |
 | Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
 
 ### Test Results (Phase 9)
@@ -290,15 +366,15 @@ New Specs:   alert-rules.service.spec.ts, alert-events.service.spec.ts,
 
 ### Files Created
 
-| Module | Layer        | Files                                                               |
-| ------ | ------------ | ------------------------------------------------------------------- |
-| Alerts | Interfaces   | `alert.interface.ts` (4 types + 1 composite)                        |
-| Alerts | DTOs         | `alert.dto.ts` (7 DTO classes)                                      |
-| Alerts | Repositories | `alert-rules.repository.ts`, `alert-events.repository.ts`           |
-| Alerts | Services     | `alert-rules.service.ts`, `alert-events.service.ts`                 |
-| Alerts | Controllers  | `alert-rules.controller.ts`, `alert-events.controller.ts`           |
-| Alerts | Tests        | 2 service specs, 2 controller specs                                  |
-| Alerts | Module       | `alerts.module.ts`                                                   |
+| Module | Layer        | Files                                                     |
+| ------ | ------------ | --------------------------------------------------------- |
+| Alerts | Interfaces   | `alert.interface.ts` (4 types + 1 composite)              |
+| Alerts | DTOs         | `alert.dto.ts` (7 DTO classes)                            |
+| Alerts | Repositories | `alert-rules.repository.ts`, `alert-events.repository.ts` |
+| Alerts | Services     | `alert-rules.service.ts`, `alert-events.service.ts`       |
+| Alerts | Controllers  | `alert-rules.controller.ts`, `alert-events.controller.ts` |
+| Alerts | Tests        | 2 service specs, 2 controller specs                       |
+| Alerts | Module       | `alerts.module.ts`                                        |
 
 ### Key Design Decisions
 
@@ -314,23 +390,23 @@ New Specs:   alert-rules.service.spec.ts, alert-events.service.spec.ts,
 
 ### Deliverables
 
-| Task                                                                                       | Status       |
-| ------------------------------------------------------------------------------------------ | ------------ |
-| `AidSource` enum added to `@valuetrack/shared-types` (`MANUAL`, `AUTOMATED`)               | 🟢 Completed |
-| Unique constraints on `aid_product_eligibility(program, product)` + `aid_supermarket_eligibility(program, supermarket)` | 🟢 Completed |
-| Migration `0003_add_aid_unique_constraints.sql` generated and applied                       | 🟢 Completed |
-| Aid interfaces (AidProgram, AidProductEligibility, AidSupermarketEligibility + composites) | 🟢 Completed |
+| Task                                                                                                                       | Status       |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `AidSource` enum added to `@valuetrack/shared-types` (`MANUAL`, `AUTOMATED`)                                               | 🟢 Completed |
+| Unique constraints on `aid_product_eligibility(program, product)` + `aid_supermarket_eligibility(program, supermarket)`    | 🟢 Completed |
+| Migration `0003_add_aid_unique_constraints.sql` generated and applied                                                      | 🟢 Completed |
+| Aid interfaces (AidProgram, AidProductEligibility, AidSupermarketEligibility + composites)                                 | 🟢 Completed |
 | Aid DTOs (13 classes: Create/Update/Response for Program + ProductEligibility + SupermarketEligibility + EligibilityQuery) | 🟢 Completed |
-| AidProgramsRepository (CRUD with pagination)                                               | 🟢 Completed |
-| AidProductEligibilityRepository (CRUD, effective-date filtering, uniqueness check)          | 🟢 Completed |
-| AidSupermarketEligibilityRepository (CRUD, effective-date filtering, uniqueness check)      | 🟢 Completed |
-| AidProgramsService (CRUD, NotFoundException on missing)                                    | 🟢 Completed |
-| AidEligibilityService (product/supermarket validation, Redis caching 300s TTL, conflict detection) | 🟢 Completed |
-| AidProgramsController (5 endpoints: create, list, get, update, delete)                    | 🟢 Completed |
-| AidEligibilityController (8 endpoints: CRUD for product + supermarket eligibility)         | 🟢 Completed |
-| AidModule registered in AppModule (imports ProductsModule, RetailersModule)                | 🟢 Completed |
-| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
-| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+| AidProgramsRepository (CRUD with pagination)                                                                               | 🟢 Completed |
+| AidProductEligibilityRepository (CRUD, effective-date filtering, uniqueness check)                                         | 🟢 Completed |
+| AidSupermarketEligibilityRepository (CRUD, effective-date filtering, uniqueness check)                                     | 🟢 Completed |
+| AidProgramsService (CRUD, NotFoundException on missing)                                                                    | 🟢 Completed |
+| AidEligibilityService (product/supermarket validation, Redis caching 300s TTL, conflict detection)                         | 🟢 Completed |
+| AidProgramsController (5 endpoints: create, list, get, update, delete)                                                     | 🟢 Completed |
+| AidEligibilityController (8 endpoints: CRUD for product + supermarket eligibility)                                         | 🟢 Completed |
+| AidModule registered in AppModule (imports ProductsModule, RetailersModule)                                                | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                                                        | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                                                    | 🟢 Completed |
 
 ### Test Results (Phase 8)
 
@@ -343,16 +419,16 @@ New Specs:   aid-programs.service.spec.ts, aid-eligibility.service.spec.ts,
 
 ### Files Created
 
-| Module | Layer        | Files                                                                            |
-| ------ | ------------ | -------------------------------------------------------------------------------- |
-| Aid    | Interfaces   | `aid.interface.ts` (6 types + 1 composite)                                       |
-| Aid    | DTOs         | `aid.dto.ts` (13 DTO classes)                                                    |
+| Module | Layer        | Files                                                                                                              |
+| ------ | ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Aid    | Interfaces   | `aid.interface.ts` (6 types + 1 composite)                                                                         |
+| Aid    | DTOs         | `aid.dto.ts` (13 DTO classes)                                                                                      |
 | Aid    | Repositories | `aid-programs.repository.ts`, `aid-product-eligibility.repository.ts`, `aid-supermarket-eligibility.repository.ts` |
-| Aid    | Services     | `aid-programs.service.ts`, `aid-eligibility.service.ts`                           |
-| Aid    | Controllers  | `aid-programs.controller.ts`, `aid-eligibility.controller.ts`                     |
-| Aid    | Tests        | 2 service specs, 2 controller specs                                               |
-| Aid    | Module       | `aid.module.ts`                                                                   |
-| Schema | Migration    | `0003_add_aid_unique_constraints.sql`                                             |
+| Aid    | Services     | `aid-programs.service.ts`, `aid-eligibility.service.ts`                                                            |
+| Aid    | Controllers  | `aid-programs.controller.ts`, `aid-eligibility.controller.ts`                                                      |
+| Aid    | Tests        | 2 service specs, 2 controller specs                                                                                |
+| Aid    | Module       | `aid.module.ts`                                                                                                    |
+| Schema | Migration    | `0003_add_aid_unique_constraints.sql`                                                                              |
 
 ---
 
@@ -360,20 +436,20 @@ New Specs:   aid-programs.service.spec.ts, aid-eligibility.service.spec.ts,
 
 ### Deliverables
 
-| Task                                                                                       | Status       |
-| ------------------------------------------------------------------------------------------ | ------------ |
-| `TransactionSource` enum updated: `MANUAL`, `AUTOMATED`, `RECEIPT_SCAN`                    | 🟢 Completed |
-| Spending interfaces (Transaction, Item, TransactionWithItems + 4 analytics interfaces)     | 🟢 Completed |
-| Spending DTOs (12 classes: Create/Update/Response for Transaction + Item + Analytics)       | 🟢 Completed |
-| SpendingTransactionsRepository (CRUD, date-range filters, paginated findByUserId)           | 🟢 Completed |
-| SpendingItemsRepository (createBatch, findByTransactionId, deleteByTransactionId)           | 🟢 Completed |
-| SpendingService (CRUD with nested items, ownership validation, admin bypass)                | 🟢 Completed |
-| SpendingAnalyticsService (4 raw SQL analytics, Redis caching, cache invalidation)           | 🟢 Completed |
-| SpendingController (5 endpoints: create, list, get, update, delete)                        | 🟢 Completed |
-| SpendingAnalyticsController (4 endpoints: monthly, by-category, by-store, trends)          | 🟢 Completed |
-| SpendingModule registered in AppModule                                                     | 🟢 Completed |
-| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
-| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
+| Task                                                                                   | Status       |
+| -------------------------------------------------------------------------------------- | ------------ |
+| `TransactionSource` enum updated: `MANUAL`, `AUTOMATED`, `RECEIPT_SCAN`                | 🟢 Completed |
+| Spending interfaces (Transaction, Item, TransactionWithItems + 4 analytics interfaces) | 🟢 Completed |
+| Spending DTOs (12 classes: Create/Update/Response for Transaction + Item + Analytics)  | 🟢 Completed |
+| SpendingTransactionsRepository (CRUD, date-range filters, paginated findByUserId)      | 🟢 Completed |
+| SpendingItemsRepository (createBatch, findByTransactionId, deleteByTransactionId)      | 🟢 Completed |
+| SpendingService (CRUD with nested items, ownership validation, admin bypass)           | 🟢 Completed |
+| SpendingAnalyticsService (4 raw SQL analytics, Redis caching, cache invalidation)      | 🟢 Completed |
+| SpendingController (5 endpoints: create, list, get, update, delete)                    | 🟢 Completed |
+| SpendingAnalyticsController (4 endpoints: monthly, by-category, by-store, trends)      | 🟢 Completed |
+| SpendingModule registered in AppModule                                                 | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                    | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                | 🟢 Completed |
 
 ### Test Results (Phase 7)
 
@@ -402,24 +478,24 @@ New Specs:   spending.service.spec.ts, spending-analytics.service.spec.ts,
 
 ### Deliverables
 
-| Task                                                                                       | Status       |
-| ------------------------------------------------------------------------------------------ | ------------ |
-| `name` column added to products table (varchar 255, NOT NULL)                               | 🟢 Completed |
-| `search_vector` tsvector column with GIN index on products                                  | 🟢 Completed |
-| Drizzle custom type for tsvector (`custom-types.ts`)                                        | 🟢 Completed |
-| Migration `0002_chunky_shinko_yamashiro.sql` (column, index, trigger, backfill)              | 🟢 Completed |
-| DB trigger: auto-update search_vector on INSERT/UPDATE of name/brand                        | 🟢 Completed |
-| `SearchSortBy` enum in `@valuetrack/shared-types`                                           | 🟢 Completed |
-| Product DTOs updated with `name` field (Create, Update, Response)                           | 🟢 Completed |
-| `ISearchEngine` interface + `SEARCH_ENGINE` injection token (ADR-004 facade)                | 🟢 Completed |
-| Search DTOs (SearchQueryDto, SearchProductResponseDto, SearchResultResponseDto)              | 🟢 Completed |
-| PostgresFtsEngine (CTE-based raw SQL, FTS match, price aggregation, all filters/sorts)      | 🟢 Completed |
-| SearchService (Redis caching with SHA256 hash keys, configurable TTL, cache invalidation)   | 🟢 Completed |
-| SearchController (`GET /search/products` with query params)                                  | 🟢 Completed |
-| SearchModule registered in AppModule                                                        | 🟢 Completed |
-| ProductsService updated: `create()`, `update()`, `toResponseDto()` include `name`           | 🟢 Completed |
-| Unit tests: 3 spec files (engine, service, controller) + existing specs fixed                | 🟢 Completed |
-| Documentation: api-modules.md + phase-status.md updated                                     | 🟢 Completed |
+| Task                                                                                      | Status       |
+| ----------------------------------------------------------------------------------------- | ------------ |
+| `name` column added to products table (varchar 255, NOT NULL)                             | 🟢 Completed |
+| `search_vector` tsvector column with GIN index on products                                | 🟢 Completed |
+| Drizzle custom type for tsvector (`custom-types.ts`)                                      | 🟢 Completed |
+| Migration `0002_chunky_shinko_yamashiro.sql` (column, index, trigger, backfill)           | 🟢 Completed |
+| DB trigger: auto-update search_vector on INSERT/UPDATE of name/brand                      | 🟢 Completed |
+| `SearchSortBy` enum in `@valuetrack/shared-types`                                         | 🟢 Completed |
+| Product DTOs updated with `name` field (Create, Update, Response)                         | 🟢 Completed |
+| `ISearchEngine` interface + `SEARCH_ENGINE` injection token (ADR-004 facade)              | 🟢 Completed |
+| Search DTOs (SearchQueryDto, SearchProductResponseDto, SearchResultResponseDto)           | 🟢 Completed |
+| PostgresFtsEngine (CTE-based raw SQL, FTS match, price aggregation, all filters/sorts)    | 🟢 Completed |
+| SearchService (Redis caching with SHA256 hash keys, configurable TTL, cache invalidation) | 🟢 Completed |
+| SearchController (`GET /search/products` with query params)                               | 🟢 Completed |
+| SearchModule registered in AppModule                                                      | 🟢 Completed |
+| ProductsService updated: `create()`, `update()`, `toResponseDto()` include `name`         | 🟢 Completed |
+| Unit tests: 3 spec files (engine, service, controller) + existing specs fixed             | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                                   | 🟢 Completed |
 
 ### Test Results (Phase 6)
 
@@ -432,17 +508,17 @@ New Specs:   postgres-fts.engine.spec.ts, search.service.spec.ts,
 
 ### Files Created
 
-| Module  | Layer        | Files                                                          |
-| ------- | ------------ | -------------------------------------------------------------- |
-| Search  | Interfaces   | `search.interface.ts` (ISearchEngine, SearchOptions, etc.)     |
-| Search  | DTOs         | `search.dto.ts` (3 DTO classes)                                |
-| Search  | Repositories | `postgres-fts.engine.ts` (ISearchEngine implementation)        |
-| Search  | Services     | `search.service.ts` (Redis caching layer)                      |
-| Search  | Controllers  | `search.controller.ts` (1 endpoint)                            |
-| Search  | Tests        | 1 engine spec, 1 service spec, 1 controller spec               |
-| Search  | Module       | `search.module.ts`                                             |
-| Schema  | Custom Types | `custom-types.ts` (tsvector Drizzle custom type)               |
-| Schema  | Migration    | `0002_chunky_shinko_yamashiro.sql`                             |
+| Module | Layer        | Files                                                      |
+| ------ | ------------ | ---------------------------------------------------------- |
+| Search | Interfaces   | `search.interface.ts` (ISearchEngine, SearchOptions, etc.) |
+| Search | DTOs         | `search.dto.ts` (3 DTO classes)                            |
+| Search | Repositories | `postgres-fts.engine.ts` (ISearchEngine implementation)    |
+| Search | Services     | `search.service.ts` (Redis caching layer)                  |
+| Search | Controllers  | `search.controller.ts` (1 endpoint)                        |
+| Search | Tests        | 1 engine spec, 1 service spec, 1 controller spec           |
+| Search | Module       | `search.module.ts`                                         |
+| Schema | Custom Types | `custom-types.ts` (tsvector Drizzle custom type)           |
+| Schema | Migration    | `0002_chunky_shinko_yamashiro.sql`                         |
 
 ---
 
@@ -450,22 +526,22 @@ New Specs:   postgres-fts.engine.spec.ts, search.service.spec.ts,
 
 ### Deliverables
 
-| Task                                                                                       | Status       |
-| ------------------------------------------------------------------------------------------ | ------------ |
-| Composite unique constraint on `cart_items (cart_id, product_id)`                           | 🟢 Completed |
-| Migration `0001_dapper_wild_pack.sql` generated and applied                                | 🟢 Completed |
-| Cart interfaces (Cart, CartItem, ComparisonItem, RetailerPriceComparison)                  | 🟢 Completed |
-| Cart DTOs (11 classes: Create/Update/Response for Cart + CartItem + Comparison)             | 🟢 Completed |
-| CartsRepository (CRUD with pagination)                                                     | 🟢 Completed |
-| CartItemsRepository (upsert via onConflictDoUpdate, quantity increment on conflict)        | 🟢 Completed |
-| CartsService (CRUD, findDetail, ownership validation)                                      | 🟢 Completed |
-| CartItemsService (addItem with product validation, compare across retailers)               | 🟢 Completed |
-| CartsController (6 endpoints: create, list, detail, compare, update, delete)               | 🟢 Completed |
-| CartItemsController (4 endpoints: add, update, remove, clear)                              | 🟢 Completed |
-| CartModule registered in AppModule (imports Products, Retailers, Pricing)                  | 🟢 Completed |
-| Unit tests: 4 spec files (2 service + 2 controller)                                       | 🟢 Completed |
-| Documentation: api-modules.md + phase-status.md updated                                    | 🟢 Completed |
-| Fix: users.service.spec.ts bcrypt mock (pre-existing timeout)                              | 🟢 Completed |
+| Task                                                                                | Status       |
+| ----------------------------------------------------------------------------------- | ------------ |
+| Composite unique constraint on `cart_items (cart_id, product_id)`                   | 🟢 Completed |
+| Migration `0001_dapper_wild_pack.sql` generated and applied                         | 🟢 Completed |
+| Cart interfaces (Cart, CartItem, ComparisonItem, RetailerPriceComparison)           | 🟢 Completed |
+| Cart DTOs (11 classes: Create/Update/Response for Cart + CartItem + Comparison)     | 🟢 Completed |
+| CartsRepository (CRUD with pagination)                                              | 🟢 Completed |
+| CartItemsRepository (upsert via onConflictDoUpdate, quantity increment on conflict) | 🟢 Completed |
+| CartsService (CRUD, findDetail, ownership validation)                               | 🟢 Completed |
+| CartItemsService (addItem with product validation, compare across retailers)        | 🟢 Completed |
+| CartsController (6 endpoints: create, list, detail, compare, update, delete)        | 🟢 Completed |
+| CartItemsController (4 endpoints: add, update, remove, clear)                       | 🟢 Completed |
+| CartModule registered in AppModule (imports Products, Retailers, Pricing)           | 🟢 Completed |
+| Unit tests: 4 spec files (2 service + 2 controller)                                 | 🟢 Completed |
+| Documentation: api-modules.md + phase-status.md updated                             | 🟢 Completed |
+| Fix: users.service.spec.ts bcrypt mock (pre-existing timeout)                       | 🟢 Completed |
 
 ### Test Results (Phase 5)
 
@@ -478,12 +554,12 @@ New Specs:   carts.service.spec.ts, cart-items.service.spec.ts,
 
 ### Files Created
 
-| Module | Layer        | Files                                                     |
-| ------ | ------------ | --------------------------------------------------------- |
-| Cart   | Interfaces   | `cart.interface.ts`                                       |
-| Cart   | DTOs         | `cart.dto.ts` (11 DTO classes)                            |
-| Cart   | Repositories | `carts.repository.ts`, `cart-items.repository.ts`         |
-| Cart   | Services     | `carts.service.ts`, `cart-items.service.ts`               |
-| Cart   | Controllers  | `carts.controller.ts`, `cart-items.controller.ts`         |
-| Cart   | Tests        | 2 service specs, 2 controller specs                       |
-| Cart   | Module       | `cart.module.ts`                                          |
+| Module | Layer        | Files                                             |
+| ------ | ------------ | ------------------------------------------------- |
+| Cart   | Interfaces   | `cart.interface.ts`                               |
+| Cart   | DTOs         | `cart.dto.ts` (11 DTO classes)                    |
+| Cart   | Repositories | `carts.repository.ts`, `cart-items.repository.ts` |
+| Cart   | Services     | `carts.service.ts`, `cart-items.service.ts`       |
+| Cart   | Controllers  | `carts.controller.ts`, `cart-items.controller.ts` |
+| Cart   | Tests        | 2 service specs, 2 controller specs               |
+| Cart   | Module       | `cart.module.ts`                                  |

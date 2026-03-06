@@ -69,6 +69,64 @@ services:
     networks:
       - valuetrack-net
 
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: valuetrack-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@valuetrack.dev
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_LISTEN_PORT: 5050
+    ports:
+      - '5050:5050'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - valuetrack-net
+
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: valuetrack-redisinsight
+    restart: unless-stopped
+    ports:
+      - '5540:5540'
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - valuetrack-net
+
+  worker:
+    build:
+      context: ../../
+      dockerfile: infrastructure/docker/Dockerfile.worker
+    container_name: valuetrack-worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: postgresql://valuetrack:valuetrack@postgres:5432/valuetrack
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-random-secret-in-production}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-to-another-random-secret-in-production}
+      JWT_ACCESS_EXPIRY: ${JWT_ACCESS_EXPIRY:-15m}
+      JWT_REFRESH_EXPIRY: ${JWT_REFRESH_EXPIRY:-7d}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+      UPLOAD_DIR: /app/uploads
+      PRICE_CACHE_TTL_SECONDS: ${PRICE_CACHE_TTL_SECONDS:-300}
+      INGESTION_CRON: ${INGESTION_CRON:-0 */6 * * *}
+      FORECAST_CRON: ${FORECAST_CRON:-0 2 * * 0}
+      ALERT_CRON: ${ALERT_CRON:-*/15 * * * *}
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - valuetrack-net
+
 volumes:
   pg_data:
     driver: local

@@ -4,19 +4,19 @@
 
 ## Module Overview
 
-| Module    | Status         | Description                                   |
-| --------- | -------------- | --------------------------------------------- |
-| Health    | **Phase 1** ✅ | System health check (DB + Redis connectivity) |
-| Auth      | **Phase 2** ✅ | Registration, login, JWT tokens, refresh      |
-| Users     | **Phase 2** ✅ | User profile CRUD, admin user management      |
-| Products  | **Phase 3** ✅ | Product and category CRUD                     |
-| Retailers | **Phase 3** ✅ | Supermarket, store, product listing CRUD      |
-| Pricing   | **Phase 4** ✅ | Current prices, price history, predictions    |
-| Cart      | **Phase 5** ✅ | Shopping cart CRUD, cross-retailer comparison |
-| Search    | **Phase 6** ✅ | Full-text product search (PostgreSQL FTS)     |
-| Spending  | **Phase 7** ✅ | Spending transaction tracking & analytics     |
-| Aid       | **Phase 8** ✅ | Government aid program eligibility            |
-| Alerts    | **Phase 9** ✅ | Price alert rules CRUD, event history         |
+| Module    | Status          | Description                                   |
+| --------- | --------------- | --------------------------------------------- |
+| Health    | **Phase 1** ✅  | System health check (DB + Redis connectivity) |
+| Auth      | **Phase 2** ✅  | Registration, login, JWT tokens, refresh      |
+| Users     | **Phase 2** ✅  | User profile CRUD, admin user management      |
+| Products  | **Phase 3** ✅  | Product and category CRUD                     |
+| Retailers | **Phase 3** ✅  | Supermarket, store, product listing CRUD      |
+| Pricing   | **Phase 4** ✅  | Current prices, price history, predictions    |
+| Cart      | **Phase 5** ✅  | Shopping cart CRUD, cross-retailer comparison |
+| Search    | **Phase 6** ✅  | Full-text product search (PostgreSQL FTS)     |
+| Spending  | **Phase 7** ✅  | Spending transaction tracking & analytics     |
+| Aid       | **Phase 8** ✅  | Government aid program eligibility            |
+| Alerts    | **Phase 9** ✅  | Price alert rules CRUD, event history         |
 | Jobs      | **Phase 10** ✅ | Admin-only job run tracking (read-only)       |
 | Imports   | **Phase 10** ✅ | Admin-only OpenDOSM import record CRUD        |
 
@@ -106,7 +106,7 @@ Create a new price alert rule.
 ```json
 {
   "productId": "uuid",
-  "targetPrice": 5.50,
+  "targetPrice": 5.5,
   "direction": "below",
   "cooldownMinutes": 1440
 }
@@ -119,7 +119,7 @@ Create a new price alert rule.
   "alertRuleId": "uuid",
   "userId": "uuid",
   "productId": "uuid",
-  "targetPrice": 5.50,
+  "targetPrice": 5.5,
   "direction": "below",
   "cooldownMinutes": 1440,
   "isActive": true,
@@ -166,7 +166,7 @@ Update an alert rule.
 
 ```json
 {
-  "targetPrice": 8.00,
+  "targetPrice": 8.0,
   "direction": "above",
   "cooldownMinutes": 720,
   "isActive": false
@@ -207,7 +207,7 @@ List alert events (notifications) for a specific rule.
     {
       "alertEventId": "uuid",
       "alertRuleId": "uuid",
-      "observedPrice": 4.80,
+      "observedPrice": 4.8,
       "triggeredAt": "2026-03-05T08:00:00.000Z",
       "status": "sent",
       "errorCode": null,
@@ -262,10 +262,10 @@ List all aid programs (paginated).
 
 **Query Parameters**:
 
-| Parameter | Type   | Default | Description      |
-| --------- | ------ | ------- | ---------------- |
-| `page`    | number | 1       | Page number      |
-| `limit`   | number | 20      | Items per page   |
+| Parameter | Type   | Default | Description    |
+| --------- | ------ | ------- | -------------- |
+| `page`    | number | 1       | Page number    |
+| `limit`   | number | 20      | Items per page |
 
 **Response** `200 OK`: Paginated list of `AidProgramResponseDto`.
 
@@ -346,9 +346,9 @@ List product eligibility for a program. By default returns only currently-effect
 
 **Query Parameters**:
 
-| Parameter        | Type   | Default | Description                          |
-| ---------------- | ------ | ------- | ------------------------------------ |
-| `includeExpired` | string | —       | Pass `true` to include all records   |
+| Parameter        | Type   | Default | Description                        |
+| ---------------- | ------ | ------- | ---------------------------------- |
+| `includeExpired` | string | —       | Pass `true` to include all records |
 
 **Response** `200 OK`: Array of `AidProductEligibilityResponseDto`.
 
@@ -414,9 +414,9 @@ List supermarket eligibility for a program. By default returns only currently-ef
 
 **Query Parameters**:
 
-| Parameter        | Type   | Default | Description                          |
-| ---------------- | ------ | ------- | ------------------------------------ |
-| `includeExpired` | string | —       | Pass `true` to include all records   |
+| Parameter        | Type   | Default | Description                        |
+| ---------------- | ------ | ------- | ---------------------------------- |
+| `includeExpired` | string | —       | Pass `true` to include all records |
 
 **Response** `200 OK`: Array of `AidSupermarketEligibilityResponseDto`.
 
@@ -466,15 +466,15 @@ Create a spending transaction with items.
 {
   "storeId": "550e8400-...",
   "occurredAt": "2026-03-15T10:00:00Z",
-  "totalAmount": 45.50,
+  "totalAmount": 45.5,
   "currency": "MYR",
   "source": "manual",
   "items": [
     {
       "productId": "550e8400-...",
       "quantity": 2,
-      "unitPrice": 10.50,
-      "lineTotal": 21.00
+      "unitPrice": 10.5,
+      "lineTotal": 21.0
     }
   ]
 }
@@ -508,7 +508,7 @@ Update transaction metadata (not items). Invalidates analytics cache.
 {
   "storeId": "550e8400-...",
   "occurredAt": "2026-03-16T10:00:00Z",
-  "totalAmount": 50.00,
+  "totalAmount": 50.0,
   "currency": "MYR",
   "source": "automated"
 }
@@ -538,8 +538,8 @@ Monthly spending summary.
 
 ```json
 [
-  { "month": "2026-03", "totalAmount": 450.50, "transactionCount": 5 },
-  { "month": "2026-02", "totalAmount": 320.00, "transactionCount": 3 }
+  { "month": "2026-03", "totalAmount": 450.5, "transactionCount": 5 },
+  { "month": "2026-02", "totalAmount": 320.0, "transactionCount": 3 }
 ]
 ```
 
@@ -558,9 +558,9 @@ Spending breakdown by product category.
   {
     "categoryId": "550e8400-...",
     "categoryName": "Dairy",
-    "totalAmount": 120.50,
+    "totalAmount": 120.5,
     "itemCount": 8,
-    "percentage": 40.50
+    "percentage": 40.5
   }
 ]
 ```
@@ -581,9 +581,9 @@ Spending breakdown by store.
     "storeId": "550e8400-...",
     "storeName": "Tesco Ampang",
     "supermarketName": "Tesco",
-    "totalAmount": 200.00,
+    "totalAmount": 200.0,
     "transactionCount": 4,
-    "percentage": 55.50
+    "percentage": 55.5
   }
 ]
 ```
@@ -602,14 +602,15 @@ Spending trends over time (monthly or weekly).
 [
   {
     "period": "2026-03",
-    "totalAmount": 450.50,
+    "totalAmount": 450.5,
     "transactionCount": 5,
-    "averagePerTransaction": 90.10
+    "averagePerTransaction": 90.1
   }
 ]
 ```
 
 **Notes**:
+
 - `source` enum accepts: `manual`, `automated`, `receipt_scan`
 - Items are created with the transaction (nested); no separate items CRUD
 - Analytics use raw SQL with CTEs for efficient aggregation
@@ -632,8 +633,8 @@ Upsert a current price for a product listing. Inserts or updates based on the UN
 ```json
 {
   "productListingId": "550e8400-...",
-  "price": 12.50,
-  "unitPrice": 12.50,
+  "price": 12.5,
+  "unitPrice": 12.5,
   "unitPriceUnit": "kg",
   "currency": "MYR",
   "observedAt": "2026-03-01T10:00:00Z"
@@ -694,8 +695,8 @@ Update a current price.
 
 ```json
 {
-  "price": 15.00,
-  "unitPrice": 15.00,
+  "price": 15.0,
+  "unitPrice": 15.0,
   "unitPriceUnit": "kg",
   "observedAt": "2026-03-02T10:00:00Z"
 }
@@ -734,8 +735,8 @@ Create a single price history record.
 ```json
 {
   "productListingId": "550e8400-...",
-  "price": 12.50,
-  "unitPrice": 12.50,
+  "price": 12.5,
+  "unitPrice": 12.5,
   "unitPriceUnit": "kg",
   "currency": "MYR",
   "observedAt": "2026-03-01T10:00:00Z",
@@ -765,13 +766,13 @@ Create multiple price history records in a single batch.
   "items": [
     {
       "productListingId": "550e8400-...",
-      "price": 12.50,
+      "price": 12.5,
       "observedAt": "2026-03-01T10:00:00Z",
       "source": "scrape"
     },
     {
       "productListingId": "550e8400-...",
-      "price": 13.00,
+      "price": 13.0,
       "observedAt": "2026-03-02T10:00:00Z",
       "source": "scrape"
     }
@@ -843,9 +844,9 @@ Create a price prediction.
   "horizonDays": 7,
   "predictedAt": "2026-03-01T00:00:00Z",
   "targetDate": "2026-03-08",
-  "yhat": 13.50,
-  "yhatLower": 12.00,
-  "yhatUpper": 15.00,
+  "yhat": 13.5,
+  "yhatLower": 12.0,
+  "yhatUpper": 15.0,
   "modelName": "prophet-v1",
   "modelVersion": "1.0.0",
   "datasetVersion": "ds-2026-03-01"
@@ -1690,7 +1691,7 @@ Compare prices across retailers for all items in the cart.
           "available": true
         }
       ],
-      "totalCost": 45.50,
+      "totalCost": 45.5,
       "availableCount": 8,
       "totalItems": 10
     }
@@ -1817,16 +1818,16 @@ Full-text search across products with optional filters, sorting, and pagination.
 
 **Query Parameters**:
 
-| Parameter      | Type   | Required | Default     | Description                                          |
-| -------------- | ------ | -------- | ----------- | ---------------------------------------------------- |
-| `q`            | string | Yes      | —           | Search query (min 1 char). Matched via `plainto_tsquery` |
-| `categoryId`   | UUID   | No       | —           | Filter by category                                   |
-| `supermarketId`| UUID   | No       | —           | Filter by supermarket (must have listing)            |
-| `minPrice`     | number | No       | —           | Minimum cheapest price filter                        |
-| `maxPrice`     | number | No       | —           | Maximum cheapest price filter                        |
-| `sort`         | enum   | No       | `relevance` | Sort: `relevance`, `price_asc`, `price_desc`, `name_asc`, `name_desc` |
-| `page`         | number | No       | 1           | Page number (min 1)                                  |
-| `limit`        | number | No       | 20          | Items per page (1–100)                               |
+| Parameter       | Type   | Required | Default     | Description                                                           |
+| --------------- | ------ | -------- | ----------- | --------------------------------------------------------------------- |
+| `q`             | string | Yes      | —           | Search query (min 1 char). Matched via `plainto_tsquery`              |
+| `categoryId`    | UUID   | No       | —           | Filter by category                                                    |
+| `supermarketId` | UUID   | No       | —           | Filter by supermarket (must have listing)                             |
+| `minPrice`      | number | No       | —           | Minimum cheapest price filter                                         |
+| `maxPrice`      | number | No       | —           | Maximum cheapest price filter                                         |
+| `sort`          | enum   | No       | `relevance` | Sort: `relevance`, `price_asc`, `price_desc`, `name_asc`, `name_desc` |
+| `page`          | number | No       | 1           | Page number (min 1)                                                   |
+| `limit`         | number | No       | 20          | Items per page (1–100)                                                |
 
 **Response** `200 OK`:
 
@@ -1841,7 +1842,7 @@ Full-text search across products with optional filters, sorting, and pagination.
       "unitSize": "400",
       "categoryId": "550e8400-...",
       "categoryName": "Bread & Bakery",
-      "cheapestPrice": 3.50,
+      "cheapestPrice": 3.5,
       "cheapestRetailer": "99 Speedmart",
       "retailerCount": 3,
       "isActive": true
@@ -1854,6 +1855,7 @@ Full-text search across products with optional filters, sorting, and pagination.
 ```
 
 **Notes**:
+
 - FTS uses weighted vectors: **A** (name), **B** (brand)
 - Sort by `relevance` uses `ts_rank` descending
 - Products without prices show `cheapestPrice: null`, `retailerCount: 0`
@@ -1871,13 +1873,13 @@ List all job runs with optional filters. Admin only.
 
 **Query Parameters**:
 
-| Param       | Type   | Required | Description                                    |
-| ----------- | ------ | -------- | ---------------------------------------------- |
-| status      | string | No       | Filter by status: `pending`, `running`, `completed`, `failed` |
+| Param       | Type   | Required | Description                                                    |
+| ----------- | ------ | -------- | -------------------------------------------------------------- |
+| status      | string | No       | Filter by status: `pending`, `running`, `completed`, `failed`  |
 | jobType     | string | No       | Filter by job type: `ingestion`, `forecast`, `alert`, `import` |
-| triggerType | string | No       | Filter by trigger: `scheduled`, `manual`, `event` |
-| page        | number | No       | Page number (default: 1)                       |
-| limit       | number | No       | Items per page (default: 20)                   |
+| triggerType | string | No       | Filter by trigger: `scheduled`, `manual`, `event`              |
+| page        | number | No       | Page number (default: 1)                                       |
+| limit       | number | No       | Items per page (default: 20)                                   |
 
 **Response** `200 OK`:
 
@@ -1936,11 +1938,11 @@ Create a new import record. Admin only. Sets `userId` from JWT.
 }
 ```
 
-| Field          | Type   | Required | Description               |
-| -------------- | ------ | -------- | ------------------------- |
-| filePath       | string | Yes      | Path to the CSV file      |
-| fileName       | string | Yes      | Original file name        |
-| datasetVersion | string | No       | Version tag for dataset   |
+| Field          | Type   | Required | Description             |
+| -------------- | ------ | -------- | ----------------------- |
+| filePath       | string | Yes      | Path to the CSV file    |
+| fileName       | string | Yes      | Original file name      |
+| datasetVersion | string | No       | Version tag for dataset |
 
 **Response** `201 Created`: `OpendosmImportResponseDto`.
 
@@ -1952,11 +1954,11 @@ List all import records. Admin only.
 
 **Query Parameters**:
 
-| Param  | Type   | Required | Description                                          |
-| ------ | ------ | -------- | ---------------------------------------------------- |
+| Param  | Type   | Required | Description                                            |
+| ------ | ------ | -------- | ------------------------------------------------------ |
 | status | string | No       | Filter: `pending`, `processing`, `completed`, `failed` |
-| page   | number | No       | Page number (default: 1)                             |
-| limit  | number | No       | Items per page (default: 20)                         |
+| page   | number | No       | Page number (default: 1)                               |
+| limit  | number | No       | Items per page (default: 20)                           |
 
 **Response** `200 OK`:
 
@@ -2039,6 +2041,61 @@ Delete an import record. Admin only.
 | `RolesGuard`       | Guard     | Checks `@Roles()` metadata against `req.user.role` |
 | `@Roles(...roles)` | Decorator | Sets required roles on controller methods          |
 | `@CurrentUser()`   | Decorator | Extracts authenticated user from request           |
+
+---
+
+## Queue Admin Endpoints (Phase 11a)
+
+Admin-only endpoint for monitoring BullMQ queue status.
+
+### `GET /admin/queues` (Admin only)
+
+Returns job counts for all 4 BullMQ queues.
+
+**Auth**: Bearer JWT (admin)
+
+**Response** `200 OK`:
+
+```json
+{
+  "queues": [
+    {
+      "name": "import",
+      "waiting": 0,
+      "active": 0,
+      "completed": 10,
+      "failed": 1,
+      "delayed": 0
+    },
+    {
+      "name": "ingestion",
+      "waiting": 5,
+      "active": 2,
+      "completed": 100,
+      "failed": 3,
+      "delayed": 1
+    },
+    {
+      "name": "alert",
+      "waiting": 0,
+      "active": 0,
+      "completed": 50,
+      "failed": 0,
+      "delayed": 0
+    },
+    {
+      "name": "forecast",
+      "waiting": 0,
+      "active": 0,
+      "completed": 4,
+      "failed": 0,
+      "delayed": 0
+    }
+  ]
+}
+```
+
+**Errors**: `401 Unauthorized`, `403 Forbidden` (non-admin).
 
 ## JWT Token Details
 

@@ -1,10 +1,12 @@
 # ValueTrack — Workers Architecture
 
-> **Last updated**: 2026-03-04 | **Phase**: 1 — Foundation & Infrastructure
+> **Last updated**: 2026-03-06 | **Phase**: 11a — BullMQ Worker Infrastructure
 
 ## Overview
 
-ValueTrack uses **BullMQ** (Redis-backed) for all background job processing. There are 4 workers:
+ValueTrack uses **BullMQ** (Redis-backed) for all background job processing. Workers run as a **separate process** via a dedicated `worker.ts` entrypoint (not in-process with the API) for independent scaling and process isolation.
+
+There are 4 workers:
 
 | Worker               | Technology                        | Queue Name  | Trigger                        | Phase |
 | -------------------- | --------------------------------- | ----------- | ------------------------------ | ----- |
@@ -12,6 +14,92 @@ ValueTrack uses **BullMQ** (Redis-backed) for all background job processing. The
 | Ingestion (Scraper)  | Node.js (BullMQ + Playwright)     | `ingestion` | Scheduled (cron)               | 11c   |
 | Alert & Notification | Node.js (BullMQ + Firebase Admin) | `alert`     | Scheduled / price update event | 11d   |
 | Forecast             | Python 3.12 (Prophet)             | `forecast`  | Scheduled (cron)               | 11e   |
+
+## Infrastructure (Phase 11a)
+
+### Process Model
+
+Workers run via a standalone NestJS application (`worker.ts`) with no HTTP listener. The worker process:
+
+- Imports `WorkerAppModule` (root module with ConfigModule, DatabaseModule, BullModule, WorkerModule)
+- Connects to Redis for BullMQ queue consumption
+- Connects to PostgreSQL for `job_runs` lifecycle tracking
+- Handles graceful shutdown on SIGTERM/SIGINT (drains active jobs before exit)
+
+### Base Worker Processor
+
+All concrete workers extend `BaseWorkerProcessor` (abstract class extending `WorkerHost`):
+
+```
+BaseWorkerProcessor (abstract)
+├── @OnWorkerEvent('active')   → Creates job_runs record (status: running)
+├── @OnWorkerEvent('completed') → Updates record (status: completed, durationMs)
+├── @OnWorkerEvent('failed')    → Updates record (status: failed, errorSummary)
+├── abstract process(job)       → Concrete worker implements this
+└── abstract getJobType()       → Returns job type string (e.g. 'import')
+```
+
+### Queue Registration
+
+All 4 queues are registered with shared default job options from `workers/constants.ts`:
+
+```typescript
+// Queue names (QueueName enum in @valuetrack/shared-types)
+QueueName.IMPORT = 'import';
+QueueName.INGESTION = 'ingestion';
+QueueName.ALERT = 'alert';
+QueueName.FORECAST = 'forecast';
+```
+
+### Admin Queue Stats
+
+`GET /api/v1/admin/queues` (admin-only) returns stats for all 4 queues:
+
+```json
+{
+  "queues": [
+    { "name": "import", "waiting": 0, "active": 0, "completed": 10, "failed": 1, "delayed": 0 },
+    ...
+  ]
+}
+```
+
+### Health Check Integration
+
+`GET /api/v1/health` now includes queue health:
+
+```json
+{
+  "status": "ok",
+  "db": true,
+  "redis": true,
+  "uptime": 3600,
+  "queues": [
+    { "name": "import", "waiting": 0, "active": 0, "completed": 10, "failed": 1, "delayed": 0 },
+    ...
+  ]
+}
+```
+
+### Docker
+
+```yaml
+# docker-compose.yml
+worker:
+  build:
+    context: ../../
+    dockerfile: infrastructure/docker/Dockerfile.worker
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+```
+
+### Build
+
+```bash
+pnpm --filter @valuetrack/api run build        # builds main.js + worker.js
+pnpm --filter @valuetrack/api run build:worker  # builds worker.js only
+```
 
 ## Queue Configuration
 
@@ -69,4 +157,4 @@ All workers share a base retry configuration:
 
 ---
 
-_Detailed implementation will be documented when workers are built in Phase 11._
+_Concrete worker implementations will be documented in their respective sub-phases (11b–11e)._

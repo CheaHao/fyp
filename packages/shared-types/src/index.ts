@@ -27,6 +27,13 @@ export enum TriggerType {
   EVENT = 'event',
 }
 
+export enum QueueName {
+  IMPORT = 'import',
+  INGESTION = 'ingestion',
+  ALERT = 'alert',
+  FORECAST = 'forecast',
+}
+
 // ─── Imports ────────────────────────────────────────────────────────────────
 
 export enum ImportStatus {
@@ -131,9 +138,19 @@ export interface ApiErrorResponse {
 
 // ─── Health ─────────────────────────────────────────────────────────────────
 
+export interface QueueHealthStats {
+  name: string;
+  waiting: number;
+  active: number;
+  completed: number;
+  failed: number;
+  delayed: number;
+}
+
 export interface HealthStatus {
   status: 'ok' | 'degraded' | 'down';
   db: boolean;
   redis: boolean;
   uptime: number;
+  queues?: QueueHealthStats[];
 }

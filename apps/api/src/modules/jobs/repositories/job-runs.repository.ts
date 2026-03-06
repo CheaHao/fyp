@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { jobRuns } from '@database/schema';
-import { JobRun } from '../interfaces';
+import { JobRun, NewJobRun } from '../interfaces';
 
 @Injectable()
 export class JobRunsRepository {
@@ -10,12 +10,25 @@ export class JobRunsRepository {
 
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
-  async findById(id: string): Promise<JobRun | undefined> {
+  async create(data: NewJobRun): Promise<JobRun> {
+    const [run] = await this.db.insert(jobRuns).values(data).returning();
+    return run;
+  }
+
+  async update(
+    id: string,
+    data: Partial<Omit<NewJobRun, 'jobRunId'>>,
+  ): Promise<JobRun | undefined> {
     const [run] = await this.db
-      .select()
-      .from(jobRuns)
+      .update(jobRuns)
+      .set(data)
       .where(eq(jobRuns.jobRunId, id))
-      .limit(1);
+      .returning();
+    return run;
+  }
+
+  async findById(id: string): Promise<JobRun | undefined> {
+    const [run] = await this.db.select().from(jobRuns).where(eq(jobRuns.jobRunId, id)).limit(1);
     return run;
   }
 

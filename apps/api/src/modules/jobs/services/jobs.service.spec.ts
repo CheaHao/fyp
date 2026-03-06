@@ -36,6 +36,8 @@ describe('JobsService', () => {
           useValue: {
             findById: jest.fn(),
             findAll: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
           },
         },
       ],
@@ -130,6 +132,84 @@ describe('JobsService', () => {
         errorSummary: null,
         createdAt: mockRun.createdAt,
       });
+    });
+  });
+
+  // ─── createRun ─────────────────────────────────────────────────────────────
+
+  describe('createRun', () => {
+    const newRunData = {
+      jobName: 'import-csv',
+      jobType: 'import',
+      triggerType: 'manual',
+      queueName: 'import',
+      attemptNumber: 1,
+      status: 'running' as const,
+      startedAt: new Date(),
+      userId,
+    };
+
+    it('should create a job run and return it', async () => {
+      repo.create.mockResolvedValue(mockRun as any);
+
+      const result = await service.createRun(newRunData);
+
+      expect(repo.create).toHaveBeenCalledWith(newRunData);
+      expect(result.jobRunId).toBe(runId);
+    });
+  });
+
+  // ─── completeRun ───────────────────────────────────────────────────────────
+
+  describe('completeRun', () => {
+    it('should update the run with completed status and duration', async () => {
+      repo.update.mockResolvedValue(mockRun as any);
+
+      await service.completeRun(runId, 5000);
+
+      expect(repo.update).toHaveBeenCalledWith(
+        runId,
+        expect.objectContaining({
+          status: 'completed',
+          durationMs: 5000,
+        }),
+      );
+    });
+  });
+
+  // ─── failRun ───────────────────────────────────────────────────────────────
+
+  describe('failRun', () => {
+    it('should update the run with failed status and error from Error', async () => {
+      repo.update.mockResolvedValue(mockRun as any);
+      const error = new Error('Something broke');
+
+      await service.failRun(runId, error, 3000);
+
+      expect(repo.update).toHaveBeenCalledWith(
+        runId,
+        expect.objectContaining({
+          status: 'failed',
+          durationMs: 3000,
+          errorSummary: 'Something broke',
+          errorStack: expect.stringContaining('Something broke'),
+        }),
+      );
+    });
+
+    it('should update the run with failed status and error from string', async () => {
+      repo.update.mockResolvedValue(mockRun as any);
+
+      await service.failRun(runId, 'Timeout exceeded', 1000);
+
+      expect(repo.update).toHaveBeenCalledWith(
+        runId,
+        expect.objectContaining({
+          status: 'failed',
+          durationMs: 1000,
+          errorSummary: 'Timeout exceeded',
+        }),
+      );
     });
   });
 });

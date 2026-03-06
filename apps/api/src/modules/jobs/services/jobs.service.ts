@@ -1,13 +1,46 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { JobRunsRepository } from '../repositories';
 import { JobRunResponseDto } from '../dto';
-import { JobRun } from '../interfaces';
+import { JobRun, NewJobRun } from '../interfaces';
 
 @Injectable()
 export class JobsService {
   private readonly logger = new Logger(JobsService.name);
 
   constructor(private readonly jobRunsRepo: JobRunsRepository) {}
+
+  // ─── Worker Lifecycle Methods ────────────────────────────────────────────
+
+  async createRun(data: NewJobRun): Promise<JobRun> {
+    const run = await this.jobRunsRepo.create(data);
+    this.logger.log(`Job run created: ${run.jobRunId} [${run.queueName}/${run.jobName}]`);
+    return run;
+  }
+
+  async completeRun(id: string, durationMs: number): Promise<void> {
+    await this.jobRunsRepo.update(id, {
+      status: 'completed',
+      finishedAt: new Date(),
+      durationMs,
+    });
+    this.logger.log(`Job run completed: ${id} (${durationMs}ms)`);
+  }
+
+  async failRun(id: string, error: Error | string, durationMs: number): Promise<void> {
+    const errorSummary = typeof error === 'string' ? error : error.message;
+    const errorStack = typeof error === 'string' ? undefined : error.stack;
+
+    await this.jobRunsRepo.update(id, {
+      status: 'failed',
+      finishedAt: new Date(),
+      durationMs,
+      errorSummary,
+      errorStack,
+    });
+    this.logger.error(`Job run failed: ${id} — ${errorSummary}`);
+  }
+
+  // ─── Query Methods ──────────────────────────────────────────────────────
 
   async findAll(options?: {
     status?: string;
