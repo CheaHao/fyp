@@ -3,8 +3,10 @@ import { BullModule } from '@nestjs/bullmq';
 import { QueueName } from '@valuetrack/shared-types';
 import { JobsModule } from '@modules/jobs/jobs.module';
 import { ImportsModule } from '@modules/imports/imports.module';
+import { IngestionModule } from '@modules/ingestion/ingestion.module';
 import { DEFAULT_JOB_OPTIONS } from './constants';
 import { OpendosmImportProcessor } from './processors/opendosm-import.processor';
+import { IngestionProcessor } from './processors/ingestion.processor';
 
 @Module({
   imports: [
@@ -17,8 +19,9 @@ import { OpendosmImportProcessor } from './processors/opendosm-import.processor'
     ),
     JobsModule,
     ImportsModule,
+    IngestionModule,
   ],
-  providers: [OpendosmImportProcessor],
+  providers: [OpendosmImportProcessor, IngestionProcessor],
   exports: [BullModule],
 })
 export class WorkerModule {}

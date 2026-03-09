@@ -25,6 +25,23 @@ export class ProductListingsRepository {
     return listing;
   }
 
+  async findByRetailerSkuAndSupermarket(
+    retailerSku: string,
+    supermarketId: string,
+  ): Promise<ProductListing | undefined> {
+    const [listing] = await this.db
+      .select()
+      .from(productListings)
+      .where(
+        and(
+          eq(productListings.retailerSku, retailerSku),
+          eq(productListings.supermarketId, supermarketId),
+        ),
+      )
+      .limit(1);
+    return listing;
+  }
+
   async findByProductAndSupermarket(
     productId: string,
     supermarketId: string,

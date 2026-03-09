@@ -9,6 +9,7 @@ import { spendingTransactions, spendingItems } from './spending';
 import { aidPrograms, aidProductEligibility, aidSupermarketEligibility } from './aid';
 import { jobRuns, opendosmImports } from './jobs';
 import { opendosmItems, opendosmPrices, productOpendosmMappings } from './opendosm';
+import { discoveredProducts } from './discovered-products';
 
 // ─── Users Relations ────────────────────────────────────────────────────────
 
@@ -55,6 +56,7 @@ export const supermarketsRelations = relations(supermarkets, ({ many }) => ({
   stores: many(stores),
   productListings: many(productListings),
   aidSupermarketEligibility: many(aidSupermarketEligibility),
+  discoveredProducts: many(discoveredProducts),
 }));
 
 export const storesRelations = relations(stores, ({ one, many }) => ({
@@ -245,5 +247,14 @@ export const productOpendosmMappingsRelations = relations(productOpendosmMapping
   opendosmItem: one(opendosmItems, {
     fields: [productOpendosmMappings.itemCode],
     references: [opendosmItems.itemCode],
+  }),
+}));
+
+// ─── Discovered Products Relations ──────────────────────────────────────────
+
+export const discoveredProductsRelations = relations(discoveredProducts, ({ one }) => ({
+  supermarket: one(supermarkets, {
+    fields: [discoveredProducts.supermarketId],
+    references: [supermarkets.supermarketId],
   }),
 }));

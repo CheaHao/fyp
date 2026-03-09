@@ -88,6 +88,29 @@ export class PriceHistoriesRepository {
     return { data, total: countResult.length };
   }
 
+  async existsForListingToday(
+    productListingId: string,
+    date: Date,
+  ): Promise<boolean> {
+    const startOfDay = new Date(date);
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setUTCHours(23, 59, 59, 999);
+
+    const result = await this.db
+      .select({ id: priceHistories.priceHistoryId })
+      .from(priceHistories)
+      .where(
+        and(
+          eq(priceHistories.productListingId, productListingId),
+          gte(priceHistories.observedAt, startOfDay),
+          lte(priceHistories.observedAt, endOfDay),
+        ),
+      )
+      .limit(1);
+    return result.length > 0;
+  }
+
   async findAll(
     page: number = 1,
     limit: number = 20,

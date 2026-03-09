@@ -39,11 +39,14 @@
     "drizzle-orm": "^0.40",
     "hyparquet": "^1.25.1",
     "ioredis": "^5",
+    "p-queue": "^9.1.0",
     "passport": "^0.7",
     "passport-jwt": "^4",
     "pg": "^8",
+    "playwright": "^1.58.2",
     "reflect-metadata": "^0.2",
     "rxjs": "^7",
+    "user-agents": "^1.1.669",
     "zod": "^3"
   },
   "devDependencies": {
@@ -58,6 +61,7 @@
     "@types/passport-jwt": "^4",
     "@types/pg": "^8",
     "@types/supertest": "^6",
+    "@types/user-agents": "^1.0.4",
     "@valuetrack/eslint-config": "workspace:*",
     "drizzle-kit": "^0.30",
     "jest": "^29",

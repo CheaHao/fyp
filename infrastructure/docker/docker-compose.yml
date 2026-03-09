@@ -117,6 +117,23 @@ services:
       INGESTION_CRON: ${INGESTION_CRON:-0 */6 * * *}
       FORECAST_CRON: ${FORECAST_CRON:-0 2 * * 0}
       ALERT_CRON: ${ALERT_CRON:-*/15 * * * *}
+      # Jaya Grocer (HTTP adapter)
+      JAYA_GROCER_SUPERMARKET_ID: ${JAYA_GROCER_SUPERMARKET_ID:-}
+      JAYA_GROCER_BASE_URL: ${JAYA_GROCER_BASE_URL:-https://jayagrocer.com}
+      # Lotus's (Playwright adapter)
+      LOTUS_SUPERMARKET_ID: ${LOTUS_SUPERMARKET_ID:-}
+      LOTUS_BASE_URL: ${LOTUS_BASE_URL:-https://www.lotuss.com.my}
+      # AEON / myaeon2go (Playwright adapter)
+      AEON_SUPERMARKET_ID: ${AEON_SUPERMARKET_ID:-}
+      AEON_BASE_URL: ${AEON_BASE_URL:-https://www.myaeon2go.com}
+      # Mydin (Playwright adapter)
+      MYDIN_SUPERMARKET_ID: ${MYDIN_SUPERMARKET_ID:-}
+      MYDIN_BASE_URL: ${MYDIN_BASE_URL:-https://www.mydin.com.my}
+      # Scraping settings
+      SCRAPE_DRY_RUN: ${SCRAPE_DRY_RUN:-false}
+      SCRAPE_HEADLESS: ${SCRAPE_HEADLESS:-true}
+      SCRAPE_MAX_PAGES: ${SCRAPE_MAX_PAGES:-50}
+      SCRAPE_BASE_DELAY_MS: ${SCRAPE_BASE_DELAY_MS:-2000}
     volumes:
       - uploads_data:/app/uploads
     depends_on:

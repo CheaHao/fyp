@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, sql, gt, desc } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { products } from '@database/schema';
 import { NewProduct, Product } from '../interfaces';
@@ -58,6 +58,16 @@ export class ProductsRepository {
     ]);
 
     return { data, total: countResult.length };
+  }
+
+  async findBySimilarName(name: string, threshold: number = 0.3): Promise<Product[]> {
+    const results = await this.db
+      .select()
+      .from(products)
+      .where(gt(sql`similarity(${products.name}, ${name})`, threshold))
+      .orderBy(desc(sql`similarity(${products.name}, ${name})`))
+      .limit(5);
+    return results;
   }
 
   async update(productId: string, data: Partial<NewProduct>): Promise<Product | undefined> {

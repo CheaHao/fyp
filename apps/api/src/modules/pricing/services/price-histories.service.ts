@@ -13,6 +13,13 @@ export class PriceHistoriesService {
     private readonly productListingsService: ProductListingsService,
   ) {}
 
+  async existsForListingToday(
+    productListingId: string,
+    date: Date,
+  ): Promise<boolean> {
+    return this.priceHistoriesRepository.existsForListingToday(productListingId, date);
+  }
+
   async create(dto: CreatePriceHistoryDto): Promise<PriceHistoryResponseDto> {
     // Validate listing exists
     await this.productListingsService.findById(dto.productListingId);

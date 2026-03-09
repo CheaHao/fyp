@@ -39,6 +39,16 @@ export class ProductListingsService {
     return this.toResponseDto(listing);
   }
 
+  async findByRetailerSkuAndSupermarket(
+    retailerSku: string,
+    supermarketId: string,
+  ): Promise<ProductListing | undefined> {
+    return this.productListingsRepository.findByRetailerSkuAndSupermarket(
+      retailerSku,
+      supermarketId,
+    );
+  }
+
   async findById(productListingId: string): Promise<ProductListingResponseDto> {
     const listing = await this.productListingsRepository.findById(productListingId);
     if (!listing) {

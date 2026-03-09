@@ -13,6 +13,10 @@ export class ProductsService {
     private readonly categoriesRepository: CategoriesRepository,
   ) {}
 
+  async findBySimilarName(name: string, threshold?: number): Promise<Product[]> {
+    return this.productsRepository.findBySimilarName(name, threshold);
+  }
+
   async create(dto: CreateProductDto): Promise<ProductResponseDto> {
     if (dto.categoryId) {
       const category = await this.categoriesRepository.findById(dto.categoryId);

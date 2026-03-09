@@ -1,0 +1,140 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
+import { DiscoveredProductsController } from './discovered-products.controller';
+import { DiscoveredProductsRepository } from '../repositories';
+import { DiscoveredProductStatus } from '@valuetrack/shared-types';
+
+const mockDiscoveredProduct = {
+  discoveredProductId: 'dp-1',
+  supermarketId: 'sm-1',
+  retailerSku: 'SKU-001',
+  name: 'Test Product',
+  brand: 'TestBrand',
+  price: '5.90',
+  sourceUrl: 'https://example.com/product/1',
+  categoryHint: 'Beverages',
+  imageUrl: 'https://example.com/img.jpg',
+  rawData: null,
+  status: 'pending',
+  discoveredAt: new Date('2024-01-01'),
+  reviewedAt: null,
+  createdAt: new Date('2024-01-01'),
+  updatedAt: new Date('2024-01-01'),
+};
+
+describe('DiscoveredProductsController', () => {
+  let controller: DiscoveredProductsController;
+  let repository: jest.Mocked<DiscoveredProductsRepository>;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [DiscoveredProductsController],
+      providers: [
+        {
+          provide: DiscoveredProductsRepository,
+          useValue: {
+            findByStatus: jest.fn(),
+            findById: jest.fn(),
+            updateStatus: jest.fn(),
+          },
+        },
+      ],
+    }).compile();
+
+    controller = module.get<DiscoveredProductsController>(
+      DiscoveredProductsController,
+    );
+    repository = module.get(DiscoveredProductsRepository);
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+
+  describe('findAll', () => {
+    it('should return paginated discovered products with defaults', async () => {
+      repository.findByStatus.mockResolvedValue({
+        data: [mockDiscoveredProduct],
+        total: 1,
+      });
+
+      const result = await controller.findAll({});
+
+      expect(repository.findByStatus).toHaveBeenCalledWith(
+        DiscoveredProductStatus.PENDING,
+        1,
+        20,
+      );
+      expect(result.data).toHaveLength(1);
+      expect(result.total).toBe(1);
+      expect(result.page).toBe(1);
+      expect(result.limit).toBe(20);
+    });
+
+    it('should pass custom query params', async () => {
+      repository.findByStatus.mockResolvedValue({ data: [], total: 0 });
+
+      await controller.findAll({
+        status: DiscoveredProductStatus.APPROVED,
+        page: 2,
+        limit: 10,
+      });
+
+      expect(repository.findByStatus).toHaveBeenCalledWith(
+        DiscoveredProductStatus.APPROVED,
+        2,
+        10,
+      );
+    });
+  });
+
+  describe('findById', () => {
+    it('should return a discovered product', async () => {
+      repository.findById.mockResolvedValue(mockDiscoveredProduct);
+
+      const result = await controller.findById('dp-1');
+
+      expect(result.discoveredProductId).toBe('dp-1');
+      expect(result.name).toBe('Test Product');
+    });
+
+    it('should throw NotFoundException if not found', async () => {
+      repository.findById.mockResolvedValue(undefined as never);
+
+      await expect(controller.findById('nonexistent')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('updateStatus', () => {
+    it('should update status and return updated product', async () => {
+      const updated = {
+        ...mockDiscoveredProduct,
+        status: 'approved',
+        reviewedAt: new Date('2024-01-02'),
+      };
+      repository.updateStatus.mockResolvedValue(updated);
+
+      const result = await controller.updateStatus('dp-1', {
+        status: DiscoveredProductStatus.APPROVED,
+      });
+
+      expect(repository.updateStatus).toHaveBeenCalledWith(
+        'dp-1',
+        DiscoveredProductStatus.APPROVED,
+      );
+      expect(result.status).toBe('approved');
+    });
+
+    it('should throw NotFoundException if product does not exist', async () => {
+      repository.updateStatus.mockResolvedValue(undefined as never);
+
+      await expect(
+        controller.updateStatus('nonexistent', {
+          status: DiscoveredProductStatus.DISMISSED,
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+});

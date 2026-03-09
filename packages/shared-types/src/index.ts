@@ -104,6 +104,14 @@ export enum AppEnv {
   DEVELOPMENT = 'development',
 }
 
+// ─── Ingestion ──────────────────────────────────────────────────────────────
+
+export enum DiscoveredProductStatus {
+  PENDING = 'pending',
+  APPROVED = 'approved',
+  DISMISSED = 'dismissed',
+}
+
 // ─── Search ─────────────────────────────────────────────────────────────────
 
 export enum SearchSortBy {

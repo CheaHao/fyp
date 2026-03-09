@@ -1,7 +1,7 @@
 # ValueTrack — Phase Status Tracker
 
-> **Last updated**: 2026-03-06
-> **Current phase**: 11b — OpenDOSM Parquet Import Worker (completed)
+> **Last updated**: 2026-03-09
+> **Current phase**: 11c-2 — Playwright Adapters (Lotus's, AEON, Mydin) (completed)
 
 ## Phase Overview
 
@@ -19,7 +19,7 @@
 | **10**  | Jobs & Imports Modules                    | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
 | **11a** | BullMQ Worker Infrastructure              | 🟢 Completed   | 2026-03-06 | 2026-03-06 |
 | **11b** | OpenDOSM Parquet Import Worker            | 🟢 Completed   | 2026-03-06 | 2026-03-06 |
-| **11c** | Ingestion Worker (Scraper)                | ⚪ Not Started | —          | —          |
+| **11c** | Ingestion Worker (Scraper)                | 🟢 Completed   | 2026-03-07 | 2026-03-09 |
 | **11d** | Alert & Notification Worker               | ⚪ Not Started | —          | —          |
 | **11e** | Forecast Worker (Python)                  | ⚪ Not Started | —          | —          |
 | **12**  | Web Client (Next.js)                      | ⚪ Not Started | —          | —          |
@@ -187,21 +187,23 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 
 ## Completion Log
 
-| Date       | Phase     | Notes                                                                                                                                                                                                                                                                                                                                                     |
-| ---------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-03-04 | Phase 1   | Documentation created: architecture.md, setup.md, database.md, api-modules.md, workers.md, testing.md, phase-status.md                                                                                                                                                                                                                                    |
-| 2026-04-03 | Phase 2   | All 21 Drizzle schema tables, Users + Auth modules, JWT guards/decorators, 40 unit tests passing                                                                                                                                                                                                                                                          |
-| 2026-04-03 | Phase 3   | Products + Retailers modules (Categories, Products, Supermarkets, Stores, ProductListings), 135 total unit tests passing across 17 suites                                                                                                                                                                                                                 |
-| 2026-04-03 | Phase 1   | Implementation complete: monorepo config, Docker infra, NestJS bootstrap, Drizzle ORM, shared packages, health module, 10 unit tests passing                                                                                                                                                                                                              |
-| 2026-05-03 | Phase 4   | Pricing module: 3 repos (upsert, batch, date-range), 3 services (Redis caching, batch validation), 3 controllers (17 endpoints), 6 spec files, 23 total suites                                                                                                                                                                                            |
-| 2026-05-03 | Phase 5   | Cart module: DB unique constraint (cartId+productId), upsert repo, cross-retailer comparison, 10 endpoints, 4 spec files, 27 total suites, 229 tests                                                                                                                                                                                                      |
-| 2026-05-03 | Phase 6   | Search module: PostgreSQL FTS (tsvector + GIN index, trigger-based), ISearchEngine facade (ADR-004), Redis caching (60s TTL), 1 endpoint, 3 spec files, 30 total suites, 244 tests                                                                                                                                                                        |
-| 2026-05-03 | Phase 7   | Spending module: CRUD + full analytics (monthly, category, store, trends), nested items, user-scoped + admin override, Redis caching (300s TTL), raw SQL CTEs, 4 spec files, 34 total suites, 292 tests                                                                                                                                                   |
-| 2026-03-05 | Phase 8   | Aid module: AidSource enum, unique constraints + migration, CRUD + eligibility (products/supermarkets), Redis caching, 4 spec files, 38 total suites, 339 tests                                                                                                                                                                                           |
-| 2026-03-05 | Phase 9   | Alerts module: Alert rules CRUD (user-scoped + admin read-all), read-only alert events per rule, product validation, max 10 rules/user limit (422), ownership + admin bypass, 4 spec files, 42 total suites, 378 tests                                                                                                                                    |
-| 2026-03-05 | Phase 10  | Jobs & Imports modules: Admin-only read-only job runs (list/get with status/jobType/triggerType filters), OpenDOSM imports CRUD (admin-only), 4 spec files, 46 total suites, 409 tests                                                                                                                                                                    |
-| 2026-03-06 | Phase 11a | BullMQ Worker Infrastructure: separate worker process (worker.ts), BaseWorkerProcessor with auto job_runs lifecycle tracking, QueueName enum, shared retry/DLQ constants, QueueAdminController (GET /admin/queues stats), health check queue integration, Dockerfile.worker + docker-compose worker service, 2 new spec files, 48 total suites, 432 tests |
-| 2026-03-06 | Phase 11b | OpenDOSM Parquet Import Worker: 3 new tables (opendosm_items/prices/mappings), hyparquet parser with 1000-row batch streaming, Multer upload endpoints (lookup-item sync + pricecatcher async via BullMQ), OpendosmImportProcessor, 4 new/extended spec files, 52 total suites, 471 tests                                                                 |
+| Date       | Phase       | Notes                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-03-04 | Phase 1     | Documentation created: architecture.md, setup.md, database.md, api-modules.md, workers.md, testing.md, phase-status.md                                                                                                                                                                                                                                                       |
+| 2026-04-03 | Phase 2     | All 21 Drizzle schema tables, Users + Auth modules, JWT guards/decorators, 40 unit tests passing                                                                                                                                                                                                                                                                             |
+| 2026-04-03 | Phase 3     | Products + Retailers modules (Categories, Products, Supermarkets, Stores, ProductListings), 135 total unit tests passing across 17 suites                                                                                                                                                                                                                                    |
+| 2026-04-03 | Phase 1     | Implementation complete: monorepo config, Docker infra, NestJS bootstrap, Drizzle ORM, shared packages, health module, 10 unit tests passing                                                                                                                                                                                                                                 |
+| 2026-05-03 | Phase 4     | Pricing module: 3 repos (upsert, batch, date-range), 3 services (Redis caching, batch validation), 3 controllers (17 endpoints), 6 spec files, 23 total suites                                                                                                                                                                                                               |
+| 2026-05-03 | Phase 5     | Cart module: DB unique constraint (cartId+productId), upsert repo, cross-retailer comparison, 10 endpoints, 4 spec files, 27 total suites, 229 tests                                                                                                                                                                                                                         |
+| 2026-05-03 | Phase 6     | Search module: PostgreSQL FTS (tsvector + GIN index, trigger-based), ISearchEngine facade (ADR-004), Redis caching (60s TTL), 1 endpoint, 3 spec files, 30 total suites, 244 tests                                                                                                                                                                                           |
+| 2026-05-03 | Phase 7     | Spending module: CRUD + full analytics (monthly, category, store, trends), nested items, user-scoped + admin override, Redis caching (300s TTL), raw SQL CTEs, 4 spec files, 34 total suites, 292 tests                                                                                                                                                                      |
+| 2026-03-05 | Phase 8     | Aid module: AidSource enum, unique constraints + migration, CRUD + eligibility (products/supermarkets), Redis caching, 4 spec files, 38 total suites, 339 tests                                                                                                                                                                                                              |
+| 2026-03-05 | Phase 9     | Alerts module: Alert rules CRUD (user-scoped + admin read-all), read-only alert events per rule, product validation, max 10 rules/user limit (422), ownership + admin bypass, 4 spec files, 42 total suites, 378 tests                                                                                                                                                       |
+| 2026-03-05 | Phase 10    | Jobs & Imports modules: Admin-only read-only job runs (list/get with status/jobType/triggerType filters), OpenDOSM imports CRUD (admin-only), 4 spec files, 46 total suites, 409 tests                                                                                                                                                                                       |
+| 2026-03-06 | Phase 11a   | BullMQ Worker Infrastructure: separate worker process (worker.ts), BaseWorkerProcessor with auto job_runs lifecycle tracking, QueueName enum, shared retry/DLQ constants, QueueAdminController (GET /admin/queues stats), health check queue integration, Dockerfile.worker + docker-compose worker service, 2 new spec files, 48 total suites, 432 tests                    |
+| 2026-03-06 | Phase 11b   | OpenDOSM Parquet Import Worker: 3 new tables (opendosm_items/prices/mappings), hyparquet parser with 1000-row batch streaming, Multer upload endpoints (lookup-item sync + pricecatcher async via BullMQ), OpendosmImportProcessor, 4 new/extended spec files, 52 total suites, 471 tests                                                                                    |
+| 2026-03-07 | Phase 11c-1 | Ingestion Worker Infrastructure + Jaya Grocer: ScraperHttpService (p-queue, user-agents, caching, dry-run), IRetailerAdapter pattern, JayaGrocerAdapter (Shopify JSON), IngestionService pipeline (SKU match → fuzzy match → dedup → price upsert → discovery staging), discovered_products table + pg_trgm, admin endpoints, 7 new spec files, 59 total suites, 515 tests   |
+| 2026-03-09 | Phase 11c-2 | Playwright Adapters: ScraperPlaywrightService (lazy Chromium, stealth, viewport randomization, auto-scroll), LotusAdapter (lotuss.com.my SPA), AeonAdapter (myaeon2go.com), MydinAdapter (mydin.com.my), configurable CSS selectors + categories via env vars, Dockerfile.worker → Playwright base image, Jest playwright mock, 4 new spec files, 63 total suites, 547 tests |
 
 ---
 
@@ -349,6 +351,150 @@ Extended:    imports.service.spec.ts, imports.controller.spec.ts
 - **ON CONFLICT upsert**: `opendosm_items.item_code` unique constraint enables idempotent re-imports
 - **Separate OpenDOSM tables**: Not merged into products — Malay-language government data stays distinct from English supermarket products, linked via `product_opendosm_mappings`
 - **inline asyncBufferFromFile**: hyparquet's `hyparquet/node` subpath export not resolvable under `moduleResolution: "node"` — inlined equivalent helper
+
+---
+
+## Phase 11c-1: Ingestion Worker Infrastructure + Jaya Grocer
+
+### Deliverables
+
+| Task                                                                                               | Status       |
+| -------------------------------------------------------------------------------------------------- | ------------ |
+| `discovered-products.ts` schema: `discovered_products` table (UUID PK, unique supermarket+SKU)     | 🟢 Completed |
+| `DiscoveredProductStatus` enum in shared-types                                                     | 🟢 Completed |
+| Migration `0005_sudden_marvel_apes.sql` — discovered_products + pg_trgm + GIN trigram index        | 🟢 Completed |
+| Drizzle relations for discovered_products ↔ supermarkets                                           | 🟢 Completed |
+| `IRetailerAdapter` interface + `ScrapeResult` / `ScrapedProduct` types                             | 🟢 Completed |
+| `ScraperHttpService` — p-queue rate-limiting, user-agents rotation, file caching, dry-run mode     | 🟢 Completed |
+| `JayaGrocerAdapter` — Shopify /products.json API, multi-variant product mapping                    | 🟢 Completed |
+| `DiscoveredProductsRepository` — upsert (ON CONFLICT), findByStatus, updateStatus                  | 🟢 Completed |
+| `IngestionService` — pipeline: scrape → SKU match → fuzzy match → dedup → price upsert → staging   | 🟢 Completed |
+| `IngestionProcessor` — extends BaseWorkerProcessor, cron schedule (production-only)                | 🟢 Completed |
+| `IngestionController` — POST /ingestion/trigger (manual), admin-only                               | 🟢 Completed |
+| `DiscoveredProductsController` — GET/PATCH/DELETE /ingestion/discovered, admin-only                | 🟢 Completed |
+| `IngestionModule` — wired into AppModule + WorkerModule                                            | 🟢 Completed |
+| Repository enhancements: findByRetailerSkuAndSupermarket, existsForListingToday, findBySimilarName | 🟢 Completed |
+| Dependencies: `user-agents`, `p-queue` + Jest mocks for ESM packages                               | 🟢 Completed |
+| Unit tests: 7 new spec files (44 tests)                                                            | 🟢 Completed |
+| Documentation: phase-status.md, database.md, workers.md, api-modules.md updated                    | 🟢 Completed |
+
+### Test Results (Phase 11c-1)
+
+```
+Test Suites: 59 passed, 59 total
+Tests:       515 passed, 515 total
+New Specs:   scraper-http.service.spec.ts, jaya-grocer.adapter.spec.ts,
+             discovered-products.repository.spec.ts, ingestion.service.spec.ts,
+             ingestion.processor.spec.ts, ingestion.controller.spec.ts,
+             discovered-products.controller.spec.ts
+```
+
+### Files Created
+
+| Area         | Files                                                                               |
+| ------------ | ----------------------------------------------------------------------------------- |
+| Schema       | `database/schema/discovered-products.ts` (discovered_products table)                |
+| Migration    | `database/migrations/0005_sudden_marvel_apes.sql`                                   |
+| Interfaces   | `ingestion/interfaces/ingestion.interface.ts` (IRetailerAdapter, ScrapeResult, etc) |
+| Services     | `ingestion/services/scraper-http.service.ts` (HTTP client with anti-bot)            |
+| Services     | `ingestion/services/ingestion.service.ts` (pipeline orchestrator)                   |
+| Adapters     | `ingestion/adapters/jaya-grocer.adapter.ts` (Shopify JSON adapter)                  |
+| Repositories | `ingestion/repositories/discovered-products.repository.ts`                          |
+| Controllers  | `ingestion/controllers/ingestion.controller.ts` (trigger endpoint)                  |
+| Controllers  | `ingestion/controllers/discovered-products.controller.ts` (CRUD)                    |
+| DTOs         | `ingestion/dto/ingestion.dto.ts` (trigger + update status DTOs)                     |
+| Workers      | `workers/processors/ingestion.processor.ts` (extends BaseWorkerProcessor)           |
+| Module       | `ingestion/ingestion.module.ts`                                                     |
+| Mocks        | `__mocks__/p-queue.ts` (Jest mock for ESM-only package)                             |
+| Tests        | 7 spec files (44 tests)                                                             |
+
+### Files Modified
+
+| File                                                    | Changes                                                   |
+| ------------------------------------------------------- | --------------------------------------------------------- |
+| `shared-types/src/index.ts`                             | Added DiscoveredProductStatus enum                        |
+| `database/schema/index.ts`                              | Re-exports discovered-products                            |
+| `database/schema/relations.ts`                          | discoveredProducts relations + supermarkets many relation |
+| `retailers/repositories/product-listings.repository.ts` | Added findByRetailerSkuAndSupermarket                     |
+| `retailers/services/product-listings.service.ts`        | Added findByRetailerSkuAndSupermarket wrapper             |
+| `products/repositories/products.repository.ts`          | Added findBySimilarName (pg_trgm similarity)              |
+| `pricing/repositories/price-histories.repository.ts`    | Added existsForListingToday                               |
+| `pricing/services/price-histories.service.ts`           | Added existsForListingToday wrapper                       |
+| `app.module.ts`                                         | Added IngestionModule import                              |
+| `workers/worker.module.ts`                              | Added IngestionProcessor + IngestionModule                |
+| `api/package.json`                                      | user-agents, p-queue, Jest p-queue mock                   |
+
+### Key Design Decisions
+
+- **Adapter pattern**: `IRetailerAdapter` interface allows adding new retailers without modifying core pipeline. Each adapter owns scraping logic.
+- **HTTP-first for Jaya Grocer**: Shopify `/products.json` is a public REST API — no need for Playwright. Playwright reserved for Phase 11c-2 (DOM-based retailers).
+- **Anti-bot by design**: Rate-limiting, UA rotation, caching, dry-run mode, page cap — all built into ScraperHttpService to prevent bans during development and production.
+- **p-queue (ESM)**: Dynamic import pattern + Jest mock (same approach as hyparquet in 11b).
+- **pg_trgm fuzzy matching**: GIN trigram index on `products.name` enables fast similarity search as fallback when SKU match fails.
+- **Discovery staging**: Unmatched products go to `discovered_products` (pending admin review) rather than auto-creating product records — maintains data quality.
+- **Dedup**: One price observation per listing per day — existsForListingToday check prevents duplicate history entries.
+- **Production-only cron**: Ingestion cron schedule only registered when `NODE_ENV === 'production'` — prevents accidental scraping in development.
+
+---
+
+## Phase 11c-2: Playwright Adapters (Lotus's, AEON, Mydin)
+
+### Deliverables
+
+| Task                                                                                            | Status       |
+| ----------------------------------------------------------------------------------------------- | ------------ |
+| `ScraperPlaywrightService` — lazy Chromium launch, stealth, viewport randomization, auto-scroll | 🟢 Completed |
+| `LotusAdapter` — lotuss.com.my SPA, category-based crawl, configurable CSS selectors            | 🟢 Completed |
+| `AeonAdapter` — myaeon2go.com, API-style JSON extraction from script tags + DOM fallback        | 🟢 Completed |
+| `MydinAdapter` — mydin.com.my, pagination via next-page selector, configurable categories       | 🟢 Completed |
+| Jest mock for `playwright` module                                                               | 🟢 Completed |
+| `IngestionModule` updated — all 4 adapters registered                                           | 🟢 Completed |
+| `Dockerfile.worker` — switched to `mcr.microsoft.com/playwright` base image                     | 🟢 Completed |
+| `docker-compose.yml` — added Playwright env vars for worker service                             | 🟢 Completed |
+| Barrel exports updated (adapters/index.ts, services/index.ts)                                   | 🟢 Completed |
+| Unit tests: 4 new spec files (32 tests)                                                         | 🟢 Completed |
+
+### Test Results (Phase 11c-2)
+
+```
+Test Suites: 63 passed, 63 total
+Tests:       547 passed, 547 total
+New Specs:   scraper-playwright.service.spec.ts, lotus.adapter.spec.ts,
+             aeon.adapter.spec.ts, mydin.adapter.spec.ts
+```
+
+### Files Created
+
+| Area     | Files                                                                          |
+| -------- | ------------------------------------------------------------------------------ |
+| Services | `ingestion/services/scraper-playwright.service.ts` (browser lifecycle+stealth) |
+| Adapters | `ingestion/adapters/lotus.adapter.ts` (Lotus's SPA scraper)                    |
+| Adapters | `ingestion/adapters/aeon.adapter.ts` (AEON/myaeon2go scraper)                  |
+| Adapters | `ingestion/adapters/mydin.adapter.ts` (Mydin scraper)                          |
+| Mocks    | `__mocks__/playwright.ts` (Jest mock for Playwright)                           |
+| Tests    | 4 spec files (32 tests)                                                        |
+
+### Files Modified
+
+| File                                       | Changes                                               |
+| ------------------------------------------ | ----------------------------------------------------- |
+| `ingestion/adapters/index.ts`              | Added LotusAdapter, AeonAdapter, MydinAdapter exports |
+| `ingestion/services/index.ts`              | Added ScraperPlaywrightService export                 |
+| `ingestion/ingestion.module.ts`            | Registered all 4 adapters + ScraperPlaywrightService  |
+| `api/package.json`                         | Added `playwright` dependency                         |
+| `api/jest.config.js`                       | Added playwright mock mapping                         |
+| `infrastructure/docker/Dockerfile.worker`  | Switched base images to mcr.microsoft.com/playwright  |
+| `infrastructure/docker/docker-compose.yml` | Added Playwright env vars for worker service          |
+
+### Key Design Decisions
+
+- **Shared browser instance**: `ScraperPlaywrightService` manages a single Chromium instance (lazy-launched) with isolated `BrowserContext` per adapter run — prevents resource waste from spawning multiple browsers.
+- **Stealth by default**: webdriver flag removal, randomized viewport (1280-1480 × 800-1000), Malaysian locale/timezone, `--disable-blink-features=AutomationControlled`.
+- **Configurable selectors**: Each adapter reads CSS selectors from env vars (e.g., `LOTUS_SEL_CARD`, `AEON_SEL_NAME`) with sensible defaults. Selectors must be verified against live sites on first deployment.
+- **Category-based crawling**: Each adapter crawls a configurable list of category URLs (JSON arrays via env vars). Default categories cover major grocery sections.
+- **Auto-scroll**: Built into ScraperPlaywrightService for SPA infinite-scroll pages. Scrolls in 400px increments until no new content or maxScrolls reached.
+- **Playwright Docker image**: Worker Dockerfile switched from `node:22-alpine` to `mcr.microsoft.com/playwright:v1.50.0-noble` — includes Chromium + system dependencies pre-installed.
+- **Graceful cleanup**: OnModuleDestroy closes browser. Per-run context/page cleanup via try/finally.
 
 ---
 

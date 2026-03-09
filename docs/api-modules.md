@@ -1,24 +1,25 @@
 # ValueTrack — API Modules Reference
 
-> **Last updated**: 2026-03-05 | **Phase**: 10 — Jobs & Imports Modules
+> **Last updated**: 2026-03-09 | **Phase**: 11c — Ingestion Worker (All Retailers)
 
 ## Module Overview
 
-| Module    | Status          | Description                                   |
-| --------- | --------------- | --------------------------------------------- |
-| Health    | **Phase 1** ✅  | System health check (DB + Redis connectivity) |
-| Auth      | **Phase 2** ✅  | Registration, login, JWT tokens, refresh      |
-| Users     | **Phase 2** ✅  | User profile CRUD, admin user management      |
-| Products  | **Phase 3** ✅  | Product and category CRUD                     |
-| Retailers | **Phase 3** ✅  | Supermarket, store, product listing CRUD      |
-| Pricing   | **Phase 4** ✅  | Current prices, price history, predictions    |
-| Cart      | **Phase 5** ✅  | Shopping cart CRUD, cross-retailer comparison |
-| Search    | **Phase 6** ✅  | Full-text product search (PostgreSQL FTS)     |
-| Spending  | **Phase 7** ✅  | Spending transaction tracking & analytics     |
-| Aid       | **Phase 8** ✅  | Government aid program eligibility            |
-| Alerts    | **Phase 9** ✅  | Price alert rules CRUD, event history         |
-| Jobs      | **Phase 10** ✅ | Admin-only job run tracking (read-only)       |
-| Imports   | **Phase 10** ✅ | Admin-only OpenDOSM import record CRUD        |
+| Module    | Status           | Description                                   |
+| --------- | ---------------- | --------------------------------------------- |
+| Health    | **Phase 1** ✅   | System health check (DB + Redis connectivity) |
+| Auth      | **Phase 2** ✅   | Registration, login, JWT tokens, refresh      |
+| Users     | **Phase 2** ✅   | User profile CRUD, admin user management      |
+| Products  | **Phase 3** ✅   | Product and category CRUD                     |
+| Retailers | **Phase 3** ✅   | Supermarket, store, product listing CRUD      |
+| Pricing   | **Phase 4** ✅   | Current prices, price history, predictions    |
+| Cart      | **Phase 5** ✅   | Shopping cart CRUD, cross-retailer comparison |
+| Search    | **Phase 6** ✅   | Full-text product search (PostgreSQL FTS)     |
+| Spending  | **Phase 7** ✅   | Spending transaction tracking & analytics     |
+| Aid       | **Phase 8** ✅   | Government aid program eligibility            |
+| Alerts    | **Phase 9** ✅   | Price alert rules CRUD, event history         |
+| Jobs      | **Phase 10** ✅  | Admin-only job run tracking (read-only)       |
+| Imports   | **Phase 10** ✅  | Admin-only OpenDOSM import record CRUD        |
+| Ingestion | **Phase 11c** ✅ | Scraper infrastructure + discovered products  |
 
 ## Base URL
 
@@ -2072,6 +2073,69 @@ Delete an import record. Admin only.
 | `RolesGuard`       | Guard     | Checks `@Roles()` metadata against `req.user.role` |
 | `@Roles(...roles)` | Decorator | Sets required roles on controller methods          |
 | `@CurrentUser()`   | Decorator | Extracts authenticated user from request           |
+
+---
+
+## Ingestion Module (Phase 11c-1)
+
+Scraper infrastructure with adapter pattern for retailer-specific scrapers, plus admin endpoints for managing discovered (unmatched) products.
+
+### `POST /ingestion/trigger` (Admin only)
+
+Manually trigger an ingestion scrape for a specific adapter (or all).
+
+**Body**: `{ "adapterName?": "jaya-grocer" }`
+
+**Success (201)**:
+
+```json
+{
+  "data": { "jobId": "abc-123", "adapterName": "jaya-grocer" },
+  "meta": { "timestamp": "..." }
+}
+```
+
+### `GET /ingestion/discovered` (Admin only)
+
+List discovered products (unmatched scraped items) with status filter and pagination.
+
+**Query**: `?status=pending&page=1&limit=20`
+
+**Success (200)**:
+
+```json
+{
+  "data": [
+    {
+      "discoveredProductId": "uuid",
+      "supermarketId": "uuid",
+      "retailerSku": "DL-MILK-1L",
+      "name": "Dutch Lady Milk 1L",
+      "brand": "Dutch Lady",
+      "price": "5.90",
+      "sourceUrl": "https://jayagrocer.com/products/dutch-lady-milk-1l",
+      "categoryHint": "Dairy",
+      "status": "pending",
+      "discoveredAt": "2026-03-07T..."
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 42, "timestamp": "..." }
+}
+```
+
+### `PATCH /ingestion/discovered/:id` (Admin only)
+
+Update status of a discovered product (approve/dismiss).
+
+**Body**: `{ "status": "approved" | "dismissed" }`
+
+**Success (200)**: Returns updated discovered product.
+
+### `DELETE /ingestion/discovered/:id` (Admin only)
+
+Delete a discovered product.
+
+**Success (200)**: `{ "data": { "deleted": true }, "meta": { ... } }`
 
 ---
 

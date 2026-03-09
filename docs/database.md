@@ -1,6 +1,6 @@
 # ValueTrack — Database Schema
 
-> **Last updated**: 2026-03-06 | **Phase**: 11b — OpenDOSM Parquet Import Worker
+> **Last updated**: 2026-03-07 | **Phase**: 11c-1 — Ingestion Worker Infrastructure
 
 ## ERD Reference
 
@@ -8,7 +8,7 @@ See [docs/ERD/ERD.png](ERD/ERD.png) for the visual entity-relationship diagram.
 
 ## Overview
 
-The database contains **24 tables** organized into the following domains:
+The database contains **25 tables** organized into the following domains:
 
 | Domain   | Tables                                                                   | Description                                |
 | -------- | ------------------------------------------------------------------------ | ------------------------------------------ |
@@ -21,6 +21,7 @@ The database contains **24 tables** organized into the following domains:
 | Aid      | `aid_programs`, `aid_product_eligibility`, `aid_supermarket_eligibility` | Government aid programs                    |
 | Jobs     | `job_runs`, `opendosm_imports`                                           | Background job tracking and data imports   |
 | OpenDOSM | `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings`         | Malaysian government price data            |
+| Ingestion| `discovered_products`                                                    | Staging table for unmatched scraped items  |
 
 ## Schema Definitions
 
@@ -38,6 +39,7 @@ All Drizzle schema files live in `apps/api/src/database/schema/`:
 | `aid.ts`       | `aid_programs`, `aid_product_eligibility`, `aid_supermarket_eligibility` |
 | `jobs.ts`      | `job_runs`, `opendosm_imports`                                           |
 | `opendosm.ts`  | `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings`         |
+| `discovered-products.ts` | `discovered_products`                                          |
 | `relations.ts` | All inter-table relations                                                |
 | `index.ts`     | Barrel export of all schemas                                             |
 

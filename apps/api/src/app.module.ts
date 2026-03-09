@@ -15,6 +15,7 @@ import { AidModule } from './modules/aid/aid.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { ImportsModule } from './modules/imports/imports.module';
+import { IngestionModule } from './modules/ingestion/ingestion.module';
 import { QueueAdminModule } from './workers/queue-admin.module';
 
 @Module({
@@ -52,6 +53,7 @@ import { QueueAdminModule } from './workers/queue-admin.module';
     AlertsModule,
     JobsModule,
     ImportsModule,
+    IngestionModule,
     QueueAdminModule,
   ],
 })

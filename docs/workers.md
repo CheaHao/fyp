@@ -1,6 +1,6 @@
 # ValueTrack — Workers Architecture
 
-> **Last updated**: 2026-03-06 | **Phase**: 11b — OpenDOSM Parquet Import Worker
+> **Last updated**: 2026-03-09 | **Phase**: 11c — Ingestion Worker (All Retailers)
 
 ## Overview
 
@@ -146,12 +146,69 @@ All workers share a base retry configuration:
 
 **Error handling**: Per-batch error capture — rejected rows are counted without aborting the entire import. Import record tracks `rows_read`, `rows_loaded`, `rows_rejected` progressively.
 
-### Ingestion Worker (Scraper)
+### Ingestion Worker (Scraper) — Phase 11c (Completed)
 
 **Queue**: `ingestion`
-**Flow**: Job runner → retailer adapter → fetch (Playwright/HTTP) → parse DOM → normalize → entity match → dedup → upsert current prices + append price history → update search index
+**Processor**: `IngestionProcessor` (extends `BaseWorkerProcessor`)
+**Adapters**: 4 registered (Jaya Grocer via HTTP, Lotus's / AEON / Mydin via Playwright)
 
-**Adapter Pattern**: One `IRetailerAdapter` implementation per retailer website. Each adapter knows how to navigate, extract, and normalize prices for that specific retailer.
+**Architecture**: Adapter pattern — `IRetailerAdapter` interface per retailer. Each adapter implements `scrape()` → returns `ScrapeResult` with normalized products.
+
+**Pipeline**: Scrape → SKU-match (productListings.retailerSku) → fuzzy-match (pg_trgm similarity) → dedup (1 per listing/day) → upsert currentPrices + append priceHistories → stage unmatched as discoveredProducts (pending admin review)
+
+**Anti-bot protections**:
+
+- `ScraperHttpService`: Rate-limited via p-queue (1 req at a time), randomized delays (±30%), User-Agent rotation (user-agents lib)
+- Request caching: SHA256-keyed JSON files in `.cache/scraper/` with configurable TTL
+- `SCRAPE_DRY_RUN=true`: Skip all HTTP requests, return empty results (safe for development)
+- `SCRAPE_MAX_PAGES`: Cap per-adapter page limit (default: 50)
+- HTTP 429/503 → exponential backoff with Retry-After header support
+
+**Scheduling**: BullMQ repeatable job (`INGESTION_CRON`, default: every 6h). Production-only — disabled when `NODE_ENV !== 'production'`.
+
+**Discovered Products**: Unmatched scraped items are staged in `discovered_products` table with status `pending`. Admin can review via `GET /ingestion/discovered`, then approve/dismiss via `PATCH /ingestion/discovered/:id`.
+
+**Environment variables**:
+| Variable | Description | Default |
+| --- | --- | --- |
+| `JAYA_GROCER_SUPERMARKET_ID` | UUID of Jaya Grocer in supermarkets table | (required) |
+| `JAYA_GROCER_BASE_URL` | Shopify store URL | `https://jayagrocer.com` |
+| `SCRAPE_DRY_RUN` | Skip HTTP requests | `false` |
+| `SCRAPE_MAX_PAGES` | Max pages per adapter | `50` |
+| `SCRAPE_CACHE_TTL_MS` | Cache TTL for HTTP responses | `3600000` (1h) |
+| `SCRAPE_BASE_DELAY_MS` | Base delay between requests | `2000` |
+| `INGESTION_CRON` | Cron schedule | `0 */6 * * *` |
+
+**New dependencies**: `user-agents` (UA rotation), `p-queue` (concurrency control), `playwright` (browser automation)
+
+**Database**: `discovered_products` table + `pg_trgm` extension + GIN trigram index on `products.name`
+
+#### Playwright Adapters (Phase 11c-2)
+
+`ScraperPlaywrightService` manages a shared Chromium browser with stealth settings (webdriver masking, viewport randomization, Malaysian locale). Each adapter creates an isolated `BrowserContext`.
+
+| Adapter             | Retailer    | URL            | Strategy                                           |
+| ------------------- | ----------- | -------------- | -------------------------------------------------- |
+| `JayaGrocerAdapter` | Jaya Grocer | jayagrocer.com | Shopify `/products.json` HTTP API                  |
+| `LotusAdapter`      | Lotus's     | lotuss.com.my  | SPA — category pages + CSS selectors + auto-scroll |
+| `AeonAdapter`       | AEON        | myaeon2go.com  | Script tag JSON + DOM fallback per category        |
+| `MydinAdapter`      | Mydin       | mydin.com.my   | Category pages + CSS selectors + pagination        |
+
+**Docker**: Worker Dockerfile uses `mcr.microsoft.com/playwright:v1.50.0-noble` (includes Chromium + deps).
+
+**Additional environment variables**:
+| Variable | Description | Default |
+| --- | --- | --- |
+| `LOTUS_SUPERMARKET_ID` | UUID of Lotus's in supermarkets table | (required) |
+| `LOTUS_BASE_URL` | Lotus's store URL | `https://www.lotuss.com.my` |
+| `LOTUS_CATEGORIES` | JSON array of category paths | `["/c/groceries","/c/fresh-food",...` |
+| `AEON_SUPERMARKET_ID` | UUID of AEON in supermarkets | (required) |
+| `AEON_BASE_URL` | AEON store URL | `https://www.myaeon2go.com` |
+| `AEON_CATEGORIES` | JSON array of category paths | `["/category/groceries",...` |
+| `MYDIN_SUPERMARKET_ID` | UUID of Mydin in supermarkets | (required) |
+| `MYDIN_BASE_URL` | Mydin store URL | `https://www.mydin.com.my` |
+| `MYDIN_CATEGORIES` | JSON array of category paths | `["/grocery","/fresh-food",...` |
+| `SCRAPE_HEADLESS` | Run Chromium headless | `true` |
 
 ### Alert & Notification Worker
 
