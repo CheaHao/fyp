@@ -32,7 +32,7 @@ export class LotusAdapter implements IRetailerAdapter {
     private readonly playwrightScraper: ScraperPlaywrightService,
     private readonly configService: ConfigService,
   ) {
-    this.supermarketId = this.configService.getOrThrow<string>('LOTUS_SUPERMARKET_ID');
+    this.supermarketId = this.configService.get<string>('LOTUS_SUPERMARKET_ID', '');
     this.baseUrl = this.configService.get<string>('LOTUS_BASE_URL', 'https://www.lotuss.com.my');
 
     const categoriesJson = this.configService.get<string>(

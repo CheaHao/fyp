@@ -9,6 +9,22 @@ import { IngestionService, ScraperHttpService, ScraperPlaywrightService } from '
 import { DiscoveredProductsRepository } from './repositories';
 import { JayaGrocerAdapter, LotusAdapter, AeonAdapter, MydinAdapter } from './adapters';
 
+// ─── SCRAPING FLOW — MODULE WIRING ───────────────────────────────────────────
+//
+// This module is imported by BOTH containers:
+//   - API container (AppModule)   → provides the IngestionController (REST trigger)
+//   - Worker container (WorkerModule) → provides the IngestionService (scrape logic)
+//
+// On startup (onModuleInit), it registers only the adapters that have a valid
+// SUPERMARKET_ID env var configured. Unconfigured adapters are silently skipped
+// so the app boots even if only one retailer is set up.
+//
+// Adapter → Service mapping:
+//   JayaGrocerAdapter  → ScraperHttpService       (HTTP/Shopify API)
+//   LotusAdapter        → ScraperPlaywrightService (headless browser)
+//   AeonAdapter         → ScraperPlaywrightService (headless browser)
+//   MydinAdapter        → ScraperPlaywrightService (headless browser)
+// ─────────────────────────────────────────────────────────────────────────────
 @Module({
   imports: [
     BullModule.registerQueue({ name: QueueName.INGESTION }),
@@ -39,10 +55,22 @@ export class IngestionModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    // Register all adapters with the ingestion service
-    this.ingestionService.registerAdapter(this.jayaGrocerAdapter);
-    this.ingestionService.registerAdapter(this.lotusAdapter);
-    this.ingestionService.registerAdapter(this.aeonAdapter);
-    this.ingestionService.registerAdapter(this.mydinAdapter);
+    // Register only adapters whose *_SUPERMARKET_ID env var is set.
+    // Each adapter reads its ID from ConfigService in its constructor.
+    // If the env var is empty/missing, supermarketId will be '' and we skip it.
+    // This allows running with only Jaya Grocer configured while Lotus/Aeon/Mydin
+    // env vars are left empty — the app still boots without crashing.
+    const adapters = [
+      this.jayaGrocerAdapter,
+      this.lotusAdapter,
+      this.aeonAdapter,
+      this.mydinAdapter,
+    ];
+
+    for (const adapter of adapters) {
+      if (adapter.supermarketId) {
+        this.ingestionService.registerAdapter(adapter);
+      }
+    }
   }
 }

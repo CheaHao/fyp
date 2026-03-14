@@ -11,6 +11,29 @@ export interface ScraperRequestOptions {
   noCache?: boolean;
 }
 
+// ─── SCRAPING FLOW — STEP 5 (Worker Container) — HTTP FETCH UTILITY ────────
+//
+// Low-level HTTP service used by HTTP-based adapters (JayaGrocerAdapter).
+// Provides: rate-limiting, disk caching, User-Agent rotation, dry-run mode.
+//
+// Called by: JayaGrocerAdapter.scrape() → scraperHttp.fetchJson(url)
+//
+// Key features:
+//   - p-queue: concurrency=1, interval=SCRAPE_BASE_DELAY_MS (default 2s)
+//     Ensures only 1 request in flight, with a delay between requests.
+//   - Jitter: ±30% randomization on delay to avoid predictable patterns.
+//   - Disk cache: SHA256(url) → .cache/scraper/<hash>.json, TTL=1h
+//     Useful during development to avoid re-fetching the same pages.
+//   - User-Agent rotation: random desktop browser UA per request.
+//   - Dry-run: SCRAPE_DRY_RUN=true returns empty data without hitting the network.
+//   - Rate-limit handling: 429/503 responses trigger a Retry-After backoff.
+//
+// Config (env vars, all read from docker-compose.yml):
+//   SCRAPE_DRY_RUN       = false  (skip network requests, return empty)
+//   SCRAPE_MAX_PAGES     = 50     (max pages to paginate through)
+//   SCRAPE_BASE_DELAY_MS = 2000   (ms between requests)
+//   SCRAPE_CACHE_TTL_MS  = 3600000 (1h cache)
+// ─────────────────────────────────────────────────────────────────────────────
 @Injectable()
 export class ScraperHttpService {
   private readonly logger = new Logger(ScraperHttpService.name);
@@ -25,9 +48,9 @@ export class ScraperHttpService {
   constructor(private readonly configService: ConfigService) {
     this.userAgent = new UserAgent({ deviceCategory: 'desktop' });
     this.dryRun = this.configService.get<string>('SCRAPE_DRY_RUN', 'false') === 'true';
-    this.maxPages = this.configService.get<number>('SCRAPE_MAX_PAGES', 50);
-    this.cacheTtlMs = this.configService.get<number>('SCRAPE_CACHE_TTL_MS', 3600000); // 1h
-    this.baseDelayMs = this.configService.get<number>('SCRAPE_BASE_DELAY_MS', 2000);
+    this.maxPages = Number(this.configService.get('SCRAPE_MAX_PAGES', 50));
+    this.cacheTtlMs = Number(this.configService.get('SCRAPE_CACHE_TTL_MS', 3600000)); // 1h
+    this.baseDelayMs = Number(this.configService.get('SCRAPE_BASE_DELAY_MS', 2000));
     this.cacheDir = join(process.cwd(), '.cache', 'scraper');
 
     if (!existsSync(this.cacheDir)) {
@@ -94,9 +117,7 @@ export class ScraperHttpService {
 
       if (response.status === 429 || response.status === 503) {
         const retryAfter = parseInt(response.headers.get('Retry-After') ?? '30', 10);
-        this.logger.warn(
-          `Rate limited (${response.status}) on ${url}, backing off ${retryAfter}s`,
-        );
+        this.logger.warn(`Rate limited (${response.status}) on ${url}, backing off ${retryAfter}s`);
         await this.sleep(retryAfter * 1000);
         throw new Error(`Rate limited: ${response.status}`);
       }

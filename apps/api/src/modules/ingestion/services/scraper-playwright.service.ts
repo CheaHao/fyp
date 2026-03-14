@@ -30,8 +30,8 @@ export class ScraperPlaywrightService implements OnModuleDestroy {
 
   constructor(private readonly configService: ConfigService) {
     this.headless = this.configService.get<string>('SCRAPE_HEADLESS', 'true') === 'true';
-    this.maxPages = this.configService.get<number>('SCRAPE_MAX_PAGES', 50);
-    this.baseDelayMs = this.configService.get<number>('SCRAPE_BASE_DELAY_MS', 2000);
+    this.maxPages = Number(this.configService.get('SCRAPE_MAX_PAGES', 50));
+    this.baseDelayMs = Number(this.configService.get('SCRAPE_BASE_DELAY_MS', 2000));
   }
 
   get maxPagesLimit(): number {

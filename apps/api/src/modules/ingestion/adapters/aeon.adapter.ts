@@ -32,7 +32,7 @@ export class AeonAdapter implements IRetailerAdapter {
     private readonly playwrightScraper: ScraperPlaywrightService,
     private readonly configService: ConfigService,
   ) {
-    this.supermarketId = this.configService.getOrThrow<string>('AEON_SUPERMARKET_ID');
+    this.supermarketId = this.configService.get<string>('AEON_SUPERMARKET_ID', '');
     this.baseUrl = this.configService.get<string>('AEON_BASE_URL', 'https://www.myaeon2go.com');
 
     const categoriesJson = this.configService.get<string>(

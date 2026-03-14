@@ -1,6 +1,13 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
-import { parquetReadObjects } from 'hyparquet';
 import { createReadStream, promises as fs } from 'fs';
+
+// Dynamic import for ESM-only hyparquet package
+async function loadHyparquet() {
+  const mod = await (Function('return import("hyparquet")')() as Promise<
+    typeof import('hyparquet')
+  >);
+  return mod.parquetReadObjects;
+}
 
 // ─── AsyncBuffer helper (equivalent to hyparquet/node asyncBufferFromFile) ──
 
@@ -53,6 +60,7 @@ export class ParquetParserService {
    * Parse a pricecatcher parquet file and yield rows in batches of 1000.
    */
   async *parsePricecatcher(filePath: string): AsyncGenerator<PricecatcherRow[]> {
+    const parquetReadObjects = await loadHyparquet();
     const file = await asyncBufferFromFile(filePath);
 
     const allRows = (await parquetReadObjects({
@@ -74,6 +82,7 @@ export class ParquetParserService {
    * Parse a lookup_item parquet file and return all rows (small file).
    */
   async parseLookupItem(filePath: string): Promise<LookupItemRow[]> {
+    const parquetReadObjects = await loadHyparquet();
     const file = await asyncBufferFromFile(filePath);
 
     const allRows = (await parquetReadObjects({

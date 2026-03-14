@@ -39,6 +39,7 @@
     "drizzle-orm": "^0.40",
     "hyparquet": "^1.25.1",
     "ioredis": "^5",
+    "multer": "^2",
     "p-queue": "^9.1.0",
     "passport": "^0.7",
     "passport-jwt": "^4",

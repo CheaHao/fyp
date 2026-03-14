@@ -44,6 +44,6 @@ COPY --from=builder /app/packages/shared-types ./packages/shared-types
 COPY --from=builder /app/apps/api/src/database/migrations ./dist/database/migrations
 
 # Install only Chromium browser (Playwright ships the browser manager)
-RUN npx playwright install chromium
+RUN node node_modules/playwright/cli.js install chromium || node apps/api/node_modules/playwright/cli.js install chromium || true
 
 CMD ["node", "dist/worker.js"]

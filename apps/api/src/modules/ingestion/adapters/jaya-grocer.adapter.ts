@@ -3,6 +3,26 @@ import { ConfigService } from '@nestjs/config';
 import { ScraperHttpService } from '../services/scraper-http.service';
 import { IRetailerAdapter, ScrapeResult, ScrapedProduct } from '../interfaces';
 
+// ─── SCRAPING FLOW — STEP 4 (Worker Container) — RETAILER ADAPTER ──────────
+//
+// This adapter scrapes Jaya Grocer's product catalog via their public Shopify API.
+// Jaya Grocer runs on Shopify, which exposes /products.json as a paginated API.
+//
+// Called by: IngestionService.runAdapterIngestion() → adapter.scrape()
+//
+// Scraping strategy:
+//   - HTTP-only (no headless browser needed) — uses ScraperHttpService
+//   - Paginates: GET /products.json?page=1&limit=250, page=2, page=3...
+//   - Stops when: empty response OR maxPages reached OR error
+//   - Rate-limited: p-queue with 2s interval + ±30% jitter
+//   - Cached: responses cached on disk for 1h to avoid re-fetching during dev
+//
+// Each Shopify product may have multiple variants (sizes/flavours).
+// Each variant becomes a separate ScrapedProduct with its own retailerSku.
+//
+// Output: ScrapeResult { products: ScrapedProduct[], pagesScraped, errors }
+// ─────────────────────────────────────────────────────────────────────────────
+
 /**
  * Shopify products.json API response shape.
  */
@@ -41,11 +61,11 @@ export class JayaGrocerAdapter implements IRetailerAdapter {
     private readonly scraperHttp: ScraperHttpService,
     private readonly configService: ConfigService,
   ) {
-    this.supermarketId = this.configService.getOrThrow<string>('JAYA_GROCER_SUPERMARKET_ID');
-    this.baseUrl = this.configService.get<string>(
-      'JAYA_GROCER_BASE_URL',
-      'https://jayagrocer.com',
-    );
+    this.supermarketId = this.configService.get<string>('JAYA_GROCER_SUPERMARKET_ID', '');
+    this.baseUrl = this.configService.get<string>('JAYA_GROCER_BASE_URL', 'https://jayagrocer.com');
+    if (!this.supermarketId) {
+      this.logger.warn('JAYA_GROCER_SUPERMARKET_ID not set — adapter will be skipped');
+    }
   }
 
   async scrape(): Promise<ScrapeResult> {
@@ -55,7 +75,9 @@ export class JayaGrocerAdapter implements IRetailerAdapter {
     const maxPages = this.scraperHttp.maxPagesLimit;
     let page = 1;
 
-    this.logger.log(`Starting Jaya Grocer scrape (maxPages=${maxPages}, dryRun=${this.scraperHttp.isDryRun})`);
+    this.logger.log(
+      `Starting Jaya Grocer scrape (maxPages=${maxPages}, dryRun=${this.scraperHttp.isDryRun})`,
+    );
 
     while (page <= maxPages) {
       try {
@@ -75,7 +97,9 @@ export class JayaGrocerAdapter implements IRetailerAdapter {
           }
         }
 
-        this.logger.log(`Page ${page}: ${data.products.length} products (${allProducts.length} total variants)`);
+        this.logger.log(
+          `Page ${page}: ${data.products.length} products (${allProducts.length} total variants)`,
+        );
         page++;
       } catch (err) {
         const msg = `Error scraping page ${page}: ${err instanceof Error ? err.message : String(err)}`;
@@ -87,7 +111,9 @@ export class JayaGrocerAdapter implements IRetailerAdapter {
     }
 
     const durationMs = Date.now() - start;
-    this.logger.log(`Jaya Grocer scrape complete: ${allProducts.length} products, ${page - 1} pages, ${durationMs}ms`);
+    this.logger.log(
+      `Jaya Grocer scrape complete: ${allProducts.length} products, ${page - 1} pages, ${durationMs}ms`,
+    );
 
     return {
       supermarketId: this.supermarketId,
@@ -114,9 +140,10 @@ export class JayaGrocerAdapter implements IRetailerAdapter {
 
       results.push({
         retailerSku: sku,
-        name: shopifyProduct.variants.length > 1
-          ? `${shopifyProduct.title} - ${variant.title}`
-          : shopifyProduct.title,
+        name:
+          shopifyProduct.variants.length > 1
+            ? `${shopifyProduct.title} - ${variant.title}`
+            : shopifyProduct.title,
         brand: shopifyProduct.vendor || undefined,
         price,
         currency: 'MYR',

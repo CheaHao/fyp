@@ -4,16 +4,35 @@ import { ProductListingsService } from '@modules/retailers/services';
 import { ProductsService } from '@modules/products/services';
 import { CurrentPricesService, PriceHistoriesService } from '@modules/pricing/services';
 import { DiscoveredProductsRepository } from '../repositories';
-import {
-  IRetailerAdapter,
-  ScrapedProduct,
-  ScrapeResult,
-  IngestionRunSummary,
-} from '../interfaces';
+import { IRetailerAdapter, ScrapedProduct, ScrapeResult, IngestionRunSummary } from '../interfaces';
 
+// ─── SCRAPING FLOW — STEP 3 (Worker Container) — CORE ORCHESTRATOR ──────────
+//
+// This is the CENTRAL SERVICE that orchestrates the entire scraping pipeline.
+// It runs inside the Worker container and is called by IngestionProcessor.
+//
+// For each registered adapter, it:
+//   1. Calls adapter.scrape() → fetches products from the retailer website
+//   2. For each scraped product, runs a 3-step matching pipeline:
+//      a. SKU match: look up product_listings by (retailer_sku, supermarket_id)
+//      b. Fuzzy match: pg_trgm similarity search on products.name
+//      c. No match: insert into discovered_products as 'pending' for admin review
+//   3. If matched (step a or b): dedup check + upsert current_prices + insert price_histories
+//
+// Tables written:
+//   - discovered_products  → unmatched products staged for admin review
+//   - current_prices       → latest price per product_listing (only if SKU matched)
+//   - price_histories      → append-only price log (only if SKU matched & not deduped)
+//   - job_runs             → lifecycle tracking (via BaseWorkerProcessor, not here)
+//
+// Tables read:
+//   - product_listings     → SKU match lookup
+//   - products             → fuzzy name match via pg_trgm
+// ─────────────────────────────────────────────────────────────────────────────
 @Injectable()
 export class IngestionService {
   private readonly logger = new Logger(IngestionService.name);
+  // Map of supermarketId → adapter instance. Populated at startup by IngestionModule.onModuleInit()
   private readonly adapters = new Map<string, IRetailerAdapter>();
 
   constructor(
@@ -37,11 +56,13 @@ export class IngestionService {
    */
   async runIngestion(supermarketId?: string): Promise<IngestionRunSummary[]> {
     const targets = supermarketId
-      ? [this.adapters.get(supermarketId)].filter(Boolean) as IRetailerAdapter[]
+      ? ([this.adapters.get(supermarketId)].filter(Boolean) as IRetailerAdapter[])
       : Array.from(this.adapters.values());
 
     if (targets.length === 0) {
-      this.logger.warn(`No adapters found for ingestion${supermarketId ? ` (supermarketId=${supermarketId})` : ''}`);
+      this.logger.warn(
+        `No adapters found for ingestion${supermarketId ? ` (supermarketId=${supermarketId})` : ''}`,
+      );
       return [];
     }
 
@@ -88,9 +109,7 @@ export class IngestionService {
       };
     }
 
-    this.logger.log(
-      `[${adapter.name}] Scrape returned ${scrapeResult.products.length} products`,
-    );
+    this.logger.log(`[${adapter.name}] Scrape returned ${scrapeResult.products.length} products`);
 
     const batchId = `${adapter.name}-${new Date().toISOString().slice(0, 10)}-${Date.now()}`;
     const now = new Date();
@@ -144,36 +163,34 @@ export class IngestionService {
     batchId: string,
     observedAt: Date,
   ): Promise<'updated' | 'dedup' | 'discovered'> {
-    // Step 1: Try SKU match
-    const listingBySku =
-      await this.productListingsService.findByRetailerSkuAndSupermarket(
-        product.retailerSku,
-        supermarketId,
-      );
+    // ── MATCHING STEP 1: Exact SKU match ──────────────────────────────────
+    // Query: SELECT * FROM product_listings WHERE retailer_sku = ? AND supermarket_id = ?
+    // If a listing exists, the product is already known → go to price upsert.
+    const listingBySku = await this.productListingsService.findByRetailerSkuAndSupermarket(
+      product.retailerSku,
+      supermarketId,
+    );
 
     if (listingBySku) {
+      // Product is known → dedup check + upsert current_prices + insert price_histories
       return this.upsertPrice(listingBySku.productListingId, product, batchId, observedAt);
     }
 
-    // Step 2: Fuzzy name match
+    // ── MATCHING STEP 2: Fuzzy name match (pg_trgm) ──────────────────────
+    // Query: SELECT * FROM products WHERE similarity(name, ?) > 0.3 ORDER BY similarity DESC
+    // This catches products that exist in the DB under a slightly different name.
     const similarProducts = await this.productsService.findBySimilarName(product.name);
 
     if (similarProducts.length > 0) {
       // Take the best match — check if there's already a listing for this supermarket
       for (const matchedProduct of similarProducts) {
-        const existingListing =
-          await this.productListingsService.findByRetailerSkuAndSupermarket(
-            product.retailerSku,
-            supermarketId,
-          );
+        const existingListing = await this.productListingsService.findByRetailerSkuAndSupermarket(
+          product.retailerSku,
+          supermarketId,
+        );
 
         if (existingListing) {
-          return this.upsertPrice(
-            existingListing.productListingId,
-            product,
-            batchId,
-            observedAt,
-          );
+          return this.upsertPrice(existingListing.productListingId, product, batchId, observedAt);
         }
       }
 
@@ -181,7 +198,17 @@ export class IngestionService {
       // (Admin will decide if it should be linked to the existing product or is a new one)
     }
 
-    // Step 3: No match — stage as discovered product
+    // ── MATCHING STEP 3: No match — stage as discovered product ──────────
+    // INSERT INTO discovered_products (...) ON CONFLICT (supermarket_id, retailer_sku)
+    // DO UPDATE SET name=..., price=..., updated_at=now()
+    //
+    // These products are NEW and unknown to the system. They land here with
+    // status='pending' and await admin review. An admin must:
+    //   1. Review them via GET /api/v1/discovered-products
+    //   2. Create a product record in the products table
+    //   3. Create a product_listing linking product → supermarket + retailer_sku
+    //   4. On the next scrape, SKU match (step 1) will find the listing and
+    //      prices will flow into current_prices + price_histories.
     await this.discoveredProductsRepository.upsert({
       supermarketId,
       retailerSku: product.retailerSku,
@@ -199,6 +226,13 @@ export class IngestionService {
 
   /**
    * Dedup check + upsert current price + insert price history.
+   *
+   * This is called ONLY when a scraped product was successfully matched to
+   * an existing product_listing (via SKU or fuzzy match).
+   *
+   * Writes to TWO tables:
+   *   1. current_prices  → UPSERT (one row per listing, always latest price)
+   *   2. price_histories → INSERT (append-only log of every price observation)
    */
   private async upsertPrice(
     productListingId: string,
@@ -206,9 +240,13 @@ export class IngestionService {
     batchId: string,
     observedAt: Date,
   ): Promise<'updated' | 'dedup'> {
-    // Dedup: skip if we already have a price record for this listing today
-    const alreadyRecorded =
-      await this.priceHistoriesService.existsForListingToday(productListingId, observedAt);
+    // Dedup: query price_histories to check if we already recorded a price
+    // for this listing today. Prevents duplicate rows if the scrape runs
+    // multiple times in one day.
+    const alreadyRecorded = await this.priceHistoriesService.existsForListingToday(
+      productListingId,
+      observedAt,
+    );
 
     if (alreadyRecorded) {
       return 'dedup';
@@ -217,7 +255,9 @@ export class IngestionService {
     const priceStr = product.price;
     const observedAtStr = observedAt.toISOString();
 
-    // Upsert current price
+    // Write 1: UPSERT into current_prices table
+    // This maintains a single "latest price" row per product_listing.
+    // INSERT ... ON CONFLICT (product_listing_id) DO UPDATE SET price=..., observed_at=...
     await this.currentPricesService.upsert({
       productListingId,
       price: priceStr,
@@ -225,7 +265,8 @@ export class IngestionService {
       observedAt: observedAtStr,
     });
 
-    // Insert price history
+    // Write 2: INSERT into price_histories table
+    // Append-only log — one row per observation. Used for price trend analysis.
     await this.priceHistoriesService.create({
       productListingId,
       price: priceStr,

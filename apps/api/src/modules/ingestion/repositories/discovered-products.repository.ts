@@ -6,6 +6,24 @@ import { discoveredProducts } from '@database/schema';
 export type DiscoveredProduct = typeof discoveredProducts.$inferSelect;
 export type NewDiscoveredProduct = typeof discoveredProducts.$inferInsert;
 
+// ─── SCRAPING FLOW — STEP 6 (Worker Container) — DB PERSISTENCE ─────────────
+//
+// Repository for the discovered_products table. This is where scraped products
+// land when they DON'T match any existing product_listing (the most common case
+// on a fresh database).
+//
+// Called by: IngestionService.processScrapedProduct() → discoveredProductsRepository.upsert()
+//
+// The upsert uses ON CONFLICT (supermarket_id, retailer_sku) DO UPDATE
+// so re-running a scrape updates existing discovered products rather than
+// creating duplicates. The status stays 'pending' until an admin reviews them.
+//
+// Admin review workflow (future):
+//   1. GET /api/v1/discovered-products?status=pending
+//   2. Admin creates a product + product_listing for approved items
+//   3. PATCH /api/v1/discovered-products/:id/status → 'approved' or 'rejected'
+//   4. Next scrape: matched products flow into current_prices + price_histories
+// ─────────────────────────────────────────────────────────────────────────────
 @Injectable()
 export class DiscoveredProductsRepository {
   private readonly logger = new Logger(DiscoveredProductsRepository.name);

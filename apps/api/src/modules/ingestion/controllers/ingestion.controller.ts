@@ -8,6 +8,22 @@ import { Roles } from '@common/decorators/roles.decorator';
 import { TriggerIngestionDto } from '../dto';
 import { IngestionService } from '../services';
 
+// ─── SCRAPING FLOW — STEP 1 (API Container) ──────────────────────────────────
+//
+// This controller is the ENTRY POINT for the entire scraping pipeline.
+// It runs inside the API container (valuetrack-api) and exposes REST endpoints
+// under POST /api/v1/ingestion/trigger.
+//
+// The controller does NOT scrape anything itself. It only enqueues a BullMQ job
+// into the Redis-backed "ingestion" queue. The actual scraping happens in the
+// Worker container (valuetrack-worker) which picks up jobs from that queue.
+//
+// Flow: Client → IngestionController → Redis Queue → (worker picks it up)
+//
+// Triggering methods:
+//   - Manual (current):  POST /api/v1/ingestion/trigger with admin JWT
+//   - Automatic (future): Add @nestjs/schedule CronJob to call ingestionQueue.add()
+// ──────────────────────────────────────────────────────────────────────────────
 @Controller('ingestion')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class IngestionController {
@@ -18,15 +34,33 @@ export class IngestionController {
 
   /**
    * Trigger an ingestion run immediately (async via queue).
+   *
+   * This endpoint pushes a job message into the BullMQ "ingestion" queue
+   * stored in Redis. It returns immediately with the jobId — the caller
+   * does not wait for the scrape to finish.
+   *
+   * The job payload tells the worker which supermarket to scrape:
+   *   - If supermarketId is provided → scrape only that retailer
+   *   - If omitted → scrape ALL registered adapters
+   *
+   * The job is then picked up by IngestionProcessor in the Worker container.
+   *
+   * Usage:
+   *   POST /api/v1/ingestion/trigger
+   *   Headers: Authorization: Bearer <admin-jwt>
+   *   Body: { "supermarketId": "<uuid>" }  (optional — omit to scrape all)
    */
   @Post('trigger')
   @Roles('admin')
   async triggerIngestion(@Body() dto: TriggerIngestionDto) {
+    // Enqueue the job into Redis. The worker container listens on this queue.
+    // 'ingestion-manual' is the job name — used for logging and job_runs tracking.
     const job = await this.ingestionQueue.add('ingestion-manual', {
       supermarketId: dto.supermarketId,
       triggerType: 'manual',
     });
 
+    // Return immediately — scraping happens asynchronously in the worker.
     return {
       message: 'Ingestion job queued',
       jobId: job.id,

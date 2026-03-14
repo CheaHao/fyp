@@ -32,7 +32,7 @@ export class MydinAdapter implements IRetailerAdapter {
     private readonly playwrightScraper: ScraperPlaywrightService,
     private readonly configService: ConfigService,
   ) {
-    this.supermarketId = this.configService.getOrThrow<string>('MYDIN_SUPERMARKET_ID');
+    this.supermarketId = this.configService.get<string>('MYDIN_SUPERMARKET_ID', '');
     this.baseUrl = this.configService.get<string>('MYDIN_BASE_URL', 'https://www.mydin.com.my');
 
     const categoriesJson = this.configService.get<string>(

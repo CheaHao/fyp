@@ -11,6 +11,8 @@ import { DEFAULT_JOB_OPTIONS } from './constants';
  */
 @Module({
   imports: [
+    // Register queue handles only; this module is for observability endpoints,
+    // not background job execution.
     BullModule.registerQueue(
       { name: QueueName.IMPORT, defaultJobOptions: DEFAULT_JOB_OPTIONS },
       { name: QueueName.INGESTION, defaultJobOptions: DEFAULT_JOB_OPTIONS },
@@ -18,7 +20,11 @@ import { DEFAULT_JOB_OPTIONS } from './constants';
       { name: QueueName.FORECAST, defaultJobOptions: DEFAULT_JOB_OPTIONS },
     ),
   ],
+  // The controller is the only public surface here because this module exists
+  // purely to expose queue state to authenticated admins.
+  // Expose the admin controller that reads queue counts for the dashboard.
   controllers: [QueueAdminController],
+  // Re-export BullModule so parent modules can reuse the same queue bindings.
   exports: [BullModule],
 })
 export class QueueAdminModule {}

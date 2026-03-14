@@ -68,6 +68,9 @@ importers:
       ioredis:
         specifier: ^5
         version: 5.10.0
+      multer:
+        specifier: ^2
+        version: 2.1.0
       p-queue:
         specifier: ^9.1.0
         version: 9.1.0
