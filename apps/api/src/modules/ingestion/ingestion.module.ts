@@ -21,7 +21,7 @@ import { JayaGrocerAdapter, LotusAdapter, AeonAdapter, MydinAdapter } from './ad
 //
 // Adapter → Service mapping:
 //   JayaGrocerAdapter  → ScraperHttpService       (HTTP/Shopify API)
-//   LotusAdapter        → ScraperPlaywrightService (headless browser)
+//   LotusAdapter        → ScraperHttpService       (HTTP/Lotus BFF API)
 //   AeonAdapter         → ScraperPlaywrightService (headless browser)
 //   MydinAdapter        → ScraperPlaywrightService (headless browser)
 // ─────────────────────────────────────────────────────────────────────────────

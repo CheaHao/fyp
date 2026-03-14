@@ -13,10 +13,13 @@ export interface ScraperRequestOptions {
 
 // ─── SCRAPING FLOW — STEP 5 (Worker Container) — HTTP FETCH UTILITY ────────
 //
-// Low-level HTTP service used by HTTP-based adapters (JayaGrocerAdapter).
-// Provides: rate-limiting, disk caching, User-Agent rotation, dry-run mode.
+// Low-level HTTP service used by HTTP-based adapters (JayaGrocerAdapter,
+// LotusAdapter). Provides: rate-limiting, disk caching, User-Agent rotation,
+// dry-run mode.
 //
-// Called by: JayaGrocerAdapter.scrape() → scraperHttp.fetchJson(url)
+// Called by:
+//   JayaGrocerAdapter.scrape()  → scraperHttp.fetchJson(url)  (Shopify API)
+//   LotusAdapter.scrape()       → scraperHttp.fetchJson(url)  (Lotus BFF API)
 //
 // Key features:
 //   - p-queue: concurrency=1, interval=SCRAPE_BASE_DELAY_MS (default 2s)

@@ -1,29 +1,23 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { LotusAdapter } from './lotus.adapter';
-import { ScraperPlaywrightService } from '../services/scraper-playwright.service';
+import { ScraperHttpService } from '../services/scraper-http.service';
 
 describe('LotusAdapter', () => {
   let adapter: LotusAdapter;
-  let mockPage: any;
-  let mockContext: any;
 
-  const mockPlaywrightScraper = {
-    maxPagesLimit: 5,
-    createContext: jest.fn(),
-    navigatePage: jest.fn().mockResolvedValue(undefined),
-    autoScroll: jest.fn().mockResolvedValue(undefined),
-    delay: jest.fn().mockResolvedValue(undefined),
+  const mockScraperHttp = {
+    maxPagesLimit: 50,
+    isDryRun: false,
+    fetchJson: jest.fn(),
   };
 
   const mockConfigService = {
-    getOrThrow: jest.fn((key: string) => {
-      if (key === 'LOTUS_SUPERMARKET_ID') return 'lotus-supermarket-id';
-      throw new Error(`Missing ${key}`);
-    }),
-    get: jest.fn((key: string, defaultValue?: string) => {
+    get: jest.fn((key: string, defaultValue?: any) => {
       const map: Record<string, string> = {
-        LOTUS_BASE_URL: 'https://www.lotuss.com.my',
+        LOTUS_SUPERMARKET_ID: 'lotus-supermarket-id',
+        LOTUS_API_BASE_URL: 'https://api-o2o.lotuss.com.my',
+        LOTUS_WEBSITE_CODE: 'malaysia_hy',
       };
       return map[key] ?? defaultValue;
     }),
@@ -32,27 +26,10 @@ describe('LotusAdapter', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
 
-    mockPage = {
-      goto: jest.fn().mockResolvedValue(undefined),
-      waitForLoadState: jest.fn().mockResolvedValue(undefined),
-      evaluate: jest.fn().mockResolvedValue(undefined),
-      $: jest.fn().mockResolvedValue(null),
-      $$: jest.fn().mockResolvedValue([]),
-      close: jest.fn().mockResolvedValue(undefined),
-    };
-
-    mockContext = {
-      newPage: jest.fn().mockResolvedValue(mockPage),
-      addInitScript: jest.fn().mockResolvedValue(undefined),
-      close: jest.fn().mockResolvedValue(undefined),
-    };
-
-    mockPlaywrightScraper.createContext.mockResolvedValue(mockContext);
-
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         LotusAdapter,
-        { provide: ScraperPlaywrightService, useValue: mockPlaywrightScraper },
+        { provide: ScraperHttpService, useValue: mockScraperHttp },
         { provide: ConfigService, useValue: mockConfigService },
       ],
     }).compile();
@@ -70,50 +47,57 @@ describe('LotusAdapter', () => {
   });
 
   describe('scrape', () => {
-    it('should scrape products from category pages', async () => {
-      const mockCard = {
-        $: jest.fn().mockImplementation((selector: string) => {
-          if (selector.includes('name') || selector.includes('title') || selector === 'h3') {
-            return Promise.resolve({
-              textContent: jest.fn().mockResolvedValue('Nasi Lemak Frozen 300g'),
-            });
-          }
-          if (selector.includes('price')) {
-            return Promise.resolve({
-              textContent: jest.fn().mockResolvedValue('RM 8.90'),
-            });
-          }
-          if (selector === 'img') {
-            return Promise.resolve({
-              getAttribute: jest.fn().mockResolvedValue('https://cdn/nasi.jpg'),
-            });
-          }
-          if (selector === 'a') {
-            return Promise.resolve({
-              getAttribute: jest.fn().mockResolvedValue('/p/nasi-lemak-frozen-12345'),
-            });
-          }
-          return Promise.resolve(null);
-        }),
-      };
+    const makeBffProduct = (id: number, sku: string, name: string, price: number) => ({
+      id,
+      sku,
+      urlKey: sku,
+      name,
+      stockStatus: 'IN_STOCK',
+      priceRange: {
+        minimumPrice: {
+          regularPrice: { value: price, currency: 'MYR' },
+          finalPrice: { value: price, currency: 'MYR' },
+          discount: { amountOff: 0, percentOff: 0 },
+        },
+      },
+      breadcrumb: [{ id: 2730, name: 'Grocery', urlKey: 'grocery' }],
+      links: { brand: { id: '1', name: 'TEST BRAND', urlKey: 'test-brand' } },
+      thumbnailImage: { url: 'https://cdn/product.jpg' },
+    });
 
-      // First call returns products, second returns empty (next category page)
-      mockPage.$$.mockResolvedValue([mockCard]);
-      // No next button — single page per category
-      mockPage.$.mockResolvedValue(null);
+    it('should scrape products from the BFF API', async () => {
+      // First category returns products, then empty (end of category)
+      mockScraperHttp.fetchJson
+        .mockResolvedValueOnce({
+          status: 200,
+          meta: { total: 1, offset: 0, limit: 100 },
+          data: { products: [makeBffProduct(1, '12345', 'Nasi Lemak Frozen 300g', 8.9)] },
+        })
+        // All subsequent categories return empty
+        .mockResolvedValue({
+          status: 200,
+          meta: { total: 0, offset: 0, limit: 100 },
+          data: { products: [] },
+        });
 
       const result = await adapter.scrape();
 
       expect(result.supermarketId).toBe('lotus-supermarket-id');
       expect(result.adapterName).toBe('lotus');
-      expect(result.products.length).toBeGreaterThanOrEqual(1);
+      expect(result.products.length).toBe(1);
+      expect(result.products[0].retailerSku).toBe('lotus-12345');
+      expect(result.products[0].name).toBe('Nasi Lemak Frozen 300g');
+      expect(result.products[0].price).toBe(8.9);
+      expect(result.products[0].brand).toBe('TEST BRAND');
       expect(result.errors).toHaveLength(0);
-      expect(mockPlaywrightScraper.createContext).toHaveBeenCalled();
-      expect(mockContext.close).toHaveBeenCalled();
     });
 
     it('should handle empty categories gracefully', async () => {
-      mockPage.$$.mockResolvedValue([]);
+      mockScraperHttp.fetchJson.mockResolvedValue({
+        status: 200,
+        meta: { total: 0, offset: 0, limit: 100 },
+        data: { products: [] },
+      });
 
       const result = await adapter.scrape();
 
@@ -121,47 +105,71 @@ describe('LotusAdapter', () => {
       expect(result.errors).toHaveLength(0);
     });
 
-    it('should handle scrape errors gracefully', async () => {
-      mockPage.$$.mockRejectedValue(new Error('Page crashed'));
+    it('should handle API errors gracefully and continue', async () => {
+      mockScraperHttp.fetchJson
+        .mockRejectedValueOnce(new Error('HTTP 500'))
+        .mockResolvedValue({
+          status: 200,
+          meta: { total: 0, offset: 0, limit: 100 },
+          data: { products: [] },
+        });
 
       const result = await adapter.scrape();
 
       expect(result.errors.length).toBeGreaterThan(0);
-      expect(mockContext.close).toHaveBeenCalled();
+      expect(result.errors[0]).toContain('HTTP 500');
     });
 
     it('should skip products with invalid prices', async () => {
-      const badPriceCard = {
-        $: jest.fn().mockImplementation((selector: string) => {
-          if (selector.includes('name') || selector.includes('title') || selector === 'h3') {
-            return Promise.resolve({
-              textContent: jest.fn().mockResolvedValue('Some Product'),
-            });
-          }
-          if (selector.includes('price')) {
-            return Promise.resolve({
-              textContent: jest.fn().mockResolvedValue('Out of stock'),
-            });
-          }
-          return Promise.resolve(null);
-        }),
-      };
-
-      mockPage.$$.mockResolvedValue([badPriceCard]);
+      mockScraperHttp.fetchJson
+        .mockResolvedValueOnce({
+          status: 200,
+          meta: { total: 1, offset: 0, limit: 100 },
+          data: { products: [makeBffProduct(1, '99999', 'Bad Product', 0)] },
+        })
+        .mockResolvedValue({
+          status: 200,
+          meta: { total: 0, offset: 0, limit: 100 },
+          data: { products: [] },
+        });
 
       const result = await adapter.scrape();
 
       expect(result.products).toHaveLength(0);
     });
 
-    it('should close page and context even on errors', async () => {
-      mockPlaywrightScraper.navigatePage.mockRejectedValueOnce(new Error('Navigation timeout'));
+    it('should paginate through large categories', async () => {
+      mockScraperHttp.fetchJson
+        // First page of first category
+        .mockResolvedValueOnce({
+          status: 200,
+          meta: { total: 150, offset: 0, limit: 100 },
+          data: {
+            products: Array.from({ length: 100 }, (_, i) =>
+              makeBffProduct(i, `sku-${i}`, `Product ${i}`, 5.0 + i),
+            ),
+          },
+        })
+        // Second page of first category
+        .mockResolvedValueOnce({
+          status: 200,
+          meta: { total: 150, offset: 100, limit: 100 },
+          data: {
+            products: Array.from({ length: 50 }, (_, i) =>
+              makeBffProduct(100 + i, `sku-${100 + i}`, `Product ${100 + i}`, 5.0 + i),
+            ),
+          },
+        })
+        // Remaining categories: empty
+        .mockResolvedValue({
+          status: 200,
+          meta: { total: 0, offset: 0, limit: 100 },
+          data: { products: [] },
+        });
 
       const result = await adapter.scrape();
 
-      expect(mockPage.close).toHaveBeenCalled();
-      expect(mockContext.close).toHaveBeenCalled();
-      expect(result.errors.length).toBeGreaterThan(0);
+      expect(result.products.length).toBe(150);
     });
   });
 });

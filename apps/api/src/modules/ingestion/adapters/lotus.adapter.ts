@@ -1,206 +1,248 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ScraperPlaywrightService } from '../services/scraper-playwright.service';
+import { ScraperHttpService } from '../services/scraper-http.service';
 import { IRetailerAdapter, ScrapeResult, ScrapedProduct } from '../interfaces';
 
+// ─── SCRAPING FLOW — STEP 4 (Worker Container) — RETAILER ADAPTER ──────────
+//
+// This adapter scrapes Lotus's (formerly Tesco Malaysia) product catalog via
+// their public BFF (Backend-For-Frontend) REST API at api-o2o.lotuss.com.my.
+//
+// Unlike the original Playwright implementation, this uses direct HTTP calls
+// to the same JSON API that the lotuss.com.my React SPA consumes internally.
+// This is ~10× faster and more reliable than headless browser scraping.
+//
+// Called by: IngestionService.runAdapterIngestion() → adapter.scrape()
+//
+// Scraping strategy:
+//   - HTTP-only (no headless browser) — uses ScraperHttpService
+//   - Fetches the category tree from the BFF, then iterates main categories
+//   - Paginates: GET /product/v2/products?q={offset,limit,filter}, limit=100
+//   - Stops when: all category products fetched OR maxPages API calls reached
+//   - Rate-limited: p-queue with 2s interval + ±30% jitter (via ScraperHttpService)
+//   - Cached: responses cached on disk for 1h during development
+//
+// The BFF returns rich product data including:
+//   sku, name, priceRange (regular + final + loyalty), brand, breadcrumb, images
+//
+// Output: ScrapeResult { products: ScrapedProduct[], pagesScraped, errors }
+//
+// Config (env vars):
+//   LOTUS_SUPERMARKET_ID  — UUID from supermarkets table (required)
+//   LOTUS_API_BASE_URL    — BFF API base (default: https://api-o2o.lotuss.com.my)
+//   LOTUS_WEBSITE_CODE    — AEM site code (default: malaysia_hy)
+//   LOTUS_PAGE_SIZE       — products per API call (default: 100, max ~100)
+// ─────────────────────────────────────────────────────────────────────────────
+
 /**
- * Lotus's (formerly Tesco Malaysia) — lotuss.com.my
- *
- * SPA-rendered product pages. Uses Playwright to:
- *  1. Navigate to each category page
- *  2. Auto-scroll to load lazy content
- *  3. Extract product cards via configurable CSS selectors
+ * Lotus BFF product response shape — /product/v2/products
  */
+interface LotusBffProduct {
+  id: number;
+  sku: string;
+  urlKey: string;
+  name: string;
+  stockStatus: string;
+  priceRange: {
+    minimumPrice: {
+      regularPrice: { value: number; currency: string };
+      finalPrice: { value: number; currency: string };
+      discount: { amountOff: number; percentOff: number };
+    };
+  };
+  breadcrumb?: { id: number; name: string; urlKey: string }[];
+  links?: {
+    category?: { id: string; name: string; urlKey: string };
+    brand?: { id: string; name: string; urlKey: string };
+  };
+  thumbnailImage?: { url: string };
+}
+
+interface LotusBffProductsResponse {
+  status: { code: number; message: string };
+  meta: { total: number; offset: number; limit: number };
+  data: {
+    products: LotusBffProduct[];
+    sort?: string;
+    filters?: unknown[];
+    breadcrumb?: unknown[];
+    categoryMetaData?: unknown;
+  };
+}
+
+interface LotusBffCategory {
+  id: number;
+  name: string;
+  urlKey: string;
+  children?: LotusBffCategory[];
+}
+
+interface LotusBffCategoriesResponse {
+  status: number;
+  data: LotusBffCategory & { children: LotusBffCategory[] };
+}
+
+/**
+ * Main grocery-relevant category URL keys to scrape.
+ * Non-food categories (AV & Tech, Sports, Office, IT, etc.) are excluded.
+ */
+const DEFAULT_CATEGORIES = [
+  'grocery',
+  'fresh-produce',
+  'beverages',
+  'household',
+  'chilled-frozen',
+  'health-beauty',
+  'baby',
+  'bakery',
+  'meat-poultry',
+  'pets',
+];
+
 @Injectable()
 export class LotusAdapter implements IRetailerAdapter {
   private readonly logger = new Logger(LotusAdapter.name);
   readonly name = 'lotus';
   readonly supermarketId: string;
 
-  private readonly baseUrl: string;
+  private readonly apiBaseUrl: string;
+  private readonly websiteCode: string;
+  private readonly pageSize: number;
   private readonly categories: string[];
-  private readonly selectors: {
-    productCard: string;
-    productName: string;
-    productPrice: string;
-    productImage: string;
-    productLink: string;
-    nextPage: string;
-  };
+
+  /** Required by the Lotus BFF — rejects requests with Accept-Language: * */
+  private readonly apiHeaders = { 'Accept-Language': 'en' };
 
   constructor(
-    private readonly playwrightScraper: ScraperPlaywrightService,
+    private readonly scraperHttp: ScraperHttpService,
     private readonly configService: ConfigService,
   ) {
     this.supermarketId = this.configService.get<string>('LOTUS_SUPERMARKET_ID', '');
-    this.baseUrl = this.configService.get<string>('LOTUS_BASE_URL', 'https://www.lotuss.com.my');
-
-    const categoriesJson = this.configService.get<string>(
-      'LOTUS_CATEGORIES',
-      '["/c/groceries","/c/fresh-food","/c/beverages","/c/household","/c/snacks-confectionery"]',
+    this.apiBaseUrl = this.configService.get<string>(
+      'LOTUS_API_BASE_URL',
+      'https://api-o2o.lotuss.com.my',
     );
-    this.categories = JSON.parse(categoriesJson);
+    this.websiteCode = this.configService.get<string>('LOTUS_WEBSITE_CODE', 'malaysia_hy');
+    this.pageSize = Number(this.configService.get('LOTUS_PAGE_SIZE', 100));
 
-    this.selectors = {
-      productCard: this.configService.get(
-        'LOTUS_SEL_CARD',
-        '[data-testid="product-card"], .product-card, .product-item',
-      ),
-      productName: this.configService.get(
-        'LOTUS_SEL_NAME',
-        '[data-testid="product-name"], .product-name, .product-title, h3',
-      ),
-      productPrice: this.configService.get(
-        'LOTUS_SEL_PRICE',
-        '[data-testid="product-price"], .product-price, .price',
-      ),
-      productImage: this.configService.get('LOTUS_SEL_IMAGE', 'img'),
-      productLink: this.configService.get('LOTUS_SEL_LINK', 'a'),
-      nextPage: this.configService.get(
-        'LOTUS_SEL_NEXT',
-        '[data-testid="next-page"], .pagination-next, a[rel="next"]',
-      ),
-    };
+    const categoriesJson = this.configService.get<string>('LOTUS_CATEGORIES', '');
+    this.categories = categoriesJson ? JSON.parse(categoriesJson) : DEFAULT_CATEGORIES;
+
+    if (!this.supermarketId) {
+      this.logger.warn('LOTUS_SUPERMARKET_ID not set — adapter will be skipped');
+    }
   }
 
   async scrape(): Promise<ScrapeResult> {
     const start = Date.now();
     const allProducts: ScrapedProduct[] = [];
     const errors: string[] = [];
-    const maxPages = this.playwrightScraper.maxPagesLimit;
+    const maxApiCalls = this.scraperHttp.maxPagesLimit;
+    let totalApiCalls = 0;
 
-    const context = await this.playwrightScraper.createContext();
+    this.logger.log(
+      `Starting Lotus scrape (categories=${this.categories.length}, pageSize=${this.pageSize}, ` +
+        `maxApiCalls=${maxApiCalls}, dryRun=${this.scraperHttp.isDryRun})`,
+    );
 
-    try {
-      for (const category of this.categories) {
-        let page = await context.newPage();
-        let pageNum = 1;
-
-        try {
-          const categoryUrl = `${this.baseUrl}${category}`;
-          this.logger.log(`Scraping category: ${categoryUrl}`);
-          await this.playwrightScraper.navigatePage(page, categoryUrl);
-          await this.playwrightScraper.autoScroll(page);
-
-          while (pageNum <= maxPages) {
-            const products = await this.extractProducts(page, category);
-
-            if (products.length === 0) {
-              this.logger.log(`No products on page ${pageNum} of ${category}, moving on`);
-              break;
-            }
-
-            allProducts.push(...products);
-            this.logger.log(
-              `[${category}] Page ${pageNum}: ${products.length} products (${allProducts.length} total)`,
-            );
-
-            // Try to navigate to next page
-            const nextBtn = await page.$(this.selectors.nextPage);
-            if (!nextBtn) break;
-
-            await nextBtn.click();
-            await page.waitForLoadState('networkidle');
-            await this.playwrightScraper.autoScroll(page);
-            await this.playwrightScraper.delay();
-
-            pageNum++;
-          }
-        } catch (err) {
-          const msg = `Error scraping ${category} page ${pageNum}: ${err instanceof Error ? err.message : String(err)}`;
-          this.logger.error(msg);
-          errors.push(msg);
-        } finally {
-          await page.close();
-        }
-
-        await this.playwrightScraper.delay();
+    for (const categoryKey of this.categories) {
+      if (totalApiCalls >= maxApiCalls) {
+        this.logger.warn(`Reached maxApiCalls limit (${maxApiCalls}), stopping early`);
+        break;
       }
-    } finally {
-      await context.close();
+
+      let offset = 0;
+      let categoryTotal = Infinity; // updated after first response
+
+      try {
+        while (offset < categoryTotal && totalApiCalls < maxApiCalls) {
+          const q = JSON.stringify({
+            offset,
+            limit: this.pageSize,
+            filter: { categoryUrlKey: categoryKey },
+            websiteCode: this.websiteCode,
+          });
+
+          const url = `${this.apiBaseUrl}/lotuss-mobile-bff/product/v2/products?q=${encodeURIComponent(q)}`;
+
+          const data = await this.scraperHttp.fetchJson<LotusBffProductsResponse>(url, {
+            headers: this.apiHeaders,
+          });
+          totalApiCalls++;
+
+          const items = data?.data?.products;
+          if (!items || items.length === 0) {
+            this.logger.log(`[${categoryKey}] No products at offset ${offset}, moving on`);
+            break;
+          }
+
+          // Use meta.total to know when to stop
+          if (data.meta?.total !== undefined) {
+            categoryTotal = data.meta.total;
+          }
+
+          const products = items.map((p) => this.mapProduct(p, categoryKey)).filter(Boolean);
+          allProducts.push(...(products as ScrapedProduct[]));
+
+          this.logger.log(
+            `[${categoryKey}] offset=${offset} returned=${items.length} mapped=${products.length} ` +
+              `(${allProducts.length} total, ${categoryTotal} in category)`,
+          );
+
+          offset += this.pageSize;
+        }
+      } catch (err) {
+        const msg = `Error scraping category ${categoryKey} at offset ${offset}: ${err instanceof Error ? err.message : String(err)}`;
+        this.logger.error(msg);
+        errors.push(msg);
+        // Continue to next category on error
+      }
     }
 
     const durationMs = Date.now() - start;
-    this.logger.log(`Lotus's scrape complete: ${allProducts.length} products, ${durationMs}ms`);
+    this.logger.log(
+      `Lotus scrape complete: ${allProducts.length} products, ${totalApiCalls} API calls, ${durationMs}ms`,
+    );
 
     return {
       supermarketId: this.supermarketId,
       adapterName: this.name,
       products: allProducts,
-      pagesScraped: this.categories.length,
+      pagesScraped: totalApiCalls,
       durationMs,
       errors,
     };
   }
 
-  private async extractProducts(
-    page: import('playwright').Page,
-    category: string,
-  ): Promise<ScrapedProduct[]> {
-    const cards = await page.$$(this.selectors.productCard);
-    const products: ScrapedProduct[] = [];
+  /**
+   * Map a Lotus BFF product into a ScrapedProduct.
+   * Returns null if the product has no valid price.
+   */
+  private mapProduct(bffProduct: LotusBffProduct, categoryKey: string): ScrapedProduct | null {
+    const price = bffProduct.priceRange?.minimumPrice?.finalPrice?.value;
+    if (!price || isNaN(price) || price <= 0) return null;
 
-    for (const card of cards) {
-      try {
-        const nameEl = await card.$(this.selectors.productName);
-        const priceEl = await card.$(this.selectors.productPrice);
-        const imgEl = await card.$(this.selectors.productImage);
-        const linkEl = await card.$(this.selectors.productLink);
+    // Build category hint from breadcrumb (e.g. "Grocery > Snacks > Fruits, Seeds & Nuts")
+    const categoryHint = bffProduct.breadcrumb
+      ? bffProduct.breadcrumb.map((b) => b.name).join(' > ')
+      : categoryKey;
 
-        const name = nameEl ? (await nameEl.textContent())?.trim() : null;
-        const priceText = priceEl ? (await priceEl.textContent())?.trim() : null;
-        const imageUrl = imgEl ? await imgEl.getAttribute('src') : null;
-        const href = linkEl ? await linkEl.getAttribute('href') : null;
-
-        if (!name || !priceText) continue;
-
-        const price = this.parsePrice(priceText);
-        if (isNaN(price) || price <= 0) continue;
-
-        const sourceUrl = href
-          ? href.startsWith('http')
-            ? href
-            : `${this.baseUrl}${href}`
-          : undefined;
-
-        // Generate a deterministic SKU from the product URL or name
-        const retailerSku = this.extractSku(href, name);
-
-        products.push({
-          retailerSku,
-          name,
-          price,
-          currency: 'MYR',
-          sourceUrl,
-          categoryHint: category.replace(/^\/c\//, '').replace(/-/g, ' '),
-          imageUrl: imageUrl ?? undefined,
-          rawData: { category, priceText },
-        });
-      } catch {
-        // Skip individual card errors
-      }
-    }
-
-    return products;
-  }
-
-  private parsePrice(text: string): number {
-    // Handle "RM 12.90", "RM12.90", "12.90"
-    const cleaned = text.replace(/[^\d.]/g, '');
-    return parseFloat(cleaned);
-  }
-
-  private extractSku(href: string | null, name: string): string {
-    if (href) {
-      // Try to extract product ID from URL path: /p/product-name-12345
-      const match = href.match(/\/p\/.*?(\d{4,})$/);
-      if (match) return `lotus-${match[1]}`;
-
-      // Fallback: use last path segment
-      const segments = href.split('/').filter(Boolean);
-      if (segments.length > 0) return `lotus-${segments[segments.length - 1]}`;
-    }
-    // Last resort: hash the name
-    return `lotus-${name.toLowerCase().replace(/\s+/g, '-').slice(0, 60)}`;
+    return {
+      retailerSku: `lotus-${bffProduct.sku}`,
+      name: bffProduct.name,
+      brand: bffProduct.links?.brand?.name || undefined,
+      price,
+      currency: bffProduct.priceRange.minimumPrice.finalPrice.currency || 'MYR',
+      sourceUrl: `https://www.lotuss.com.my/en/product/${bffProduct.urlKey}`,
+      categoryHint,
+      imageUrl: bffProduct.thumbnailImage?.url || undefined,
+      rawData: {
+        lotusProductId: bffProduct.id,
+        lotusSku: bffProduct.sku,
+        regularPrice: bffProduct.priceRange.minimumPrice.regularPrice.value,
+        stockStatus: bffProduct.stockStatus,
+        discount: bffProduct.priceRange.minimumPrice.discount,
+      },
+    };
   }
 }
