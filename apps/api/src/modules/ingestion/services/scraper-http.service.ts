@@ -11,15 +11,26 @@ export interface ScraperRequestOptions {
   noCache?: boolean;
 }
 
+/** Extra fetch options (method, body) for non-GET requests like GraphQL POST. */
+export interface ScraperFetchOptions {
+  method?: string;
+  body?: string;
+}
+
 // ─── SCRAPING FLOW — STEP 5 (Worker Container) — HTTP FETCH UTILITY ────────
 //
 // Low-level HTTP service used by HTTP-based adapters (JayaGrocerAdapter,
-// LotusAdapter). Provides: rate-limiting, disk caching, User-Agent rotation,
-// dry-run mode.
+// LotusAdapter, MydinAdapter). Provides: rate-limiting, disk caching,
+// User-Agent rotation, dry-run mode.
+//
+// Supports both GET and POST (via ScraperFetchOptions) for REST APIs and
+// GraphQL endpoints. POST responses are cache-keyed by url + body hash.
 //
 // Called by:
-//   JayaGrocerAdapter.scrape()  → scraperHttp.fetchJson(url)  (Shopify API)
-//   LotusAdapter.scrape()       → scraperHttp.fetchJson(url)  (Lotus BFF API)
+//   JayaGrocerAdapter.scrape()  → scraperHttp.fetchJson(url)        (GET, Shopify API)
+//   LotusAdapter.scrape()       → scraperHttp.fetchJson(url)        (GET, Lotus BFF API)
+//   MydinAdapter.scrape()       → scraperHttp.fetchJson(url, opts, {method:'POST', body})
+//                                                                    (POST, Magento GraphQL)
 //
 // Key features:
 //   - p-queue: concurrency=1, interval=SCRAPE_BASE_DELAY_MS (default 2s)
@@ -84,10 +95,18 @@ export class ScraperHttpService {
    * Fetch a URL as JSON with rate-limiting, caching, user-agent rotation,
    * and dry-run support.
    */
-  async fetchJson<T = unknown>(url: string, options?: ScraperRequestOptions): Promise<T> {
+  async fetchJson<T = unknown>(
+    url: string,
+    options?: ScraperRequestOptions,
+    fetchOpts?: ScraperFetchOptions,
+  ): Promise<T> {
+    // For POST requests, include the body in the cache key so different queries
+    // to the same URL are cached separately.
+    const cacheId = fetchOpts?.body ? `${url}::${fetchOpts.body}` : url;
+
     // Check cache first
     if (!options?.noCache) {
-      const cached = this.readCache(url);
+      const cached = this.readCache(cacheId);
       if (cached !== null) {
         this.logger.debug(`Cache hit: ${url}`);
         return cached as T;
@@ -111,11 +130,13 @@ export class ScraperHttpService {
       this.logger.debug(`Fetching: ${url}`);
 
       const response = await fetch(url, {
+        method: fetchOpts?.method || 'GET',
         headers: {
           'User-Agent': ua,
           Accept: 'application/json',
           ...options?.headers,
         },
+        ...(fetchOpts?.body ? { body: fetchOpts.body } : {}),
       });
 
       if (response.status === 429 || response.status === 503) {
@@ -132,7 +153,7 @@ export class ScraperHttpService {
       const data = await response.json();
 
       // Write to cache
-      this.writeCache(url, data);
+      this.writeCache(cacheId, data);
 
       return data as T;
     }) as T;

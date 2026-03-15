@@ -129,15 +129,16 @@ services:
       # Jaya Grocer (HTTP adapter)
       JAYA_GROCER_SUPERMARKET_ID: ${JAYA_GROCER_SUPERMARKET_ID:-}
       JAYA_GROCER_BASE_URL: ${JAYA_GROCER_BASE_URL:-https://jayagrocer.com}
-      # Lotus's (Playwright adapter)
+      # Lotus's (HTTP/BFF adapter)
       LOTUS_SUPERMARKET_ID: ${LOTUS_SUPERMARKET_ID:-}
       LOTUS_BASE_URL: ${LOTUS_BASE_URL:-https://www.lotuss.com.my}
       # AEON / myaeon2go (Playwright adapter)
       AEON_SUPERMARKET_ID: ${AEON_SUPERMARKET_ID:-}
       AEON_BASE_URL: ${AEON_BASE_URL:-https://www.myaeon2go.com}
-      # Mydin (Playwright adapter)
+      # Mydin (HTTP/GraphQL adapter)
       MYDIN_SUPERMARKET_ID: ${MYDIN_SUPERMARKET_ID:-}
-      MYDIN_BASE_URL: ${MYDIN_BASE_URL:-https://www.mydin.com.my}
+      MYDIN_BASE_URL: ${MYDIN_BASE_URL:-https://www.mydin.my}
+      MYDIN_GRAPHQL_URL: ${MYDIN_GRAPHQL_URL:-https://mymgtbe.mydin.my/graphql}
       # Scraping settings
       SCRAPE_DRY_RUN: ${SCRAPE_DRY_RUN:-false}
       SCRAPE_HEADLESS: ${SCRAPE_HEADLESS:-true}
