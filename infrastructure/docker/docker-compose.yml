@@ -44,6 +44,8 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.api
     container_name: valuetrack-api
     restart: unless-stopped
+    env_file:
+      - ../../.env
     ports:
       - '${PORT:-3000}:3000'
     environment:
@@ -59,12 +61,9 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001}
       UPLOAD_DIR: /app/uploads
       PRICE_CACHE_TTL_SECONDS: ${PRICE_CACHE_TTL_SECONDS:-300}
-      # Retailer adapter config (shared with worker)
-      JAYA_GROCER_SUPERMARKET_ID: ${JAYA_GROCER_SUPERMARKET_ID:-}
+      # Retailer adapter config — *_SUPERMARKET_ID values come from env_file (../../.env).
+      # Only override URLs and scraping settings here (they need Docker-specific defaults).
       JAYA_GROCER_BASE_URL: ${JAYA_GROCER_BASE_URL:-https://jayagrocer.com}
-      LOTUS_SUPERMARKET_ID: ${LOTUS_SUPERMARKET_ID:-}
-      AEON_SUPERMARKET_ID: ${AEON_SUPERMARKET_ID:-}
-      MYDIN_SUPERMARKET_ID: ${MYDIN_SUPERMARKET_ID:-}
       SCRAPE_DRY_RUN: ${SCRAPE_DRY_RUN:-false}
       SCRAPE_MAX_PAGES: ${SCRAPE_MAX_PAGES:-50}
       SCRAPE_BASE_DELAY_MS: ${SCRAPE_BASE_DELAY_MS:-2000}
@@ -112,6 +111,8 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.worker
     container_name: valuetrack-worker
     restart: unless-stopped
+    env_file:
+      - ../../.env
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       DATABASE_URL: postgresql://valuetrack:valuetrack@postgres:5432/valuetrack
@@ -126,17 +127,11 @@ services:
       INGESTION_CRON: ${INGESTION_CRON:-0 */6 * * *}
       FORECAST_CRON: ${FORECAST_CRON:-0 2 * * 0}
       ALERT_CRON: ${ALERT_CRON:-*/15 * * * *}
-      # Jaya Grocer (HTTP adapter)
-      JAYA_GROCER_SUPERMARKET_ID: ${JAYA_GROCER_SUPERMARKET_ID:-}
+      # Retailer adapter config — *_SUPERMARKET_ID values come from env_file (../../.env).
+      # Only override URLs and scraping settings here (they need Docker-specific defaults).
       JAYA_GROCER_BASE_URL: ${JAYA_GROCER_BASE_URL:-https://jayagrocer.com}
-      # Lotus's (HTTP/BFF adapter)
-      LOTUS_SUPERMARKET_ID: ${LOTUS_SUPERMARKET_ID:-}
       LOTUS_BASE_URL: ${LOTUS_BASE_URL:-https://www.lotuss.com.my}
-      # AEON / myaeon2go (Playwright adapter)
-      AEON_SUPERMARKET_ID: ${AEON_SUPERMARKET_ID:-}
       AEON_BASE_URL: ${AEON_BASE_URL:-https://www.myaeon2go.com}
-      # Mydin (HTTP/GraphQL adapter)
-      MYDIN_SUPERMARKET_ID: ${MYDIN_SUPERMARKET_ID:-}
       MYDIN_BASE_URL: ${MYDIN_BASE_URL:-https://www.mydin.my}
       MYDIN_GRAPHQL_URL: ${MYDIN_GRAPHQL_URL:-https://mymgtbe.mydin.my/graphql}
       # Scraping settings
