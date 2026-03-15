@@ -1,0 +1,1945 @@
+{
+  "data": {
+    "productListEntities": [
+      {
+        "type": 0,
+        "variant": {
+          "_id": "64e3e577ef8caeb7ca317349",
+          "brandingText": "Philips",
+          "businessType": 0,
+          "dimensions": {
+            "width": 12,
+            "height": 12,
+            "length": 16,
+            "weight": 0.89,
+            "volume": 2304,
+            "density": 0.0003862847222222222
+          },
+          "dro": {
+            "enabled": false
+          },
+          "excludedFromBackInStockNotification": true,
+          "extendedInfo2Text": "",
+          "extendedInfoText": "",
+          "externalIds": [
+            {
+              "source": "AMY",
+              "value": "11469162"
+            }
+          ],
+          "gid": 33402,
+          "imageAltText": "Steam Iron 2000W (DST1040/30) Philips",
+          "lotList": [],
+          "nameText": "Steam Iron 2000W (DST1040/30)",
+          "productRequest": {},
+          "seoTitle": "",
+          "seoDescription": "",
+          "seoKeywords": "",
+          "slug": "steam-iron-2000w-%28dst1040%2F30%29",
+          "source": "",
+          "state": 2,
+          "taxable": false,
+          "taxRate": 0,
+          "unitCount": 1,
+          "unitType": "each",
+          "upc": "2000114691628",
+          "upcs": [
+            "2000114691628"
+          ],
+          "factions": [],
+          "createdAt": "2023-08-21T22:30:15.839Z",
+          "images": [
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTE0NjkxNjJfMQ==.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTE0NjkxNjJfMQ==.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTE0NjkxNjJfMQ==.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTE0NjkxNjJfMQ==.jpg"
+            },
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTE0NjkxNjJfMg==.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTE0NjkxNjJfMg==.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTE0NjkxNjJfMg==.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTE0NjkxNjJfMg==.jpg"
+            }
+          ],
+          "stats": {
+            "_id": "6547555390d48892de6d8932",
+            "variant": "64e3e577ef8caeb7ca317349",
+            "wishlistCount": 19
+          },
+          "inventory": [
+            {
+              "price": 59,
+              "standardPrice": 119,
+              "salePrice": 59,
+              "unitPrice": 59,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "64e3e577bdb9a7868db00e6c",
+              "fulfillerVariantInventory": "64e3e577bdb9a7868db00ea4",
+              "fulfillerVariantLocationMapping": "64e3e577bdb9a7868db00ea7",
+              "fulfillerVariantPriceLocationMapping": "64e3e577bdb9a7868db00ea8",
+              "fulfillerVariantFulfillmentMethod": "64e3e577bdb9a7868db00ea5",
+              "fulfillmentMethodType": 1,
+              "availableCount": 26,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "savePercentOverride": 0,
+              "retailUnitPrice": 0,
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            },
+            {
+              "price": 59,
+              "standardPrice": 119,
+              "salePrice": 59,
+              "unitPrice": 59,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "64e3e577bdb9a7868db00e6c",
+              "fulfillerVariantInventory": "64e3e577bdb9a7868db00ea4",
+              "fulfillerVariantLocationMapping": "64e3e577bdb9a7868db00ea7",
+              "fulfillerVariantPriceLocationMapping": "64e3e577bdb9a7868db00ea8",
+              "fulfillerVariantFulfillmentMethod": "64e3e577bdb9a7868db00ea6",
+              "fulfillmentMethodType": 2,
+              "availableCount": 26,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "savePercentOverride": 0,
+              "retailUnitPrice": 0,
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            }
+          ],
+          "maxCartQuantity": 99,
+          "price": 59,
+          "standardPrice": 119,
+          "salePrice": 59,
+          "salePercentage": 50,
+          "unitPrice": 59,
+          "promotionBadge": {
+            "promotionId": "",
+            "url": "",
+            "text": "",
+            "showInPDP": false,
+            "showInPLE": false,
+            "textColorHex": "",
+            "backgroundColorHex": "",
+            "altText": "",
+            "endDate": 0
+          },
+          "report": {
+            "contextualBandit": false,
+            "cbRequestId": null,
+            "priceOptimized": false,
+            "holdout": false,
+            "hasFullyLoadedCost": false
+          },
+          "warehouse": "61076522b895e96244ac7355",
+          "fulfiller": "61076520b895e96244ac730e",
+          "fulfillerType": 4,
+          "fulfillerLocation": "61076522b895e96244ac7356",
+          "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+          "fulfillerVariant": "64e3e577bdb9a7868db00e6c",
+          "fulfillerVariantInventory": "64e3e577bdb9a7868db00ea4",
+          "fulfillerVariantLocationMapping": "64e3e577bdb9a7868db00ea7",
+          "fulfillerVariantPriceLocationMapping": "64e3e577bdb9a7868db00ea8",
+          "fulfillerVariantFulfillmentMethod": "64e3e577bdb9a7868db00ea5",
+          "fulfillmentMethodType": 1,
+          "availableCount": 26,
+          "totalCount": 26,
+          "externalLocationId": "61076522b895e96244ac7355",
+          "externalVariantId": "11469162",
+          "fulfillerLocationName": "myAEON2go Queensbay",
+          "originPostalCode": "11900",
+          "priceDisplayTemplate": "",
+          "savePercentOverride": 0,
+          "retailUnitPrice": 0,
+          "sku": "11469162",
+          "product": {
+            "_id": "64e3e57751c7fc2198c22feb",
+            "categories": [
+              {
+                "_id": "6641e4e57bdf42e725134773",
+                "name": "ALL",
+                "path": "ALL"
+              },
+              {
+                "_id": "6641e4e57bdf42e725134774",
+                "name": "AEON_FRESH",
+                "path": "ALL:AEON_FRESH"
+              },
+              {
+                "_id": "6641e4e57bdf42e725134775",
+                "name": "HOME_APPLIANCE",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE"
+              },
+              {
+                "_id": "6641e4e57bdf42e725134776",
+                "name": "IRON",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE:IRON"
+              }
+            ],
+            "isAgeGated": false,
+            "productType": 0,
+            "variants": [
+              {
+                "_id": "64e3e57751c7fc2198c22ffc",
+                "variant": "64e3e577ef8caeb7ca317349"
+              }
+            ],
+            "createdAt": "2023-08-21T22:30:15.803Z"
+          },
+          "iconTags": [
+            {
+              "_id": "67e2007ab327e3e0f1f60a80",
+              "type": 0,
+              "imageUrl": "https://assets.myboxed.com.my/r256x200_1752735189615.png",
+              "title": "Standard Delivery",
+              "tooltip": "Delivery by Courier Services",
+              "subcopy": "Delivery within 2-5 days",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.492Z",
+              "updatedAt": "2025-09-19T04:04:03.233Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            },
+            {
+              "_id": "67e2007ab327e3e0f1f60a82",
+              "type": 1,
+              "imageUrl": "https://assets.myboxed.com.my/r512x400_1752741292186.png",
+              "title": "Express Delivery",
+              "tooltip": "Delivery by myAEON2go Rider",
+              "subcopy": "Same Day Delivery",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.500Z",
+              "updatedAt": "2025-09-19T04:04:03.239Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            }
+          ]
+        },
+        "isAgeGated": false
+      },
+      {
+        "type": 0,
+        "variant": {
+          "_id": "658e0bd9d38538d16903aeb0",
+          "brandingText": "Midea",
+          "businessType": 0,
+          "dimensions": {
+            "width": 16,
+            "height": 61,
+            "length": 52,
+            "weight": 7,
+            "volume": 50752,
+            "density": 0.00013792559899117278
+          },
+          "dro": {
+            "enabled": false
+          },
+          "excludedFromBackInStockNotification": true,
+          "extendedInfoText": "",
+          "externalIds": [
+            {
+              "source": "AMY",
+              "value": "06799984"
+            }
+          ],
+          "gid": 37717,
+          "imageAltText": "16\" Stand Fan (MF-16FS10N) Midea",
+          "lotList": [],
+          "nameText": "16\" Stand Fan (MF-16FS10N)",
+          "productRequest": {},
+          "slug": "16%22-stand-fan-%28mf-16fs10n%29",
+          "state": 2,
+          "taxable": false,
+          "taxRate": 0,
+          "unitCount": 1,
+          "unitType": "each",
+          "upc": "2000067999840",
+          "upcs": [
+            "2000067999840"
+          ],
+          "factions": [],
+          "createdAt": "2023-12-28T23:59:21.232Z",
+          "images": [
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FNjc5OTk4NF8x.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FNjc5OTk4NF8x.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/Njc5OTk4NF8x.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/Njc5OTk4NF8x.jpg"
+            }
+          ],
+          "stats": {
+            "_id": "65b4b6ac8c5fcc4d321f134c",
+            "variant": "658e0bd9d38538d16903aeb0",
+            "wishlistCount": 35
+          },
+          "inventory": [
+            {
+              "price": 89,
+              "standardPrice": 169,
+              "salePrice": 89,
+              "unitPrice": 89,
+              "nonBoxedUpPrice": 89,
+              "nonSubscriptionPrice": 89,
+              "boxedUpNonSubscriptionPrice": 89,
+              "boxedUpPreSubscriptionPrice": 89,
+              "boxedUpSubscriptionPrice": 89,
+              "nonBoxedUpNonSubscriptionPrice": 89,
+              "nonBoxedUpPreSubscriptionPrice": 89,
+              "nonBoxedUpSubscriptionPrice": 89,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "658e0bd9fd1cbb1d6dcbd0f5",
+              "fulfillerVariantInventory": "658e0bd9fd1cbb1d6dcbd13f",
+              "fulfillerVariantLocationMapping": "658e0bd9fd1cbb1d6dcbd142",
+              "fulfillerVariantPriceLocationMapping": "658e0bd9fd1cbb1d6dcbd143",
+              "fulfillerVariantFulfillmentMethod": "658e0bd9fd1cbb1d6dcbd140",
+              "fulfillmentMethodType": 1,
+              "availableCount": 14,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            },
+            {
+              "price": 89,
+              "standardPrice": 169,
+              "salePrice": 89,
+              "unitPrice": 89,
+              "nonBoxedUpPrice": 89,
+              "nonSubscriptionPrice": 89,
+              "boxedUpNonSubscriptionPrice": 89,
+              "boxedUpPreSubscriptionPrice": 89,
+              "boxedUpSubscriptionPrice": 89,
+              "nonBoxedUpNonSubscriptionPrice": 89,
+              "nonBoxedUpPreSubscriptionPrice": 89,
+              "nonBoxedUpSubscriptionPrice": 89,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "658e0bd9fd1cbb1d6dcbd0f5",
+              "fulfillerVariantInventory": "658e0bd9fd1cbb1d6dcbd13f",
+              "fulfillerVariantLocationMapping": "658e0bd9fd1cbb1d6dcbd142",
+              "fulfillerVariantPriceLocationMapping": "658e0bd9fd1cbb1d6dcbd143",
+              "fulfillerVariantFulfillmentMethod": "658e0bd9fd1cbb1d6dcbd141",
+              "fulfillmentMethodType": 2,
+              "availableCount": 14,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            }
+          ],
+          "maxCartQuantity": 99,
+          "price": 89,
+          "standardPrice": 169,
+          "salePrice": 89,
+          "salePercentage": 47,
+          "unitPrice": 89,
+          "nonBoxedUpPrice": 89,
+          "nonSubscriptionPrice": 89,
+          "boxedUpNonSubscriptionPrice": 89,
+          "boxedUpPreSubscriptionPrice": 89,
+          "boxedUpSubscriptionPrice": 89,
+          "nonBoxedUpNonSubscriptionPrice": 89,
+          "nonBoxedUpPreSubscriptionPrice": 89,
+          "nonBoxedUpSubscriptionPrice": 89,
+          "appliedPromotions": [
+            "69aa99ba0ae2894a9cde3033"
+          ],
+          "promotionBadge": {
+            "promotionId": "69aa99ba0ae2894a9cde3033",
+            "url": "https://assets.myboxed.com.my/1772788132806.png",
+            "showInPDP": true,
+            "showInPLE": true,
+            "altText": "EXTRA 1000 AEON POINTS",
+            "endDate": 1774972800
+          },
+          "promotionBadges": [
+            {
+              "promotionId": "69aa99ba0ae2894a9cde3033",
+              "url": "https://assets.myboxed.com.my/1772788132806.png",
+              "showInPDP": true,
+              "showInPLE": true,
+              "altText": "EXTRA 1000 AEON POINTS",
+              "endDate": 1774972800
+            }
+          ],
+          "rewardFlatValue": 1000,
+          "report": {
+            "contextualBandit": false,
+            "cbRequestId": null,
+            "priceOptimized": false,
+            "holdout": false,
+            "hasFullyLoadedCost": false
+          },
+          "warehouse": "61076522b895e96244ac7355",
+          "fulfiller": "61076520b895e96244ac730e",
+          "fulfillerType": 4,
+          "fulfillerLocation": "61076522b895e96244ac7356",
+          "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+          "fulfillerVariant": "658e0bd9fd1cbb1d6dcbd0f5",
+          "fulfillerVariantInventory": "658e0bd9fd1cbb1d6dcbd13f",
+          "fulfillerVariantLocationMapping": "658e0bd9fd1cbb1d6dcbd142",
+          "fulfillerVariantPriceLocationMapping": "658e0bd9fd1cbb1d6dcbd143",
+          "fulfillerVariantFulfillmentMethod": "658e0bd9fd1cbb1d6dcbd140",
+          "fulfillmentMethodType": 1,
+          "availableCount": 14,
+          "totalCount": 14,
+          "externalLocationId": "61076522b895e96244ac7355",
+          "externalVariantId": "06799984",
+          "fulfillerLocationName": "myAEON2go Queensbay",
+          "originPostalCode": "11900",
+          "sku": "06799984",
+          "product": {
+            "_id": "658e0bd9f5b2f61c018d7fe0",
+            "categories": [
+              {
+                "_id": "6641e4e77bdf42e725137aab",
+                "name": "ALL",
+                "path": "ALL"
+              },
+              {
+                "_id": "6641e4e77bdf42e725137aac",
+                "name": "AEON_FRESH",
+                "path": "ALL:AEON_FRESH"
+              },
+              {
+                "_id": "6641e4e77bdf42e725137aad",
+                "name": "HOME_APPLIANCE",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE"
+              },
+              {
+                "_id": "6641e4e77bdf42e725137aae",
+                "name": "FAN_&_AIR_PURIFIER",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE:FAN_&_AIR_PURIFIER"
+              }
+            ],
+            "isAgeGated": false,
+            "productType": 0,
+            "variants": [
+              {
+                "_id": "658e0bd9f5b2f61c018d7fef",
+                "variant": "658e0bd9d38538d16903aeb0"
+              }
+            ],
+            "createdAt": "2023-12-28T23:59:21.192Z"
+          },
+          "iconTags": [
+            {
+              "_id": "67e2007ab327e3e0f1f60a80",
+              "type": 0,
+              "imageUrl": "https://assets.myboxed.com.my/r256x200_1752735189615.png",
+              "title": "Standard Delivery",
+              "tooltip": "Delivery by Courier Services",
+              "subcopy": "Delivery within 2-5 days",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.492Z",
+              "updatedAt": "2025-09-19T04:04:03.233Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            },
+            {
+              "_id": "67e2007ab327e3e0f1f60a82",
+              "type": 1,
+              "imageUrl": "https://assets.myboxed.com.my/r512x400_1752741292186.png",
+              "title": "Express Delivery",
+              "tooltip": "Delivery by myAEON2go Rider",
+              "subcopy": "Same Day Delivery",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.500Z",
+              "updatedAt": "2025-09-19T04:04:03.239Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            }
+          ]
+        },
+        "isAgeGated": false
+      },
+      {
+        "type": 0,
+        "variant": {
+          "_id": "642608525567037dd2536c7b",
+          "brandingText": "Tefal",
+          "businessType": 0,
+          "dimensions": {
+            "width": 32,
+            "height": 40,
+            "length": 28,
+            "weight": 4.3,
+            "volume": 35840,
+            "density": 0.00011997767857142856
+          },
+          "dro": {
+            "enabled": false
+          },
+          "excludedFromBackInStockNotification": true,
+          "extendedInfoText": "1.8 liter",
+          "externalIds": [
+            {
+              "source": "AMY",
+              "value": "09332133"
+            }
+          ],
+          "gid": 26792,
+          "imageAltText": "Fuzzy Logic Spherical Rice Cooker (RK7321) Tefal",
+          "lotList": [],
+          "nameText": "Fuzzy Logic Spherical Rice Cooker (RK7321)",
+          "productRequest": {},
+          "slug": "fuzzy-logic-spherical-rice-cooker-rk7321",
+          "state": 2,
+          "taxable": false,
+          "taxRate": 0,
+          "unitCount": 1,
+          "unitType": "each",
+          "upc": "2000093321332",
+          "upcs": [
+            "2000093321332"
+          ],
+          "factions": [],
+          "createdAt": "2023-03-30T22:08:18.492Z",
+          "images": [
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FOTMzMjEzM18x.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FOTMzMjEzM18x.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/OTMzMjEzM18x.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/OTMzMjEzM18x.jpg"
+            }
+          ],
+          "stats": {
+            "_id": "64378d7615ef75b7ac592f98",
+            "variant": "642608525567037dd2536c7b",
+            "wishlistCount": 11
+          },
+          "inventory": [
+            {
+              "price": 189,
+              "standardPrice": 329,
+              "salePrice": 189,
+              "unitPrice": 189,
+              "nonBoxedUpPrice": 189,
+              "nonSubscriptionPrice": 189,
+              "boxedUpNonSubscriptionPrice": 189,
+              "boxedUpPreSubscriptionPrice": 189,
+              "boxedUpSubscriptionPrice": 189,
+              "nonBoxedUpNonSubscriptionPrice": 189,
+              "nonBoxedUpPreSubscriptionPrice": 189,
+              "nonBoxedUpSubscriptionPrice": 189,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "642608524b597afb3641f041",
+              "fulfillerVariantInventory": "642608524b597afb3641f0c7",
+              "fulfillerVariantLocationMapping": "642608524b597afb3641f0ca",
+              "fulfillerVariantPriceLocationMapping": "642608524b597afb3641f0cb",
+              "fulfillerVariantFulfillmentMethod": "642608524b597afb3641f0c8",
+              "fulfillmentMethodType": 1,
+              "availableCount": 30,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            },
+            {
+              "price": 189,
+              "standardPrice": 329,
+              "salePrice": 189,
+              "unitPrice": 189,
+              "nonBoxedUpPrice": 189,
+              "nonSubscriptionPrice": 189,
+              "boxedUpNonSubscriptionPrice": 189,
+              "boxedUpPreSubscriptionPrice": 189,
+              "boxedUpSubscriptionPrice": 189,
+              "nonBoxedUpNonSubscriptionPrice": 189,
+              "nonBoxedUpPreSubscriptionPrice": 189,
+              "nonBoxedUpSubscriptionPrice": 189,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "642608524b597afb3641f041",
+              "fulfillerVariantInventory": "642608524b597afb3641f0c7",
+              "fulfillerVariantLocationMapping": "642608524b597afb3641f0ca",
+              "fulfillerVariantPriceLocationMapping": "642608524b597afb3641f0cb",
+              "fulfillerVariantFulfillmentMethod": "642608524b597afb3641f0c9",
+              "fulfillmentMethodType": 2,
+              "availableCount": 30,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            }
+          ],
+          "maxCartQuantity": 99,
+          "price": 189,
+          "standardPrice": 329,
+          "salePrice": 189,
+          "salePercentage": 43,
+          "unitPrice": 189,
+          "nonBoxedUpPrice": 189,
+          "nonSubscriptionPrice": 189,
+          "boxedUpNonSubscriptionPrice": 189,
+          "boxedUpPreSubscriptionPrice": 189,
+          "boxedUpSubscriptionPrice": 189,
+          "nonBoxedUpNonSubscriptionPrice": 189,
+          "nonBoxedUpPreSubscriptionPrice": 189,
+          "nonBoxedUpSubscriptionPrice": 189,
+          "appliedPromotions": [
+            "69aa99ba0ae2894a9cde3033"
+          ],
+          "promotionBadge": {
+            "promotionId": "69aa99ba0ae2894a9cde3033",
+            "url": "https://assets.myboxed.com.my/1772788132806.png",
+            "showInPDP": true,
+            "showInPLE": true,
+            "altText": "EXTRA 1000 AEON POINTS",
+            "endDate": 1774972800
+          },
+          "promotionBadges": [
+            {
+              "promotionId": "69aa99ba0ae2894a9cde3033",
+              "url": "https://assets.myboxed.com.my/1772788132806.png",
+              "showInPDP": true,
+              "showInPLE": true,
+              "altText": "EXTRA 1000 AEON POINTS",
+              "endDate": 1774972800
+            }
+          ],
+          "rewardFlatValue": 1000,
+          "report": {
+            "contextualBandit": false,
+            "cbRequestId": null,
+            "priceOptimized": false,
+            "holdout": false,
+            "hasFullyLoadedCost": false
+          },
+          "warehouse": "61076522b895e96244ac7355",
+          "fulfiller": "61076520b895e96244ac730e",
+          "fulfillerType": 4,
+          "fulfillerLocation": "61076522b895e96244ac7356",
+          "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+          "fulfillerVariant": "642608524b597afb3641f041",
+          "fulfillerVariantInventory": "642608524b597afb3641f0c7",
+          "fulfillerVariantLocationMapping": "642608524b597afb3641f0ca",
+          "fulfillerVariantPriceLocationMapping": "642608524b597afb3641f0cb",
+          "fulfillerVariantFulfillmentMethod": "642608524b597afb3641f0c8",
+          "fulfillmentMethodType": 1,
+          "availableCount": 30,
+          "totalCount": 30,
+          "externalLocationId": "61076522b895e96244ac7355",
+          "externalVariantId": "09332133",
+          "fulfillerLocationName": "myAEON2go Queensbay",
+          "originPostalCode": "11900",
+          "sku": "09332133",
+          "product": {
+            "_id": "64260852b35cdaab0c8ed023",
+            "categories": [
+              {
+                "_id": "6916c3988b49a27ff6f104c2",
+                "name": "ALL",
+                "path": "ALL"
+              },
+              {
+                "_id": "6916c3988b49a27ff6f104c3",
+                "name": "AEON_FRESH",
+                "path": "ALL:AEON_FRESH"
+              },
+              {
+                "_id": "6916c3988b49a27ff6f104c4",
+                "name": "KITCHEN_APPLIANCE",
+                "path": "ALL:AEON_FRESH:KITCHEN_APPLIANCE"
+              },
+              {
+                "_id": "6916c3988b49a27ff6f104c5",
+                "name": "RICE_COOKER",
+                "path": "ALL:AEON_FRESH:KITCHEN_APPLIANCE:RICE_COOKER"
+              }
+            ],
+            "isAgeGated": false,
+            "productType": 0,
+            "variants": [
+              {
+                "_id": "64260852b35cdaab0c8ed032",
+                "variant": "642608525567037dd2536c7b"
+              }
+            ],
+            "createdAt": "2023-03-30T22:08:18.458Z"
+          },
+          "iconTags": [
+            {
+              "_id": "67e2007ab327e3e0f1f60a80",
+              "type": 0,
+              "imageUrl": "https://assets.myboxed.com.my/r256x200_1752735189615.png",
+              "title": "Standard Delivery",
+              "tooltip": "Delivery by Courier Services",
+              "subcopy": "Delivery within 2-5 days",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.492Z",
+              "updatedAt": "2025-09-19T04:04:03.233Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            },
+            {
+              "_id": "67e2007ab327e3e0f1f60a82",
+              "type": 1,
+              "imageUrl": "https://assets.myboxed.com.my/r512x400_1752741292186.png",
+              "title": "Express Delivery",
+              "tooltip": "Delivery by myAEON2go Rider",
+              "subcopy": "Same Day Delivery",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.500Z",
+              "updatedAt": "2025-09-19T04:04:03.239Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            }
+          ]
+        },
+        "isAgeGated": false
+      },
+      {
+        "type": 0,
+        "variant": {
+          "_id": "673256dcffa2e24560dfd3d5",
+          "brandingText": "Panasonic",
+          "businessType": 0,
+          "dimensions": {
+            "width": 5,
+            "height": 9,
+            "length": 10,
+            "weight": 2.31,
+            "volume": 450,
+            "density": 0.0051333333333333335
+          },
+          "extendedInfoText": "10 x 5 x 9 cm",
+          "externalIds": [
+            {
+              "source": "AMY",
+              "value": "12822843"
+            }
+          ],
+          "gid": 48797,
+          "imageAltText": "Blender 450W (MX-EP3101) Panasonic",
+          "lotList": null,
+          "nameText": "Blender 450W (MX-EP3101)",
+          "slug": "panasonic-blender-450w-%28mx-ep3101%29-10-x-5-x-9-cm",
+          "state": 2,
+          "taxRate": 0,
+          "unitCount": 1,
+          "unitType": "each",
+          "upcs": [
+            "2000128228438"
+          ],
+          "factions": [],
+          "createdAt": "2024-11-11T19:11:25.912Z",
+          "images": [
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTI4MjI4NDNfMQ==.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTI4MjI4NDNfMQ==.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTI4MjI4NDNfMQ==.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTI4MjI4NDNfMQ==.jpg"
+            }
+          ],
+          "stats": {
+            "_id": "67467b961d23c0880fe33c07",
+            "variant": "673256dcffa2e24560dfd3d5",
+            "wishlistCount": 5
+          },
+          "inventory": [
+            {
+              "price": 99,
+              "standardPrice": 129,
+              "salePrice": 99,
+              "unitPrice": 99,
+              "nonBoxedUpPrice": 99,
+              "nonSubscriptionPrice": 99,
+              "boxedUpNonSubscriptionPrice": 99,
+              "boxedUpPreSubscriptionPrice": 99,
+              "boxedUpSubscriptionPrice": 99,
+              "nonBoxedUpNonSubscriptionPrice": 99,
+              "nonBoxedUpPreSubscriptionPrice": 99,
+              "nonBoxedUpSubscriptionPrice": 99,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "673256dcffa2e24560dfd3d6",
+              "fulfillerVariantInventory": "673256dcffa2e24560dfdc79",
+              "fulfillerVariantLocationMapping": "673256dcffa2e24560dfdc7c",
+              "fulfillerVariantPriceLocationMapping": "673256ddffa2e24560dfe8bb",
+              "fulfillerVariantFulfillmentMethod": "673256dcffa2e24560dfdc7a",
+              "fulfillmentMethodType": 1,
+              "availableCount": 13,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            },
+            {
+              "price": 99,
+              "standardPrice": 129,
+              "salePrice": 99,
+              "unitPrice": 99,
+              "nonBoxedUpPrice": 99,
+              "nonSubscriptionPrice": 99,
+              "boxedUpNonSubscriptionPrice": 99,
+              "boxedUpPreSubscriptionPrice": 99,
+              "boxedUpSubscriptionPrice": 99,
+              "nonBoxedUpNonSubscriptionPrice": 99,
+              "nonBoxedUpPreSubscriptionPrice": 99,
+              "nonBoxedUpSubscriptionPrice": 99,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "673256dcffa2e24560dfd3d6",
+              "fulfillerVariantInventory": "673256dcffa2e24560dfdc79",
+              "fulfillerVariantLocationMapping": "673256dcffa2e24560dfdc7c",
+              "fulfillerVariantPriceLocationMapping": "673256ddffa2e24560dfe8bb",
+              "fulfillerVariantFulfillmentMethod": "673256dcffa2e24560dfdc7b",
+              "fulfillmentMethodType": 2,
+              "availableCount": 13,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            }
+          ],
+          "maxCartQuantity": 99,
+          "price": 99,
+          "standardPrice": 129,
+          "salePrice": 99,
+          "salePercentage": 23,
+          "unitPrice": 99,
+          "nonBoxedUpPrice": 99,
+          "nonSubscriptionPrice": 99,
+          "boxedUpNonSubscriptionPrice": 99,
+          "boxedUpPreSubscriptionPrice": 99,
+          "boxedUpSubscriptionPrice": 99,
+          "nonBoxedUpNonSubscriptionPrice": 99,
+          "nonBoxedUpPreSubscriptionPrice": 99,
+          "nonBoxedUpSubscriptionPrice": 99,
+          "appliedPromotions": [
+            "69aa99ba0ae2894a9cde3033"
+          ],
+          "promotionBadge": {
+            "promotionId": "69aa99ba0ae2894a9cde3033",
+            "url": "https://assets.myboxed.com.my/1772788132806.png",
+            "showInPDP": true,
+            "showInPLE": true,
+            "altText": "EXTRA 1000 AEON POINTS",
+            "endDate": 1774972800
+          },
+          "promotionBadges": [
+            {
+              "promotionId": "69aa99ba0ae2894a9cde3033",
+              "url": "https://assets.myboxed.com.my/1772788132806.png",
+              "showInPDP": true,
+              "showInPLE": true,
+              "altText": "EXTRA 1000 AEON POINTS",
+              "endDate": 1774972800
+            }
+          ],
+          "rewardFlatValue": 1000,
+          "report": {
+            "contextualBandit": false,
+            "cbRequestId": null,
+            "priceOptimized": false,
+            "holdout": false,
+            "hasFullyLoadedCost": false
+          },
+          "warehouse": "61076522b895e96244ac7355",
+          "fulfiller": "61076520b895e96244ac730e",
+          "fulfillerType": 4,
+          "fulfillerLocation": "61076522b895e96244ac7356",
+          "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+          "fulfillerVariant": "673256dcffa2e24560dfd3d6",
+          "fulfillerVariantInventory": "673256dcffa2e24560dfdc79",
+          "fulfillerVariantLocationMapping": "673256dcffa2e24560dfdc7c",
+          "fulfillerVariantPriceLocationMapping": "673256ddffa2e24560dfe8bb",
+          "fulfillerVariantFulfillmentMethod": "673256dcffa2e24560dfdc7a",
+          "fulfillmentMethodType": 1,
+          "availableCount": 13,
+          "totalCount": 13,
+          "externalLocationId": "61076522b895e96244ac7355",
+          "externalVariantId": "12822843",
+          "fulfillerLocationName": "myAEON2go Queensbay",
+          "originPostalCode": "11900",
+          "sku": "12822843",
+          "product": {
+            "_id": "673256dcffa2e24560dfd3d4",
+            "categories": [
+              {
+                "_id": "673256dcffa2e24560dfd3d0",
+                "name": "ALL",
+                "path": "ALL"
+              },
+              {
+                "_id": "673256dcffa2e24560dfd3d1",
+                "name": "AEON_FRESH",
+                "path": "ALL:AEON_FRESH"
+              },
+              {
+                "_id": "673256dcffa2e24560dfd3d2",
+                "name": "KITCHEN_APPLIANCE",
+                "path": "ALL:AEON_FRESH:KITCHEN_APPLIANCE"
+              },
+              {
+                "_id": "673256dcffa2e24560dfd3d3",
+                "name": "BLENDERS_&_JUICER",
+                "path": "ALL:AEON_FRESH:KITCHEN_APPLIANCE:BLENDERS_&_JUICER"
+              }
+            ],
+            "isAgeGated": false,
+            "variants": [
+              {
+                "_id": "673256dcffa2e24560dfd3e5",
+                "variant": "673256dcffa2e24560dfd3d5"
+              }
+            ],
+            "createdAt": "2024-11-11T19:11:26.022Z"
+          },
+          "iconTags": [
+            {
+              "_id": "67e2007ab327e3e0f1f60a80",
+              "type": 0,
+              "imageUrl": "https://assets.myboxed.com.my/r256x200_1752735189615.png",
+              "title": "Standard Delivery",
+              "tooltip": "Delivery by Courier Services",
+              "subcopy": "Delivery within 2-5 days",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.492Z",
+              "updatedAt": "2025-09-19T04:04:03.233Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            },
+            {
+              "_id": "67e2007ab327e3e0f1f60a82",
+              "type": 1,
+              "imageUrl": "https://assets.myboxed.com.my/r512x400_1752741292186.png",
+              "title": "Express Delivery",
+              "tooltip": "Delivery by myAEON2go Rider",
+              "subcopy": "Same Day Delivery",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.500Z",
+              "updatedAt": "2025-09-19T04:04:03.239Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            }
+          ]
+        },
+        "isAgeGated": false
+      },
+      {
+        "type": 0,
+        "variant": {
+          "_id": "66eb25c8efae0305693d5fd6",
+          "brandingText": "Philips",
+          "businessType": 0,
+          "dimensions": {
+            "width": 10.7,
+            "height": 11.5,
+            "length": 14.5,
+            "weight": 1.8,
+            "volume": 1784.225,
+            "density": 0.0010088413737056707
+          },
+          "extendedInfoText": "4.2 liter",
+          "externalIds": [
+            {
+              "source": "AMY",
+              "value": "12537198"
+            }
+          ],
+          "gid": 46520,
+          "imageAltText": "Air Fryer (NA120/09 - 1500W) Philips",
+          "lotList": null,
+          "nameText": "Air Fryer (NA120/09 - 1500W)",
+          "slug": "philips-air-fryer-%28na120%2F09---1500w%29-4.2-liter",
+          "state": 2,
+          "taxRate": 0,
+          "unitCount": 1,
+          "unitType": "each",
+          "upcs": [
+            "2000125371984"
+          ],
+          "factions": [],
+          "createdAt": "2024-09-18T19:11:08.147Z",
+          "images": [
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTI1MzcxOThfMQ==.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTI1MzcxOThfMQ==.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTI1MzcxOThfMQ==.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTI1MzcxOThfMQ==.jpg"
+            }
+          ],
+          "stats": {
+            "_id": "671c902cce9934834a8e9724",
+            "variant": "66eb25c8efae0305693d5fd6",
+            "wishlistCount": 11
+          },
+          "inventory": [
+            {
+              "price": 229,
+              "standardPrice": 299,
+              "salePrice": 229,
+              "unitPrice": 229,
+              "nonBoxedUpPrice": 229,
+              "nonSubscriptionPrice": 229,
+              "boxedUpNonSubscriptionPrice": 229,
+              "boxedUpPreSubscriptionPrice": 229,
+              "boxedUpSubscriptionPrice": 229,
+              "nonBoxedUpNonSubscriptionPrice": 229,
+              "nonBoxedUpPreSubscriptionPrice": 229,
+              "nonBoxedUpSubscriptionPrice": 229,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "66eb25c8efae0305693d5fd7",
+              "fulfillerVariantInventory": "66eb25c8efae0305693d73f4",
+              "fulfillerVariantLocationMapping": "66eb25c8efae0305693d73f7",
+              "fulfillerVariantPriceLocationMapping": "66eb25caefae0305693d90ec",
+              "fulfillerVariantFulfillmentMethod": "66eb25c8efae0305693d73f5",
+              "fulfillmentMethodType": 1,
+              "availableCount": 13,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            },
+            {
+              "price": 229,
+              "standardPrice": 299,
+              "salePrice": 229,
+              "unitPrice": 229,
+              "nonBoxedUpPrice": 229,
+              "nonSubscriptionPrice": 229,
+              "boxedUpNonSubscriptionPrice": 229,
+              "boxedUpPreSubscriptionPrice": 229,
+              "boxedUpSubscriptionPrice": 229,
+              "nonBoxedUpNonSubscriptionPrice": 229,
+              "nonBoxedUpPreSubscriptionPrice": 229,
+              "nonBoxedUpSubscriptionPrice": 229,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "66eb25c8efae0305693d5fd7",
+              "fulfillerVariantInventory": "66eb25c8efae0305693d73f4",
+              "fulfillerVariantLocationMapping": "66eb25c8efae0305693d73f7",
+              "fulfillerVariantPriceLocationMapping": "66eb25caefae0305693d90ec",
+              "fulfillerVariantFulfillmentMethod": "66eb25c8efae0305693d73f6",
+              "fulfillmentMethodType": 2,
+              "availableCount": 13,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            }
+          ],
+          "maxCartQuantity": 99,
+          "price": 229,
+          "standardPrice": 299,
+          "salePrice": 229,
+          "salePercentage": 23,
+          "unitPrice": 229,
+          "nonBoxedUpPrice": 229,
+          "nonSubscriptionPrice": 229,
+          "boxedUpNonSubscriptionPrice": 229,
+          "boxedUpPreSubscriptionPrice": 229,
+          "boxedUpSubscriptionPrice": 229,
+          "nonBoxedUpNonSubscriptionPrice": 229,
+          "nonBoxedUpPreSubscriptionPrice": 229,
+          "nonBoxedUpSubscriptionPrice": 229,
+          "appliedPromotions": [
+            "69aa99ba0ae2894a9cde3033"
+          ],
+          "promotionBadge": {
+            "promotionId": "69aa99ba0ae2894a9cde3033",
+            "url": "https://assets.myboxed.com.my/1772788132806.png",
+            "showInPDP": true,
+            "showInPLE": true,
+            "altText": "EXTRA 1000 AEON POINTS",
+            "endDate": 1774972800
+          },
+          "promotionBadges": [
+            {
+              "promotionId": "69aa99ba0ae2894a9cde3033",
+              "url": "https://assets.myboxed.com.my/1772788132806.png",
+              "showInPDP": true,
+              "showInPLE": true,
+              "altText": "EXTRA 1000 AEON POINTS",
+              "endDate": 1774972800
+            }
+          ],
+          "rewardFlatValue": 1000,
+          "report": {
+            "contextualBandit": false,
+            "cbRequestId": null,
+            "priceOptimized": false,
+            "holdout": false,
+            "hasFullyLoadedCost": false
+          },
+          "warehouse": "61076522b895e96244ac7355",
+          "fulfiller": "61076520b895e96244ac730e",
+          "fulfillerType": 4,
+          "fulfillerLocation": "61076522b895e96244ac7356",
+          "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+          "fulfillerVariant": "66eb25c8efae0305693d5fd7",
+          "fulfillerVariantInventory": "66eb25c8efae0305693d73f4",
+          "fulfillerVariantLocationMapping": "66eb25c8efae0305693d73f7",
+          "fulfillerVariantPriceLocationMapping": "66eb25caefae0305693d90ec",
+          "fulfillerVariantFulfillmentMethod": "66eb25c8efae0305693d73f5",
+          "fulfillmentMethodType": 1,
+          "availableCount": 13,
+          "totalCount": 13,
+          "externalLocationId": "61076522b895e96244ac7355",
+          "externalVariantId": "12537198",
+          "fulfillerLocationName": "myAEON2go Queensbay",
+          "originPostalCode": "11900",
+          "sku": "12537198",
+          "product": {
+            "_id": "66eb25c8efae0305693d5fd5",
+            "categories": [
+              {
+                "_id": "66eb25c8efae0305693d5fd1",
+                "name": "ALL",
+                "path": "ALL"
+              },
+              {
+                "_id": "66eb25c8efae0305693d5fd2",
+                "name": "AEON_FRESH",
+                "path": "ALL:AEON_FRESH"
+              },
+              {
+                "_id": "66eb25c8efae0305693d5fd3",
+                "name": "KITCHEN_APPLIANCE",
+                "path": "ALL:AEON_FRESH:KITCHEN_APPLIANCE"
+              },
+              {
+                "_id": "66eb25c8efae0305693d5fd4",
+                "name": "AIR_FRYER",
+                "path": "ALL:AEON_FRESH:KITCHEN_APPLIANCE:AIR_FRYER"
+              }
+            ],
+            "isAgeGated": false,
+            "variants": [
+              {
+                "_id": "66eb25c8efae0305693d604d",
+                "variant": "66eb25c8efae0305693d5fd6"
+              }
+            ],
+            "createdAt": "2024-09-18T19:11:08.562Z"
+          },
+          "iconTags": [
+            {
+              "_id": "67e2007ab327e3e0f1f60a80",
+              "type": 0,
+              "imageUrl": "https://assets.myboxed.com.my/r256x200_1752735189615.png",
+              "title": "Standard Delivery",
+              "tooltip": "Delivery by Courier Services",
+              "subcopy": "Delivery within 2-5 days",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.492Z",
+              "updatedAt": "2025-09-19T04:04:03.233Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            },
+            {
+              "_id": "67e2007ab327e3e0f1f60a82",
+              "type": 1,
+              "imageUrl": "https://assets.myboxed.com.my/r512x400_1752741292186.png",
+              "title": "Express Delivery",
+              "tooltip": "Delivery by myAEON2go Rider",
+              "subcopy": "Same Day Delivery",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.500Z",
+              "updatedAt": "2025-09-19T04:04:03.239Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            }
+          ]
+        },
+        "isAgeGated": false
+      },
+      {
+        "type": 0,
+        "variant": {
+          "_id": "6451887cff7646344e730dd1",
+          "brandingText": "Khind",
+          "businessType": 0,
+          "dimensions": {
+            "width": 26,
+            "height": 49,
+            "length": 37,
+            "weight": 3.2,
+            "volume": 47138,
+            "density": 0.00006788578217149647
+          },
+          "dro": {
+            "enabled": false
+          },
+          "excludedFromBackInStockNotification": true,
+          "extendedInfo2Text": "",
+          "extendedInfoText": "",
+          "externalIds": [
+            {
+              "source": "AMY",
+              "value": "09530379"
+            }
+          ],
+          "gid": 27773,
+          "imageAltText": "Table Fan (TF126SE) Khind",
+          "lotList": [],
+          "nameText": "Table Fan (TF126SE)",
+          "productRequest": {},
+          "seoTitle": "Khind Table Fan (TF126SE) - High Air Delivery, 3 Speed, Safe",
+          "seoDescription": "Khind Table Fan (TF126SE) - Efficient cooling, compact design, adjustable settings.",
+          "seoKeywords": "Khind Table Fan , Khind Table Fan TF126SE , compact table fan , efficient table fan , home office fan , powerful airflow fan , cooling solution fan , quality table fan , small room fan",
+          "slug": "table-fan-%28tf126se%29",
+          "source": "",
+          "state": 2,
+          "taxable": false,
+          "taxRate": 0,
+          "unitCount": 1,
+          "unitType": "each",
+          "upc": "2000095303794",
+          "upcs": [
+            "2000095303794"
+          ],
+          "showInBulkPurchaseList": false,
+          "factions": [],
+          "createdAt": "2023-05-02T22:02:36.464Z",
+          "images": [
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FOTUzMDM3OV8x.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FOTUzMDM3OV8x.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/OTUzMDM3OV8x.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/OTUzMDM3OV8x.jpg"
+            }
+          ],
+          "stats": {
+            "_id": "647d309d668efc062cd74754",
+            "variant": "6451887cff7646344e730dd1",
+            "wishlistCount": 37
+          },
+          "inventory": [
+            {
+              "price": 79,
+              "standardPrice": 115,
+              "salePrice": 79,
+              "unitPrice": 79,
+              "nonBoxedUpPrice": 79,
+              "nonSubscriptionPrice": 79,
+              "boxedUpNonSubscriptionPrice": 79,
+              "boxedUpPreSubscriptionPrice": 79,
+              "boxedUpSubscriptionPrice": 79,
+              "nonBoxedUpNonSubscriptionPrice": 79,
+              "nonBoxedUpPreSubscriptionPrice": 79,
+              "nonBoxedUpSubscriptionPrice": 79,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "6451887cfc58c1ddd4669007",
+              "fulfillerVariantInventory": "6451887cfc58c1ddd4669015",
+              "fulfillerVariantLocationMapping": "6451887cfc58c1ddd4669018",
+              "fulfillerVariantPriceLocationMapping": "6451887cfc58c1ddd4669019",
+              "fulfillerVariantFulfillmentMethod": "6451887cfc58c1ddd4669016",
+              "fulfillmentMethodType": 1,
+              "availableCount": 14,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "savePercentOverride": 0,
+              "retailUnitPrice": 0,
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            },
+            {
+              "price": 79,
+              "standardPrice": 115,
+              "salePrice": 79,
+              "unitPrice": 79,
+              "nonBoxedUpPrice": 79,
+              "nonSubscriptionPrice": 79,
+              "boxedUpNonSubscriptionPrice": 79,
+              "boxedUpPreSubscriptionPrice": 79,
+              "boxedUpSubscriptionPrice": 79,
+              "nonBoxedUpNonSubscriptionPrice": 79,
+              "nonBoxedUpPreSubscriptionPrice": 79,
+              "nonBoxedUpSubscriptionPrice": 79,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "6451887cfc58c1ddd4669007",
+              "fulfillerVariantInventory": "6451887cfc58c1ddd4669015",
+              "fulfillerVariantLocationMapping": "6451887cfc58c1ddd4669018",
+              "fulfillerVariantPriceLocationMapping": "6451887cfc58c1ddd4669019",
+              "fulfillerVariantFulfillmentMethod": "6451887cfc58c1ddd4669017",
+              "fulfillmentMethodType": 2,
+              "availableCount": 14,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "savePercentOverride": 0,
+              "retailUnitPrice": 0,
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            }
+          ],
+          "maxCartQuantity": 2,
+          "price": 79,
+          "standardPrice": 115,
+          "salePrice": 79,
+          "salePercentage": 31,
+          "unitPrice": 79,
+          "nonBoxedUpPrice": 79,
+          "nonSubscriptionPrice": 79,
+          "boxedUpNonSubscriptionPrice": 79,
+          "boxedUpPreSubscriptionPrice": 79,
+          "boxedUpSubscriptionPrice": 79,
+          "nonBoxedUpNonSubscriptionPrice": 79,
+          "nonBoxedUpPreSubscriptionPrice": 79,
+          "nonBoxedUpSubscriptionPrice": 79,
+          "appliedPromotions": [
+            "69aa99ba0ae2894a9cde3033"
+          ],
+          "promotionBadge": {
+            "promotionId": "69aa99ba0ae2894a9cde3033",
+            "url": "https://assets.myboxed.com.my/1772788132806.png",
+            "showInPDP": true,
+            "showInPLE": true,
+            "altText": "EXTRA 1000 AEON POINTS",
+            "endDate": 1774972800
+          },
+          "promotionBadges": [
+            {
+              "promotionId": "69aa99ba0ae2894a9cde3033",
+              "url": "https://assets.myboxed.com.my/1772788132806.png",
+              "showInPDP": true,
+              "showInPLE": true,
+              "altText": "EXTRA 1000 AEON POINTS",
+              "endDate": 1774972800
+            }
+          ],
+          "rewardFlatValue": 1000,
+          "report": {
+            "contextualBandit": false,
+            "cbRequestId": null,
+            "priceOptimized": false,
+            "holdout": false,
+            "hasFullyLoadedCost": false
+          },
+          "warehouse": "61076522b895e96244ac7355",
+          "fulfiller": "61076520b895e96244ac730e",
+          "fulfillerType": 4,
+          "fulfillerLocation": "61076522b895e96244ac7356",
+          "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+          "fulfillerVariant": "6451887cfc58c1ddd4669007",
+          "fulfillerVariantInventory": "6451887cfc58c1ddd4669015",
+          "fulfillerVariantLocationMapping": "6451887cfc58c1ddd4669018",
+          "fulfillerVariantPriceLocationMapping": "6451887cfc58c1ddd4669019",
+          "fulfillerVariantFulfillmentMethod": "6451887cfc58c1ddd4669016",
+          "fulfillmentMethodType": 1,
+          "availableCount": 14,
+          "totalCount": 14,
+          "externalLocationId": "61076522b895e96244ac7355",
+          "externalVariantId": "09530379",
+          "fulfillerLocationName": "myAEON2go Queensbay",
+          "originPostalCode": "11900",
+          "priceDisplayTemplate": "",
+          "savePercentOverride": 0,
+          "retailUnitPrice": 0,
+          "sku": "09530379",
+          "product": {
+            "_id": "6451887c88a6405f0f7e203d",
+            "categories": [
+              {
+                "_id": "6641e4e47bdf42e725130cd2",
+                "name": "ALL",
+                "path": "ALL"
+              },
+              {
+                "_id": "6641e4e47bdf42e725130cd3",
+                "name": "AEON_FRESH",
+                "path": "ALL:AEON_FRESH"
+              },
+              {
+                "_id": "6641e4e47bdf42e725130cd4",
+                "name": "HOME_APPLIANCE",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE"
+              },
+              {
+                "_id": "6641e4e47bdf42e725130cd5",
+                "name": "FAN_&_AIR_PURIFIER",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE:FAN_&_AIR_PURIFIER"
+              }
+            ],
+            "isAgeGated": false,
+            "productType": 0,
+            "variants": [
+              {
+                "_id": "6451887c88a6405f0f7e204c",
+                "variant": "6451887cff7646344e730dd1"
+              }
+            ],
+            "createdAt": "2023-05-02T22:02:36.43Z"
+          },
+          "iconTags": [
+            {
+              "_id": "67e2007ab327e3e0f1f60a80",
+              "type": 0,
+              "imageUrl": "https://assets.myboxed.com.my/r256x200_1752735189615.png",
+              "title": "Standard Delivery",
+              "tooltip": "Delivery by Courier Services",
+              "subcopy": "Delivery within 2-5 days",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.492Z",
+              "updatedAt": "2025-09-19T04:04:03.233Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            },
+            {
+              "_id": "67e2007ab327e3e0f1f60a82",
+              "type": 1,
+              "imageUrl": "https://assets.myboxed.com.my/r512x400_1752741292186.png",
+              "title": "Express Delivery",
+              "tooltip": "Delivery by myAEON2go Rider",
+              "subcopy": "Same Day Delivery",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.500Z",
+              "updatedAt": "2025-09-19T04:04:03.239Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            }
+          ]
+        },
+        "isAgeGated": false
+      },
+      {
+        "type": 0,
+        "variant": {
+          "_id": "699d24f8f521f70e6f76067b",
+          "brandingText": "Tefal",
+          "businessType": 0,
+          "dimensions": {
+            "weight": 1.5
+          },
+          "dro": {
+            "enabled": false,
+            "inventoryThreshold": 0
+          },
+          "excludedFromBackInStockNotification": false,
+          "extendedInfo2Text": "",
+          "extendedInfoText": "",
+          "externalIds": [
+            {
+              "source": "AMY",
+              "value": "15167750"
+            }
+          ],
+          "gid": 62674,
+          "imageAltText": "Steam Iron Virtuo 30 2000W (FV2C41) Tefal",
+          "lotList": null,
+          "nameText": "Steam Iron Virtuo 30 2000W (FV2C41)",
+          "productRequest": {
+            "classification": 0
+          },
+          "seoTitle": "",
+          "seoDescription": "",
+          "seoKeywords": "",
+          "slug": "tefal-steam-iron-virtuo-30-2000w-%28fv2c41%29",
+          "source": "",
+          "state": 2,
+          "taxable": false,
+          "taxRate": 0,
+          "unitCount": 1,
+          "unitType": "each",
+          "upc": "2000151677500",
+          "upcs": [
+            "2000151677500"
+          ],
+          "showInBulkPurchaseList": false,
+          "factions": [],
+          "createdAt": "2026-02-24T04:11:37.051Z",
+          "images": [
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTUxNjc3NTBfMQ==.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTUxNjc3NTBfMQ==.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTUxNjc3NTBfMQ==.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTUxNjc3NTBfMQ==.jpg"
+            },
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTUxNjc3NTBfMg==.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTUxNjc3NTBfMg==.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTUxNjc3NTBfMg==.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTUxNjc3NTBfMg==.jpg"
+            },
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTUxNjc3NTBfMw==.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FMTUxNjc3NTBfMw==.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTUxNjc3NTBfMw==.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/MTUxNjc3NTBfMw==.jpg"
+            }
+          ],
+          "inventory": [
+            {
+              "price": 69,
+              "standardPrice": 109,
+              "salePrice": 69,
+              "unitPrice": 69,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "699d24f8f521f70e6f76067c",
+              "fulfillerVariantInventory": "699d24f8f521f70e6f760ac5",
+              "fulfillerVariantLocationMapping": "699d24f8f521f70e6f760ac8",
+              "fulfillerVariantPriceLocationMapping": "699d24f8f521f70e6f7611ca",
+              "fulfillerVariantFulfillmentMethod": "699d24f8f521f70e6f760ac6",
+              "fulfillmentMethodType": 1,
+              "availableCount": 21,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "savePercentOverride": 0,
+              "retailUnitPrice": 0,
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            },
+            {
+              "price": 69,
+              "standardPrice": 109,
+              "salePrice": 69,
+              "unitPrice": 69,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "699d24f8f521f70e6f76067c",
+              "fulfillerVariantInventory": "699d24f8f521f70e6f760ac5",
+              "fulfillerVariantLocationMapping": "699d24f8f521f70e6f760ac8",
+              "fulfillerVariantPriceLocationMapping": "699d24f8f521f70e6f7611ca",
+              "fulfillerVariantFulfillmentMethod": "699d24f8f521f70e6f760ac7",
+              "fulfillmentMethodType": 2,
+              "availableCount": 21,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "savePercentOverride": 0,
+              "retailUnitPrice": 0,
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            }
+          ],
+          "maxCartQuantity": 99,
+          "price": 69,
+          "standardPrice": 109,
+          "salePrice": 69,
+          "salePercentage": 37,
+          "unitPrice": 69,
+          "promotionBadge": {
+            "promotionId": "",
+            "url": "",
+            "text": "",
+            "showInPDP": false,
+            "showInPLE": false,
+            "textColorHex": "",
+            "backgroundColorHex": "",
+            "altText": "",
+            "endDate": 0
+          },
+          "report": {
+            "contextualBandit": false,
+            "cbRequestId": null,
+            "priceOptimized": false,
+            "holdout": false,
+            "hasFullyLoadedCost": false
+          },
+          "warehouse": "61076522b895e96244ac7355",
+          "fulfiller": "61076520b895e96244ac730e",
+          "fulfillerType": 4,
+          "fulfillerLocation": "61076522b895e96244ac7356",
+          "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+          "fulfillerVariant": "699d24f8f521f70e6f76067c",
+          "fulfillerVariantInventory": "699d24f8f521f70e6f760ac5",
+          "fulfillerVariantLocationMapping": "699d24f8f521f70e6f760ac8",
+          "fulfillerVariantPriceLocationMapping": "699d24f8f521f70e6f7611ca",
+          "fulfillerVariantFulfillmentMethod": "699d24f8f521f70e6f760ac6",
+          "fulfillmentMethodType": 1,
+          "availableCount": 21,
+          "totalCount": 21,
+          "externalLocationId": "61076522b895e96244ac7355",
+          "externalVariantId": "15167750",
+          "fulfillerLocationName": "myAEON2go Queensbay",
+          "originPostalCode": "11900",
+          "priceDisplayTemplate": "",
+          "savePercentOverride": 0,
+          "retailUnitPrice": 0,
+          "sku": "15167750",
+          "product": {
+            "_id": "699d24f8f521f70e6f76067a",
+            "categories": [
+              {
+                "_id": "699d24f8f521f70e6f760676",
+                "name": "ALL",
+                "path": "ALL"
+              },
+              {
+                "_id": "699d24f8f521f70e6f760677",
+                "name": "AEON_FRESH",
+                "path": "ALL:AEON_FRESH"
+              },
+              {
+                "_id": "699d24f8f521f70e6f760678",
+                "name": "HOME_APPLIANCE",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE"
+              },
+              {
+                "_id": "699d24f8f521f70e6f760679",
+                "name": "IRON",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE:IRON"
+              }
+            ],
+            "isAgeGated": false,
+            "variants": [
+              {
+                "_id": "699d24f8f521f70e6f760689",
+                "variant": "699d24f8f521f70e6f76067b"
+              }
+            ],
+            "createdAt": "2026-02-24T04:11:37.141Z"
+          },
+          "iconTags": [
+            {
+              "_id": "67e2007ab327e3e0f1f60a80",
+              "type": 0,
+              "imageUrl": "https://assets.myboxed.com.my/r256x200_1752735189615.png",
+              "title": "Standard Delivery",
+              "tooltip": "Delivery by Courier Services",
+              "subcopy": "Delivery within 2-5 days",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.492Z",
+              "updatedAt": "2025-09-19T04:04:03.233Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            },
+            {
+              "_id": "67e2007ab327e3e0f1f60a82",
+              "type": 1,
+              "imageUrl": "https://assets.myboxed.com.my/r512x400_1752741292186.png",
+              "title": "Express Delivery",
+              "tooltip": "Delivery by myAEON2go Rider",
+              "subcopy": "Same Day Delivery",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.500Z",
+              "updatedAt": "2025-09-19T04:04:03.239Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            }
+          ]
+        },
+        "isAgeGated": false
+      },
+      {
+        "type": 0,
+        "variant": {
+          "_id": "67476ecc01cd3579f042e908",
+          "brandingText": "Midea",
+          "businessType": 0,
+          "dimensions": {
+            "width": 11,
+            "height": 68,
+            "length": 13,
+            "weight": 2.4,
+            "volume": 9724,
+            "density": 0.00024681201151789385
+          },
+          "dro": {
+            "enabled": false,
+            "inventoryThreshold": 0
+          },
+          "excludedFromBackInStockNotification": false,
+          "extendedInfo2Text": "",
+          "extendedInfoText": "13 x 11 x 68 cm",
+          "externalIds": [
+            {
+              "source": "AMY",
+              "value": "08115935"
+            }
+          ],
+          "gid": 50149,
+          "imageAltText": "Stick Vacuum 500W (MVC-16T) Midea",
+          "lotList": null,
+          "nameText": "Stick Vacuum 500W (MVC-16T)",
+          "productRequest": {
+            "classification": 0
+          },
+          "seoTitle": "",
+          "seoDescription": "",
+          "seoKeywords": "",
+          "slug": "midea-stick-vacuum-500-w-mvc-16-t-13-x-11-x-68-cm",
+          "source": "",
+          "state": 2,
+          "taxable": false,
+          "taxRate": 0,
+          "unitCount": 1,
+          "unitType": "each",
+          "upc": "2000081159350",
+          "upcs": [
+            "2000081159350"
+          ],
+          "showInBulkPurchaseList": false,
+          "factions": [],
+          "createdAt": "2024-11-27T19:11:12.733Z",
+          "images": [
+            {
+              "r512x400": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/512x400/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FODExNTkzNV8y.jpg",
+              "r256x200": "https://thumbor.asia-southeast1.aeon-my-prod.e.spresso.com/unsafe/256x200/smart/https:%2F%2Fcatalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com%2Fc3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==%2FYWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==%2FU3VwZXJtYXJrZXQ=%2FODExNTkzNV8y.jpg",
+              "original": "https://catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/ODExNTkzNV8y.jpg",
+              "originalBase": "catalog-assets-asia-southeast1.aeon-my-prod.e.spresso.com/c3RvcmFnZS5nb29nbGVhcGlzLmNvbQ==/YWVvbm1hbGF5c2lhLWJveGVkLXB1YmxpYw==/U3VwZXJtYXJrZXQ=/ODExNTkzNV8y.jpg"
+            }
+          ],
+          "stats": {
+            "_id": "67544be2126fbdb8438ed7fa",
+            "variant": "67476ecc01cd3579f042e908",
+            "wishlistCount": 2
+          },
+          "inventory": [
+            {
+              "price": 99,
+              "standardPrice": 139,
+              "salePrice": 99,
+              "unitPrice": 99,
+              "nonBoxedUpPrice": 99,
+              "nonSubscriptionPrice": 99,
+              "boxedUpNonSubscriptionPrice": 99,
+              "boxedUpPreSubscriptionPrice": 99,
+              "boxedUpSubscriptionPrice": 99,
+              "nonBoxedUpNonSubscriptionPrice": 99,
+              "nonBoxedUpPreSubscriptionPrice": 99,
+              "nonBoxedUpSubscriptionPrice": 99,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "67476ecc01cd3579f042e909",
+              "fulfillerVariantInventory": "67476ecd01cd3579f043020f",
+              "fulfillerVariantLocationMapping": "67476ecd01cd3579f0430212",
+              "fulfillerVariantPriceLocationMapping": "67476ecf01cd3579f04320c8",
+              "fulfillerVariantFulfillmentMethod": "67476ecd01cd3579f0430210",
+              "fulfillmentMethodType": 1,
+              "availableCount": 17,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "savePercentOverride": 0,
+              "retailUnitPrice": 0,
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            },
+            {
+              "price": 99,
+              "standardPrice": 139,
+              "salePrice": 99,
+              "unitPrice": 99,
+              "nonBoxedUpPrice": 99,
+              "nonSubscriptionPrice": 99,
+              "boxedUpNonSubscriptionPrice": 99,
+              "boxedUpPreSubscriptionPrice": 99,
+              "boxedUpSubscriptionPrice": 99,
+              "nonBoxedUpNonSubscriptionPrice": 99,
+              "nonBoxedUpPreSubscriptionPrice": 99,
+              "nonBoxedUpSubscriptionPrice": 99,
+              "warehouse": "61076522b895e96244ac7355",
+              "fulfiller": "61076520b895e96244ac730e",
+              "fulfillerType": 4,
+              "fulfillerLocation": "61076522b895e96244ac7356",
+              "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+              "fulfillerVariant": "67476ecc01cd3579f042e909",
+              "fulfillerVariantInventory": "67476ecd01cd3579f043020f",
+              "fulfillerVariantLocationMapping": "67476ecd01cd3579f0430212",
+              "fulfillerVariantPriceLocationMapping": "67476ecf01cd3579f04320c8",
+              "fulfillerVariantFulfillmentMethod": "67476ecd01cd3579f0430211",
+              "fulfillmentMethodType": 2,
+              "availableCount": 17,
+              "fulfillerLocationName": "myAEON2go Queensbay",
+              "savePercentOverride": 0,
+              "retailUnitPrice": 0,
+              "fastDeliveryEligible": false,
+              "fastDeliveryAvailable": false
+            }
+          ],
+          "maxCartQuantity": 99,
+          "price": 99,
+          "standardPrice": 139,
+          "salePrice": 99,
+          "salePercentage": 29,
+          "unitPrice": 99,
+          "nonBoxedUpPrice": 99,
+          "nonSubscriptionPrice": 99,
+          "boxedUpNonSubscriptionPrice": 99,
+          "boxedUpPreSubscriptionPrice": 99,
+          "boxedUpSubscriptionPrice": 99,
+          "nonBoxedUpNonSubscriptionPrice": 99,
+          "nonBoxedUpPreSubscriptionPrice": 99,
+          "nonBoxedUpSubscriptionPrice": 99,
+          "appliedPromotions": [
+            "69aa99ba0ae2894a9cde3033"
+          ],
+          "promotionBadge": {
+            "promotionId": "69aa99ba0ae2894a9cde3033",
+            "url": "https://assets.myboxed.com.my/1772788132806.png",
+            "showInPDP": true,
+            "showInPLE": true,
+            "altText": "EXTRA 1000 AEON POINTS",
+            "endDate": 1774972800
+          },
+          "promotionBadges": [
+            {
+              "promotionId": "69aa99ba0ae2894a9cde3033",
+              "url": "https://assets.myboxed.com.my/1772788132806.png",
+              "showInPDP": true,
+              "showInPLE": true,
+              "altText": "EXTRA 1000 AEON POINTS",
+              "endDate": 1774972800
+            }
+          ],
+          "rewardFlatValue": 1000,
+          "report": {
+            "contextualBandit": false,
+            "cbRequestId": null,
+            "priceOptimized": false,
+            "holdout": false,
+            "hasFullyLoadedCost": false
+          },
+          "warehouse": "61076522b895e96244ac7355",
+          "fulfiller": "61076520b895e96244ac730e",
+          "fulfillerType": 4,
+          "fulfillerLocation": "61076522b895e96244ac7356",
+          "fulfillerSubLocation": "65e65ec20c06451cf844b320",
+          "fulfillerVariant": "67476ecc01cd3579f042e909",
+          "fulfillerVariantInventory": "67476ecd01cd3579f043020f",
+          "fulfillerVariantLocationMapping": "67476ecd01cd3579f0430212",
+          "fulfillerVariantPriceLocationMapping": "67476ecf01cd3579f04320c8",
+          "fulfillerVariantFulfillmentMethod": "67476ecd01cd3579f0430210",
+          "fulfillmentMethodType": 1,
+          "availableCount": 17,
+          "totalCount": 17,
+          "externalLocationId": "61076522b895e96244ac7355",
+          "externalVariantId": "08115935",
+          "fulfillerLocationName": "myAEON2go Queensbay",
+          "originPostalCode": "11900",
+          "priceDisplayTemplate": "",
+          "savePercentOverride": 0,
+          "retailUnitPrice": 0,
+          "sku": "08115935",
+          "product": {
+            "_id": "67476ecc01cd3579f042e907",
+            "categories": [
+              {
+                "_id": "67476ecc01cd3579f042e903",
+                "name": "ALL",
+                "path": "ALL"
+              },
+              {
+                "_id": "67476ecc01cd3579f042e904",
+                "name": "AEON_FRESH",
+                "path": "ALL:AEON_FRESH"
+              },
+              {
+                "_id": "67476ecc01cd3579f042e905",
+                "name": "HOME_APPLIANCE",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE"
+              },
+              {
+                "_id": "67476ecc01cd3579f042e906",
+                "name": "VACUUM_CLEANER",
+                "path": "ALL:AEON_FRESH:HOME_APPLIANCE:VACUUM_CLEANER"
+              }
+            ],
+            "isAgeGated": false,
+            "productType": 0,
+            "variants": [
+              {
+                "_id": "67476ecc01cd3579f042efcc",
+                "variant": "67476ecc01cd3579f042e908"
+              }
+            ],
+            "createdAt": "2024-11-27T19:12:33.442Z"
+          },
+          "iconTags": [
+            {
+              "_id": "67e2007ab327e3e0f1f60a80",
+              "type": 0,
+              "imageUrl": "https://assets.myboxed.com.my/r256x200_1752735189615.png",
+              "title": "Standard Delivery",
+              "tooltip": "Delivery by Courier Services",
+              "subcopy": "Delivery within 2-5 days",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.492Z",
+              "updatedAt": "2025-09-19T04:04:03.233Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            },
+            {
+              "_id": "67e2007ab327e3e0f1f60a82",
+              "type": 1,
+              "imageUrl": "https://assets.myboxed.com.my/r512x400_1752741292186.png",
+              "title": "Express Delivery",
+              "tooltip": "Delivery by myAEON2go Rider",
+              "subcopy": "Same Day Delivery",
+              "pdpEnabled": true,
+              "pleEnabled": true,
+              "createdAt": "2025-03-25T01:01:46.500Z",
+              "updatedAt": "2025-09-19T04:04:03.239Z",
+              "__v": 0,
+              "ctaText": "",
+              "ctaUrl": ""
+            }
+          ]
+        },
+        "isAgeGated": false
+      }
+    ],
+    "cursor": "oTihOKEwwKChMA=="
+  }
+}
