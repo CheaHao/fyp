@@ -7,6 +7,8 @@ export interface PlaywrightScrapeOptions {
   headers?: Record<string, string>;
   /** Override the default timeout per navigation (ms) */
   navigationTimeoutMs?: number;
+  /** Playwright storageState to restore cookies/localStorage from a previous session */
+  storageState?: string | { cookies: any[]; origins: any[] };
 }
 
 /**
@@ -74,6 +76,7 @@ export class ScraperPlaywrightService implements OnModuleDestroy {
       userAgent: this.randomDesktopUA(),
       locale: 'en-MY',
       timezoneId: 'Asia/Kuala_Lumpur',
+      storageState: options?.storageState,
       extraHTTPHeaders: {
         'Accept-Language': 'en-MY,en;q=0.9',
         ...options?.headers,

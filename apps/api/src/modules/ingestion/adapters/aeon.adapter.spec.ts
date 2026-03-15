@@ -37,6 +37,7 @@ describe('AeonAdapter', () => {
         isVisible: jest.fn().mockResolvedValue(false),
         click: jest.fn().mockResolvedValue(undefined),
       }),
+      waitForTimeout: jest.fn().mockResolvedValue(undefined),
       close: jest.fn().mockResolvedValue(undefined),
     };
 
@@ -106,9 +107,7 @@ describe('AeonAdapter', () => {
       expect(first.brand).toBe('Hokto');
       expect(first.price).toBe(10.2);
       expect(first.currency).toBe('MYR');
-      expect(first.sourceUrl).toBe(
-        'https://www.myaeon2go.com/product/22738/mushroom-shabu-shabu',
-      );
+      expect(first.sourceUrl).toBe('https://www.myaeon2go.com/product/22738/mushroom-shabu-shabu');
       expect(first.rawData).toEqual(
         expect.objectContaining({ aeonGid: 22738, originalPrice: 11.2 }),
       );
@@ -131,7 +130,7 @@ describe('AeonAdapter', () => {
 
       // "Load More" visible on first call, then gone
       const mockBtn = {
-        isVisible: jest.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
+        isVisible: jest.fn().mockResolvedValueOnce(true).mockResolvedValue(false),
         click: jest.fn().mockResolvedValue(undefined),
       };
       mockPage.getByRole.mockReturnValue(mockBtn);

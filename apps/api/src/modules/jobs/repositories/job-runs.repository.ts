@@ -1,3 +1,12 @@
+// ─── Job Runs Repository (Drizzle ORM) ───────────────────────────────────────
+//
+// Data-access layer for the job_runs table. Provides CRUD + filtered
+// pagination used by JobsService.
+//
+// All queries use Drizzle’s type-safe builder (no raw SQL) so column
+// renames or type changes are caught at compile time.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';

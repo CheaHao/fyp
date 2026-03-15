@@ -9,7 +9,11 @@ import {
 } from 'drizzle-orm/pg-core';
 import { products } from './products';
 
-// ─── Supermarkets ───────────────────────────────────────────────────────────
+// ─── Supermarkets (retailer chains) ───────────────────────────────────────────
+//
+// Top-level entity for each grocery chain (Jaya Grocer, Lotus, AEON, Mydin).
+// The supermarket_id is referenced by adapters, discovered_products, and
+// product_listings to identify which retailer owns each piece of data.
 
 export const supermarkets = pgTable('supermarkets', {
   supermarketId: uuid('supermarket_id').primaryKey().defaultRandom(),
@@ -20,7 +24,10 @@ export const supermarkets = pgTable('supermarkets', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-// ─── Stores ─────────────────────────────────────────────────────────────────
+// ─── Stores (physical locations) ─────────────────────────────────────────────
+//
+// Individual store branches of a supermarket chain.
+// lat/lon are optional — populated for map-based nearest-store features.
 
 export const stores = pgTable('stores', {
   storeId: uuid('store_id').primaryKey().defaultRandom(),
@@ -36,7 +43,11 @@ export const stores = pgTable('stores', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-// ─── Product Listings ───────────────────────────────────────────────────────
+// ─── Product Listings (retailer-specific SKU link) ───────────────────────────
+//
+// Junction between canonical products and supermarkets. Each row represents
+// "this product is sold at this supermarket under this SKU / URL".
+// Created when an admin approves a discovered_product.
 
 export const productListings = pgTable('product_listings', {
   productListingId: uuid('product_listing_id').primaryKey().defaultRandom(),

@@ -1,4 +1,26 @@
+# ─── ValueTrack Docker Compose ───────────────────────────────────────────────
+#
+# Local development stack for the ValueTrack grocery price-tracking platform.
+#
+# Services:
+#   postgres       — PostgreSQL 17 (primary data store, Drizzle ORM)
+#   redis          — Redis 7.4 (BullMQ job queues + caching)
+#   api            — NestJS REST API (HTTP server, port 3000)
+#   worker         — NestJS BullMQ worker (no HTTP, runs ingestion/forecast jobs)
+#   pgadmin        — Database admin UI (port 5050)
+#   redisinsight   — Redis admin UI (port 5540)
+#
+# Usage:
+#   docker compose -f infrastructure/docker/docker-compose.yml up --build
+#
+# Environment:
+#   Most settings have sensible defaults. Retailer supermarket IDs and secrets
+#   are loaded from ../../.env via env_file. Override per-service settings in
+#   the environment block below or in .env.
+# ─────────────────────────────────────────────────────────────────────────────
+
 services:
+  # ── PostgreSQL ─────────────────────────────────────────────────────────────
   postgres:
     image: postgres:17-alpine
     container_name: valuetrack-postgres
@@ -38,6 +60,7 @@ services:
     networks:
       - valuetrack-net
 
+  # ── NestJS API (HTTP server) ────────────────────────────────────────────
   api:
     build:
       context: ../../
@@ -77,6 +100,7 @@ services:
     networks:
       - valuetrack-net
 
+  # ── pgAdmin 4 (database management UI) ─────────────────────────────────
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: valuetrack-pgadmin
@@ -93,6 +117,7 @@ services:
     networks:
       - valuetrack-net
 
+  # ── RedisInsight (queue monitoring UI) ──────────────────────────────────
   redisinsight:
     image: redis/redisinsight:latest
     container_name: valuetrack-redisinsight
@@ -105,6 +130,10 @@ services:
     networks:
       - valuetrack-net
 
+  # ── BullMQ Worker (background job processor) ───────────────────────────
+  # Runs in Playwright Docker image with Xvfb virtual display for headed
+  # Chromium (required by AEON adapter to bypass DataDome anti-bot).
+  # Processes ingestion (scraping), forecast, alert, and import jobs.
   worker:
     build:
       context: ../../
@@ -131,16 +160,17 @@ services:
       # Only override URLs and scraping settings here (they need Docker-specific defaults).
       JAYA_GROCER_BASE_URL: ${JAYA_GROCER_BASE_URL:-https://jayagrocer.com}
       LOTUS_BASE_URL: ${LOTUS_BASE_URL:-https://www.lotuss.com.my}
-      AEON_BASE_URL: ${AEON_BASE_URL:-https://www.myaeon2go.com}
+      AEON_BASE_URL: ${AEON_BASE_URL:-https://myaeon2go.com}
       MYDIN_BASE_URL: ${MYDIN_BASE_URL:-https://www.mydin.my}
       MYDIN_GRAPHQL_URL: ${MYDIN_GRAPHQL_URL:-https://mymgtbe.mydin.my/graphql}
       # Scraping settings
       SCRAPE_DRY_RUN: ${SCRAPE_DRY_RUN:-false}
-      SCRAPE_HEADLESS: ${SCRAPE_HEADLESS:-true}
+      SCRAPE_HEADLESS: ${SCRAPE_HEADLESS:-false}
       SCRAPE_MAX_PAGES: ${SCRAPE_MAX_PAGES:-50}
       SCRAPE_BASE_DELAY_MS: ${SCRAPE_BASE_DELAY_MS:-2000}
     volumes:
       - uploads_data:/app/uploads
+      - browser_data:/app/browser-data
     depends_on:
       postgres:
         condition: service_healthy
@@ -149,6 +179,7 @@ services:
     networks:
       - valuetrack-net
 
+# ── Persistent Volumes ───────────────────────────────────────────────────
 volumes:
   pg_data:
     driver: local
@@ -156,7 +187,10 @@ volumes:
     driver: local
   uploads_data:
     driver: local
+  browser_data:
+    driver: local
 
+# ── Network (bridge isolates services from the host) ─────────────────────
 networks:
   valuetrack-net:
     driver: bridge

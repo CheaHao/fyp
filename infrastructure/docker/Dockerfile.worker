@@ -46,4 +46,12 @@ COPY --from=builder /app/apps/api/src/database/migrations ./dist/database/migrat
 # Install only Chromium browser (Playwright ships the browser manager)
 RUN node node_modules/playwright/cli.js install chromium || node apps/api/node_modules/playwright/cli.js install chromium || true
 
-CMD ["node", "dist/worker.js"]
+# Install Xvfb (virtual display) so Chromium can run in headed mode.
+# DataDome anti-bot detects headless Chromium and blocks it; headed mode
+# with a virtual display bypasses this fingerprint check.
+RUN apt-get update && apt-get install -y --no-install-recommends xvfb \
+ && rm -rf /var/lib/apt/lists/*
+
+# Wrap the worker entrypoint with Xvfb for headed-mode Chromium.
+# :99 = display number, 1280x1024x24 = resolution + colour depth.
+CMD ["sh", "-c", "Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &  sleep 1 && DISPLAY=:99 node dist/worker.js"]

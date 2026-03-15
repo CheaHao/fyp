@@ -1,3 +1,8 @@
+// ─── Job DTOs ──────────────────────────────────────────────────────────────────
+//
+// Request/response DTOs for the admin jobs audit endpoint (GET /jobs).
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { IsOptional, IsString, IsEnum } from 'class-validator';
 import { JobStatus, JobType, TriggerType } from '@valuetrack/shared-types';
 

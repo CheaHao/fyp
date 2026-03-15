@@ -1,15 +1,20 @@
 import { pgTable, uuid, varchar, boolean, timestamp, index } from 'drizzle-orm/pg-core';
 import { tsvector } from './custom-types';
 
-// ─── Categories ─────────────────────────────────────────────────────────────
-
+// ─── Categories ─────────────────────────────────────────────────────────────//
+// Hierarchical product categories (e.g. "Beverages" > "Soft Drinks").
+// parentName is nullable — null means a top-level category.
 export const categories = pgTable('categories', {
   categoryId: uuid('category_id').primaryKey().defaultRandom(),
   categoryName: varchar('category_name', { length: 255 }).notNull(),
   parentName: varchar('parent_name', { length: 255 }),
 });
 
-// ─── Products ───────────────────────────────────────────────────────────────
+// ─── Products (canonical master catalog) ───────────────────────────────────────
+//
+// Retailer-agnostic product records. Each product may have many product_listings
+// (one per supermarket that stocks it). The search_vector column is a tsvector
+// used by PostgreSQL full-text search.
 
 export const products = pgTable(
   'products',

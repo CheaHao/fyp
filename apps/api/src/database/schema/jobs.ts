@@ -1,8 +1,9 @@
 import { pgTable, uuid, varchar, text, integer, timestamp, pgEnum } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
-// ─── Enums ──────────────────────────────────────────────────────────────────
-
+// ─── Enums ──────────────────────────────────────────────────────────────────//
+// PostgreSQL enum types for job lifecycle states.
+// These are referenced by the job_runs and opendosm_imports tables below.
 export const jobStatusEnum = pgEnum('job_status', ['pending', 'running', 'completed', 'failed']);
 
 export const importStatusEnum = pgEnum('import_status', [
@@ -12,8 +13,10 @@ export const importStatusEnum = pgEnum('import_status', [
   'failed',
 ]);
 
-// ─── Job Runs ───────────────────────────────────────────────────────────────
-
+// ─── Job Runs ───────────────────────────────────────────────────────────────//
+// Audit log for every BullMQ job execution (ingestion, forecast, alert, import).
+// Created by BaseWorkerProcessor.process() before the job runs; updated with
+// status/duration/errors when it completes or fails.
 export const jobRuns = pgTable('job_runs', {
   jobRunId: uuid('job_run_id').primaryKey().defaultRandom(),
   userId: uuid('user_id').references(() => users.userId, {
@@ -33,8 +36,9 @@ export const jobRuns = pgTable('job_runs', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-// ─── OpenDOSM Imports ───────────────────────────────────────────────────────
-
+// ─── OpenDOSM Imports ───────────────────────────────────────────────────────//
+// Tracks Parquet file uploads from Malaysia’s OpenDOSM PriceCatcher dataset.
+// Each row represents one uploaded file and its processing outcome.
 export const opendosmImports = pgTable('opendosm_imports', {
   opendosmImportId: uuid('opendosm_import_id').primaryKey().defaultRandom(),
   jobRunId: uuid('job_run_id').references(() => jobRuns.jobRunId, {

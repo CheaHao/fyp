@@ -1,3 +1,19 @@
+// ─── SCRAPING FLOW — STEP 7 (API Container) — REVIEW API ────────────────────
+//
+// REST controller for the discovered-products review queue.
+//
+// After adapters scrape products and the repository inserts them into the
+// discovered_products table (Step 6), admins use these endpoints to review,
+// approve, or dismiss each item before it becomes a canonical product listing.
+//
+// Endpoints:
+//   GET  /discovered-products          — paginated list filtered by status
+//   GET  /discovered-products/:id       — single product detail
+//   PATCH /discovered-products/:id/status — approve / dismiss a product
+//
+// All endpoints require admin role (JWT + RolesGuard).
+// ─────────────────────────────────────────────────────────────────────────────
+
 import {
   Controller,
   Get,
@@ -24,10 +40,9 @@ import { DiscoveredProductStatus } from '@valuetrack/shared-types';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin')
 export class DiscoveredProductsController {
-  constructor(
-    private readonly discoveredProductsRepository: DiscoveredProductsRepository,
-  ) {}
+  constructor(private readonly discoveredProductsRepository: DiscoveredProductsRepository) {}
 
+  /** List discovered products, defaulting to PENDING status for the review queue. */
   @Get()
   async findAll(@Query() query: DiscoveredProductQueryDto) {
     const status = query.status ?? DiscoveredProductStatus.PENDING;
@@ -57,6 +72,7 @@ export class DiscoveredProductsController {
     return this.toResponseDto(dp);
   }
 
+  /** Transition a discovered product to approved or dismissed. */
   @Patch(':id/status')
   async updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
@@ -69,6 +85,7 @@ export class DiscoveredProductsController {
     return this.toResponseDto(updated);
   }
 
+  /** Map the DB row to a flat response DTO, stripping internal fields like rawData. */
   private toResponseDto(dp: {
     discoveredProductId: string;
     supermarketId: string;

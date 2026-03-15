@@ -10,7 +10,19 @@ import {
 } from 'drizzle-orm/pg-core';
 import { supermarkets } from './retailers';
 
-// ─── Discovered Products (staging table for unmatched scraped items) ─────────
+// ─── Discovered Products (staging table for scraped items awaiting review) ─────
+//
+// Every scrape run (Step 5–6) inserts raw product data here via upsert.
+// Products stay in "pending" status until an admin approves or dismisses them
+// through the discovered-products review API (Step 7).
+//
+// Unique constraint: (supermarket_id, retailer_sku) — ensures one row per
+// product per retailer. Re-scraping the same SKU updates existing rows.
+//
+// Related tables:
+//   supermarkets  — FK supermarket_id identifies the source retailer
+//   products      — approved items are later linked to canonical products
+// ─────────────────────────────────────────────────────────────────────────────
 
 export const discoveredProducts = pgTable(
   'discovered_products',

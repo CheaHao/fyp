@@ -1,3 +1,10 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// @valuetrack/shared-types
+//
+// Shared enums and interfaces consumed by API, worker, and frontend packages.
+// This package is the single source of truth for domain constants so that
+// enum values stay consistent across the monorepo without duplication.
+// ─────────────────────────────────────────────────────────────────────────────
 // ─── User ───────────────────────────────────────────────────────────────────
 
 export enum UserRole {
@@ -5,8 +12,10 @@ export enum UserRole {
   ADMIN = 'admin',
 }
 
-// ─── Jobs ───────────────────────────────────────────────────────────────────
-
+// ─── Jobs ───────────────────────────────────────────────────────────────────//
+// BullMQ job lifecycle enums. Used by both the API (to create jobs) and
+// the worker (to update status). QueueName values must match the queue
+// registrations in constants.ts.
 export enum JobStatus {
   PENDING = 'pending',
   RUNNING = 'running',
@@ -104,7 +113,7 @@ export enum AppEnv {
   DEVELOPMENT = 'development',
 }
 
-// ─── Ingestion ──────────────────────────────────────────────────────────────
+// ─── Ingestion (discovered product review pipeline) ─────────────────────────
 
 export enum DiscoveredProductStatus {
   PENDING = 'pending',
@@ -122,7 +131,10 @@ export enum SearchSortBy {
   NAME_DESC = 'name_desc',
 }
 
-// ─── Common Response Types ──────────────────────────────────────────────────
+// ─── Common Response Types (API envelope shapes) ────────────────────────────
+//
+// Standardized API response envelopes used by the TransformInterceptor.
+// Frontend clients can rely on these shapes for type-safe response handling.
 
 export interface ApiResponse<T> {
   data: T;
@@ -149,7 +161,10 @@ export interface ApiErrorResponse {
   path: string;
 }
 
-// ─── Health ─────────────────────────────────────────────────────────────────
+// ─── Health (system status check shapes) ───────────────────────────────────
+//
+// Response shapes for GET /health. Includes DB/Redis connectivity,
+// BullMQ queue depths, and uptime for operational monitoring.
 
 export interface QueueHealthStats {
   name: string;

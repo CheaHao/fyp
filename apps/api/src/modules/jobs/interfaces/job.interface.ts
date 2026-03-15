@@ -1,3 +1,8 @@
+// ─── Job Run Types ─────────────────────────────────────────────────────────────
+//
+// Inferred from the Drizzle schema so types stay in sync with migrations.
+// JobRun = SELECT shape, NewJobRun = INSERT shape.
+
 import { jobRuns } from '@database/schema';
 
 // ─── Job Runs ───────────────────────────────────────────────────────────────

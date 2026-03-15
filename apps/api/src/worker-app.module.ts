@@ -1,3 +1,15 @@
+// ─── Worker App Module (NestJS root module for the worker process) ──────────
+//
+// This is the counterpart of AppModule but for the worker container.
+// It wires:
+//   • ConfigModule — env validation
+//   • DatabaseModule — Drizzle ORM + PostgreSQL
+//   • BullModule — Redis connection for BullMQ job queues
+//   • WorkerModule — registers queues + processor classes
+//
+// Unlike AppModule, this does NOT import HTTP controllers or auth guards.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';

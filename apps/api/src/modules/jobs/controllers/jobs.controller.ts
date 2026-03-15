@@ -1,11 +1,13 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Query,
-  ParseUUIDPipe,
-  UseGuards,
-} from '@nestjs/common';
+// ─── Jobs Controller (admin read-only) ────────────────────────────────────────
+//
+// Exposes the job_runs audit log via GET endpoints so admins can monitor
+// past and in-progress scraping / forecast / alert / import jobs.
+//
+//   GET /jobs       — paginated, filterable list of job runs
+//   GET /jobs/:id   — single job run detail (includes error info)
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { Controller, Get, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
 import { JobsService } from '../services';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';

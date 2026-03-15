@@ -1,3 +1,16 @@
+// ─── SCRAPING FLOW — Job Run Lifecycle Service ───────────────────────────────
+//
+// Domain service for job_runs — the audit log of every BullMQ job execution.
+//
+// Used by two callers:
+//   1. BaseWorkerProcessor (worker container) — calls createRun / completeRun /
+//      failRun as lifecycle hooks around each job’s execute() method.
+//   2. JobsController (API container) — calls findAll / findById for the
+//      admin dashboard (GET /jobs endpoints).
+//
+// Maps DB rows to JobRunResponseDto for API responses.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { JobRunsRepository } from '../repositories';
 import { JobRunResponseDto } from '../dto';

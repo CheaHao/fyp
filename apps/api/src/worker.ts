@@ -1,3 +1,16 @@
+// ─── Worker Process Entrypoint ─────────────────────────────────────────────────
+//
+// Boots a NestJS application context (no HTTP server) that runs BullMQ
+// worker processors. Each processor listens on a named Redis queue and
+// executes jobs (ingestion scrapes, forecasts, alerts, imports).
+//
+// In Docker this runs inside the worker container with Xvfb providing a
+// virtual display for headed-mode Chromium (required by the AEON adapter
+// to bypass DataDome anti-bot detection).
+//
+// Lifecycle: bootstrap → listen for SIGTERM/SIGINT → graceful shutdown.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
 import { WorkerAppModule } from './worker-app.module';
