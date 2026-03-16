@@ -19,6 +19,6 @@ import {
     StoresRepository,
     ProductListingsRepository,
   ],
-  exports: [SupermarketsService, StoresService, ProductListingsService],
+  exports: [SupermarketsService, StoresService, ProductListingsService, ProductListingsRepository],
 })
 export class RetailersModule {}

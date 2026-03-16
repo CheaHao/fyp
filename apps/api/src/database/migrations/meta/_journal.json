@@ -43,6 +43,13 @@
       "when": 1772849119982,
       "tag": "0005_sudden_marvel_apes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1773782400000,
+      "tag": "0006_seed_categories_and_match_candidate",
+      "breakpoints": true
     }
   ]
 }

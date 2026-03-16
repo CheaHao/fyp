@@ -24,6 +24,12 @@ import {
     PriceHistoriesRepository,
     PricePredictionsRepository,
   ],
-  exports: [CurrentPricesService, PriceHistoriesService, PricePredictionsService],
+  exports: [
+    CurrentPricesService,
+    PriceHistoriesService,
+    PricePredictionsService,
+    CurrentPricesRepository,
+    PriceHistoriesRepository,
+  ],
 })
 export class PricingModule {}

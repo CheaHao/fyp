@@ -5,8 +5,8 @@ import { QueueName } from '@valuetrack/shared-types';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
-import { TriggerIngestionDto } from '../dto';
-import { IngestionService } from '../services';
+import { TriggerIngestionDto, TriggerSeedDto } from '../dto';
+import { IngestionService, ProductSeedingService } from '../services';
 
 // ─── SCRAPING FLOW — STEP 1 (API Container) ──────────────────────────────────
 //
@@ -29,6 +29,7 @@ import { IngestionService } from '../services';
 export class IngestionController {
   constructor(
     private readonly ingestionService: IngestionService,
+    private readonly productSeedingService: ProductSeedingService,
     @InjectQueue(QueueName.INGESTION) private readonly ingestionQueue: Queue,
   ) {}
 
@@ -75,5 +76,23 @@ export class IngestionController {
   @Roles('admin')
   getAdapters() {
     return { adapters: this.ingestionService.getRegisteredAdapters() };
+  }
+
+  /**
+   * Trigger the one-time product seeding pipeline.
+   * Seeds baseline retailer as canonical products, then matches
+   * remaining retailers against those products.
+   */
+  @Post('seed')
+  @Roles('admin')
+  async triggerSeed(@Body() dto: TriggerSeedDto) {
+    const adapterMap = this.ingestionService.getAdapterMap();
+
+    const summaries = await this.productSeedingService.seedAll(
+      adapterMap,
+      dto.baselineSupermarketId,
+    );
+
+    return { message: 'Seeding complete', summaries };
   }
 }

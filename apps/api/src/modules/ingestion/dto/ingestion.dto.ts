@@ -4,7 +4,18 @@
 // Validated via class-validator decorators; transformed via class-transformer.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { IsOptional, IsString, IsUUID, IsEnum, IsInt, Min, Max } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsUUID,
+  IsEnum,
+  IsInt,
+  IsArray,
+  Min,
+  Max,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { DiscoveredProductStatus } from '@valuetrack/shared-types';
 
@@ -42,6 +53,12 @@ export class DiscoveredProductQueryDto {
   limit?: number;
 }
 
+/** Body for POST /ingestion/seed — trigger the product seeding pipeline. */
+export class TriggerSeedDto {
+  @IsUUID()
+  baselineSupermarketId!: string;
+}
+
 /** Flat response shape returned by discovered-products endpoints. */
 export class DiscoveredProductResponseDto {
   discoveredProductId!: string;
@@ -54,8 +71,65 @@ export class DiscoveredProductResponseDto {
   categoryHint!: string | null;
   imageUrl!: string | null;
   status!: string;
+  matchCandidateProductId!: string | null;
   discoveredAt!: Date;
   reviewedAt!: Date | null;
   createdAt!: Date;
   updatedAt!: Date;
+}
+
+/** Body for POST /discovered-products/:id/convert — convert to a new canonical product. */
+export class ConvertDiscoveredProductDto {
+  @IsUUID()
+  @IsOptional()
+  categoryId?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  name?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  brand?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  unitLabel?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  unitSize?: string;
+}
+
+/** Body for POST /discovered-products/:id/link — link to an existing product. */
+export class LinkDiscoveredProductDto {
+  @IsUUID()
+  productId!: string;
+}
+
+/** Body for POST /discovered-products/bulk-convert. */
+export class BulkConvertDto {
+  @IsArray()
+  @IsUUID('4', { each: true })
+  discoveredProductIds!: string[];
+}
+
+/** Body for POST /discovered-products/bulk-link. */
+export class BulkLinkDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BulkLinkItem)
+  items!: BulkLinkItem[];
+}
+
+export class BulkLinkItem {
+  @IsUUID()
+  discoveredProductId!: string;
+
+  @IsUUID()
+  productId!: string;
 }

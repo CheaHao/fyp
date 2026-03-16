@@ -7,9 +7,13 @@
 // approve, or dismiss each item before it becomes a canonical product listing.
 //
 // Endpoints:
-//   GET  /discovered-products          — paginated list filtered by status
-//   GET  /discovered-products/:id       — single product detail
-//   PATCH /discovered-products/:id/status — approve / dismiss a product
+//   GET   /discovered-products               — paginated list filtered by status
+//   GET   /discovered-products/:id            — single product detail
+//   PATCH /discovered-products/:id/status      — approve / dismiss a product
+//   POST  /discovered-products/:id/convert     — convert to new canonical product
+//   POST  /discovered-products/:id/link        — link to existing canonical product
+//   POST  /discovered-products/bulk-convert    — batch convert multiple products
+//   POST  /discovered-products/bulk-link       — batch link multiple products
 //
 // All endpoints require admin role (JWT + RolesGuard).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -17,6 +21,7 @@
 import {
   Controller,
   Get,
+  Post,
   Patch,
   Param,
   Query,
@@ -29,10 +34,15 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { DiscoveredProductsRepository } from '../repositories';
+import { DiscoveredProductConversionService } from '../services';
 import {
   UpdateDiscoveredProductStatusDto,
   DiscoveredProductQueryDto,
   DiscoveredProductResponseDto,
+  ConvertDiscoveredProductDto,
+  LinkDiscoveredProductDto,
+  BulkConvertDto,
+  BulkLinkDto,
 } from '../dto';
 import { DiscoveredProductStatus } from '@valuetrack/shared-types';
 
@@ -40,7 +50,10 @@ import { DiscoveredProductStatus } from '@valuetrack/shared-types';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin')
 export class DiscoveredProductsController {
-  constructor(private readonly discoveredProductsRepository: DiscoveredProductsRepository) {}
+  constructor(
+    private readonly discoveredProductsRepository: DiscoveredProductsRepository,
+    private readonly conversionService: DiscoveredProductConversionService,
+  ) {}
 
   /** List discovered products, defaulting to PENDING status for the review queue. */
   @Get()
@@ -61,6 +74,18 @@ export class DiscoveredProductsController {
       page,
       limit,
     };
+  }
+
+  /** Bulk convert multiple discovered products into new canonical products. */
+  @Post('bulk-convert')
+  async bulkConvert(@Body() dto: BulkConvertDto) {
+    return this.conversionService.bulkConvert(dto.discoveredProductIds);
+  }
+
+  /** Bulk link multiple discovered products to existing canonical products. */
+  @Post('bulk-link')
+  async bulkLink(@Body() dto: BulkLinkDto) {
+    return this.conversionService.bulkLink(dto.items);
   }
 
   @Get(':id')
@@ -85,6 +110,18 @@ export class DiscoveredProductsController {
     return this.toResponseDto(updated);
   }
 
+  /** Convert a discovered product into a new canonical product + listing. */
+  @Post(':id/convert')
+  async convert(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ConvertDiscoveredProductDto) {
+    return this.conversionService.convert(id, dto);
+  }
+
+  /** Link a discovered product to an existing canonical product. */
+  @Post(':id/link')
+  async link(@Param('id', ParseUUIDPipe) id: string, @Body() dto: LinkDiscoveredProductDto) {
+    return this.conversionService.link(id, dto.productId);
+  }
+
   /** Map the DB row to a flat response DTO, stripping internal fields like rawData. */
   private toResponseDto(dp: {
     discoveredProductId: string;
@@ -96,6 +133,7 @@ export class DiscoveredProductsController {
     sourceUrl: string | null;
     categoryHint: string | null;
     imageUrl: string | null;
+    matchCandidateProductId: string | null;
     status: string;
     discoveredAt: Date;
     reviewedAt: Date | null;
@@ -112,6 +150,7 @@ export class DiscoveredProductsController {
       sourceUrl: dp.sourceUrl,
       categoryHint: dp.categoryHint,
       imageUrl: dp.imageUrl,
+      matchCandidateProductId: dp.matchCandidateProductId,
       status: dp.status,
       discoveredAt: dp.discoveredAt,
       reviewedAt: dp.reviewedAt,

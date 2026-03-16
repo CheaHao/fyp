@@ -1,3 +1,10 @@
+// ─── PRODUCT LISTINGS REPOSITORY ─────────────────────────────────────────────
+//
+// Data-access layer for `product_listings` — the junction between a canonical
+// product and a specific supermarket's offering (retailer URL, external ID,
+// active status). Provides CRUD and batch insert for the seeding pipeline.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
@@ -14,6 +21,13 @@ export class ProductListingsRepository {
     const [listing] = await this.db.insert(productListings).values(data).returning();
     this.logger.log(`Product listing created: ${listing.productListingId}`);
     return listing;
+  }
+
+  async createBatch(items: NewProductListing[]): Promise<ProductListing[]> {
+    if (items.length === 0) return [];
+    const results = await this.db.insert(productListings).values(items).returning();
+    this.logger.log(`Batch created ${results.length} product listings`);
+    return results;
   }
 
   async findById(productListingId: string): Promise<ProductListing | undefined> {

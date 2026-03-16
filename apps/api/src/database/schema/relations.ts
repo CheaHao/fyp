@@ -257,4 +257,8 @@ export const discoveredProductsRelations = relations(discoveredProducts, ({ one 
     fields: [discoveredProducts.supermarketId],
     references: [supermarkets.supermarketId],
   }),
+  matchCandidateProduct: one(products, {
+    fields: [discoveredProducts.matchCandidateProductId],
+    references: [products.productId],
+  }),
 }));

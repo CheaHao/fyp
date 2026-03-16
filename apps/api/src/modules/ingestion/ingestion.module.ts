@@ -5,7 +5,14 @@ import { RetailersModule } from '@modules/retailers/retailers.module';
 import { ProductsModule } from '@modules/products/products.module';
 import { PricingModule } from '@modules/pricing/pricing.module';
 import { IngestionController, DiscoveredProductsController } from './controllers';
-import { IngestionService, ScraperHttpService, ScraperPlaywrightService } from './services';
+import {
+  IngestionService,
+  ScraperHttpService,
+  ScraperPlaywrightService,
+  ProductSeedingService,
+  CategoryHintMapService,
+  DiscoveredProductConversionService,
+} from './services';
 import { DiscoveredProductsRepository } from './repositories';
 import { JayaGrocerAdapter, LotusAdapter, AeonAdapter, MydinAdapter } from './adapters';
 
@@ -35,6 +42,9 @@ import { JayaGrocerAdapter, LotusAdapter, AeonAdapter, MydinAdapter } from './ad
   controllers: [IngestionController, DiscoveredProductsController],
   providers: [
     IngestionService,
+    ProductSeedingService,
+    CategoryHintMapService,
+    DiscoveredProductConversionService,
     ScraperHttpService,
     ScraperPlaywrightService,
     DiscoveredProductsRepository,
@@ -43,7 +53,7 @@ import { JayaGrocerAdapter, LotusAdapter, AeonAdapter, MydinAdapter } from './ad
     AeonAdapter,
     MydinAdapter,
   ],
-  exports: [IngestionService],
+  exports: [IngestionService, ProductSeedingService],
 })
 export class IngestionModule implements OnModuleInit {
   constructor(

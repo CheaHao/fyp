@@ -1,3 +1,10 @@
+// ─── PRODUCTS SERVICE ────────────────────────────────────────────────────────
+//
+// Application service for canonical products. Delegates persistence to
+// ProductsRepository and exposes fuzzy-search helpers used by the ingestion
+// pipeline's cross-retailer matching (pg_trgm name + brand similarity).
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { ProductsRepository } from '../repositories';
 import { CategoriesRepository } from '../repositories';
@@ -15,6 +22,14 @@ export class ProductsService {
 
   async findBySimilarName(name: string, threshold?: number): Promise<Product[]> {
     return this.productsRepository.findBySimilarName(name, threshold);
+  }
+
+  async findBySimilarNameAndBrand(
+    name: string,
+    brand: string | undefined,
+    threshold?: number,
+  ): Promise<Product[]> {
+    return this.productsRepository.findBySimilarNameAndBrand(name, brand, threshold);
   }
 
   async create(dto: CreateProductDto): Promise<ProductResponseDto> {

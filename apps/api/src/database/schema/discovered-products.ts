@@ -9,6 +9,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { supermarkets } from './retailers';
+import { products } from './products';
 
 // ─── Discovered Products (staging table for scraped items awaiting review) ─────
 //
@@ -41,6 +42,10 @@ export const discoveredProducts = pgTable(
     rawData: jsonb('raw_data'),
     discoveredAt: timestamp('discovered_at', { withTimezone: true }).notNull().defaultNow(),
     status: varchar('status', { length: 20 }).notNull().default('pending'),
+    matchCandidateProductId: uuid('match_candidate_product_id').references(
+      () => products.productId,
+      { onDelete: 'set null' },
+    ),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

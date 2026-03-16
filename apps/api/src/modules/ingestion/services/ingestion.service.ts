@@ -178,24 +178,47 @@ export class IngestionService {
 
     // ── MATCHING STEP 2: Fuzzy name match (pg_trgm) ──────────────────────
     // Query: SELECT * FROM products WHERE similarity(name, ?) > 0.3 ORDER BY similarity DESC
-    // This catches products that exist in the DB under a slightly different name.
-    const similarProducts = await this.productsService.findBySimilarName(product.name);
+    // Uses brand-aware scoring (70% name + 30% brand) when brand is available.
+    const similarProducts = await this.productsService.findBySimilarNameAndBrand(
+      product.name,
+      product.brand,
+    );
 
     if (similarProducts.length > 0) {
-      // Take the best match — check if there's already a listing for this supermarket
-      for (const matchedProduct of similarProducts) {
-        const existingListing = await this.productListingsService.findByRetailerSkuAndSupermarket(
-          product.retailerSku,
-          supermarketId,
-        );
+      const best = similarProducts[0];
 
-        if (existingListing) {
-          return this.upsertPrice(existingListing.productListingId, product, batchId, observedAt);
-        }
+      // Brand-aware confidence check
+      const brandMatch =
+        (!product.brand && !best.brand) ||
+        (product.brand &&
+          best.brand &&
+          product.brand.trim().toLowerCase() === best.brand.trim().toLowerCase());
+
+      if (brandMatch) {
+        // High confidence: auto-link by creating a new listing for this supermarket
+        const newListing = await this.productListingsService.create({
+          productId: best.productId,
+          supermarketId,
+          retailerSku: product.retailerSku,
+          sourceUrl: product.sourceUrl,
+        });
+        return this.upsertPrice(newListing.productListingId, product, batchId, observedAt);
       }
 
-      // There's a similar product but no listing for this supermarket — stage as discovered
-      // (Admin will decide if it should be linked to the existing product or is a new one)
+      // Medium confidence: stage as discovered with match candidate for admin review
+      await this.discoveredProductsRepository.upsert({
+        supermarketId,
+        retailerSku: product.retailerSku,
+        name: product.name,
+        brand: product.brand ?? null,
+        price: product.price !== undefined ? String(product.price) : null,
+        sourceUrl: product.sourceUrl ?? null,
+        categoryHint: product.categoryHint ?? null,
+        imageUrl: product.imageUrl ?? null,
+        rawData: product.rawData ?? null,
+        matchCandidateProductId: best.productId,
+      });
+      return 'discovered';
     }
 
     // ── MATCHING STEP 3: No match — stage as discovered product ──────────
@@ -287,5 +310,9 @@ export class IngestionService {
       name: a.name,
       supermarketId: a.supermarketId,
     }));
+  }
+
+  getAdapterMap(): Map<string, IRetailerAdapter> {
+    return this.adapters;
   }
 }

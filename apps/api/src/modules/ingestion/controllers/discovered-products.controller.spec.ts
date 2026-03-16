@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { DiscoveredProductsController } from './discovered-products.controller';
 import { DiscoveredProductsRepository } from '../repositories';
+import { DiscoveredProductConversionService } from '../services';
 import { DiscoveredProductStatus } from '@valuetrack/shared-types';
 
 const mockDiscoveredProduct = {
@@ -14,6 +15,7 @@ const mockDiscoveredProduct = {
   sourceUrl: 'https://example.com/product/1',
   categoryHint: 'Beverages',
   imageUrl: 'https://example.com/img.jpg',
+  matchCandidateProductId: null,
   rawData: null,
   status: 'pending',
   discoveredAt: new Date('2024-01-01'),
@@ -38,12 +40,19 @@ describe('DiscoveredProductsController', () => {
             updateStatus: jest.fn(),
           },
         },
+        {
+          provide: DiscoveredProductConversionService,
+          useValue: {
+            convert: jest.fn(),
+            link: jest.fn(),
+            bulkConvert: jest.fn(),
+            bulkLink: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
-    controller = module.get<DiscoveredProductsController>(
-      DiscoveredProductsController,
-    );
+    controller = module.get<DiscoveredProductsController>(DiscoveredProductsController);
     repository = module.get(DiscoveredProductsRepository);
   });
 
@@ -60,11 +69,7 @@ describe('DiscoveredProductsController', () => {
 
       const result = await controller.findAll({});
 
-      expect(repository.findByStatus).toHaveBeenCalledWith(
-        DiscoveredProductStatus.PENDING,
-        1,
-        20,
-      );
+      expect(repository.findByStatus).toHaveBeenCalledWith(DiscoveredProductStatus.PENDING, 1, 20);
       expect(result.data).toHaveLength(1);
       expect(result.total).toBe(1);
       expect(result.page).toBe(1);
@@ -80,11 +85,7 @@ describe('DiscoveredProductsController', () => {
         limit: 10,
       });
 
-      expect(repository.findByStatus).toHaveBeenCalledWith(
-        DiscoveredProductStatus.APPROVED,
-        2,
-        10,
-      );
+      expect(repository.findByStatus).toHaveBeenCalledWith(DiscoveredProductStatus.APPROVED, 2, 10);
     });
   });
 
@@ -101,9 +102,7 @@ describe('DiscoveredProductsController', () => {
     it('should throw NotFoundException if not found', async () => {
       repository.findById.mockResolvedValue(undefined as never);
 
-      await expect(controller.findById('nonexistent')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(controller.findById('nonexistent')).rejects.toThrow(NotFoundException);
     });
   });
 
