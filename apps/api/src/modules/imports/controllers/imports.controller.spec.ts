@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ImportsController } from './imports.controller';
 import { ImportsService } from '../services/imports.service';
+import { ProductOpendosmMappingsRepository } from '../repositories/product-opendosm-mappings.repository';
 
 describe('ImportsController', () => {
   let controller: ImportsController;
@@ -41,6 +42,13 @@ describe('ImportsController', () => {
             delete: jest.fn(),
             uploadLookupItem: jest.fn(),
             uploadPricecatcher: jest.fn(),
+          },
+        },
+        {
+          provide: ProductOpendosmMappingsRepository,
+          useValue: {
+            findByStatus: jest.fn(),
+            updateStatus: jest.fn(),
           },
         },
       ],

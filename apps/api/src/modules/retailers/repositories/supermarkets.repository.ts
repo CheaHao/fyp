@@ -1,3 +1,13 @@
+// ─── SUPERMARKETS REPOSITORY ─────────────────────────────────────────────────
+//
+// Data-access layer for the `supermarkets` table. Stores both real retailers
+// (Aeon, Mydin, Lotus's) and virtual sources like "OpenDOSM (DOSM)".
+//
+// In the OpenDOSM pipeline, this repo is used by ensureOpendosmSupermarket()
+// to find or create the virtual "OpenDOSM (DOSM)" record, which acts as the
+// supermarket FK for product_listings created from government price data.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
@@ -10,6 +20,7 @@ export class SupermarketsRepository {
 
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
+  /** Create a new supermarket record. Used by seed scripts and ensureOpendosmSupermarket(). */
   async create(data: NewSupermarket): Promise<Supermarket> {
     const [supermarket] = await this.db.insert(supermarkets).values(data).returning();
     this.logger.log(`Supermarket created: ${supermarket.supermarketId}`);
@@ -25,6 +36,7 @@ export class SupermarketsRepository {
     return supermarket;
   }
 
+  /** Find by exact name match. Used by ensureOpendosmSupermarket() to check if already exists. */
   async findByName(name: string): Promise<Supermarket | undefined> {
     const [supermarket] = await this.db
       .select()

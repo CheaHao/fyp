@@ -24,11 +24,12 @@ import { extname, join } from 'path';
 import { randomUUID } from 'crypto';
 import { ImportsService } from '../services';
 import { CreateOpendosmImportDto, UpdateOpendosmImportDto, UploadOpendosmFileDto } from '../dto';
+import { ProductOpendosmMappingsRepository } from '../repositories';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
-import { UserRole } from '@valuetrack/shared-types';
+import { UserRole, MappingStatus } from '@valuetrack/shared-types';
 
 const opendosmStorage = diskStorage({
   destination: join(process.cwd(), 'uploads', 'opendosm'),
@@ -54,7 +55,10 @@ const parquetFileFilter = (
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class ImportsController {
-  constructor(private readonly importsService: ImportsService) {}
+  constructor(
+    private readonly importsService: ImportsService,
+    private readonly mappingsRepo: ProductOpendosmMappingsRepository,
+  ) {}
 
   @Post()
   async create(@CurrentUser('userId') userId: string, @Body() dto: CreateOpendosmImportDto) {
@@ -127,5 +131,37 @@ export class ImportsController {
       throw new BadRequestException('File is required');
     }
     return this.importsService.uploadPricecatcher(userId, file, dto.datasetVersion);
+  }
+
+  // ─── OpenDOSM Mapping Admin Endpoints ─────────────────────────────────
+
+  @Get('opendosm/mappings')
+  async getMappings(
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const mappingStatus = status || MappingStatus.PENDING_REVIEW;
+    return this.mappingsRepo.findByStatus(
+      mappingStatus,
+      page ? parseInt(page, 10) : 1,
+      limit ? parseInt(limit, 10) : 20,
+    );
+  }
+
+  @Patch('opendosm/mappings/:id')
+  async updateMapping(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { status: string; adminNotes?: string },
+  ) {
+    const validStatuses = [MappingStatus.APPROVED, MappingStatus.REJECTED];
+    if (!validStatuses.includes(body.status as MappingStatus)) {
+      throw new BadRequestException(`Status must be one of: ${validStatuses.join(', ')}`);
+    }
+    const updated = await this.mappingsRepo.updateStatus(id, body.status, body.adminNotes);
+    if (!updated) {
+      throw new BadRequestException(`Mapping ${id} not found`);
+    }
+    return updated;
   }
 }

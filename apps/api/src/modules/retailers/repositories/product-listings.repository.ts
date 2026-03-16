@@ -1,12 +1,19 @@
 // ─── PRODUCT LISTINGS REPOSITORY ─────────────────────────────────────────────
 //
 // Data-access layer for `product_listings` — the junction between a canonical
-// product and a specific supermarket's offering (retailer URL, external ID,
-// active status). Provides CRUD and batch insert for the seeding pipeline.
+// product and a specific supermarket's offering. Each listing represents a
+// product being sold at a particular retailer, identified by:
+//   - product_id: FK to the canonical `products` table
+//   - supermarket_id: FK to `supermarkets` (real retailers or virtual sources)
+//   - retailer_sku: retailer-specific product code (e.g. "opendosm-123")
+//
+// For the OpenDOSM pipeline, findOrCreateForOpendosm() creates listings under
+// the virtual "OpenDOSM (DOSM)" supermarket with SKUs like "opendosm-{itemCode}".
+// Uses ON CONFLICT DO NOTHING for concurrency safety.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { productListings } from '@database/schema';
 import { NewProductListing, ProductListing } from '../interfaces';
@@ -158,5 +165,57 @@ export class ProductListingsRepository {
       .where(eq(productListings.productListingId, productListingId))
       .returning();
     return result.length > 0;
+  }
+
+  /**
+   * Find or create a product listing under the OpenDOSM virtual supermarket.
+   *
+   * This is the primary way the import pipeline links OpenDOSM data to the
+   * product_listings schema. Each approved mapping (product + item_code) gets
+   * exactly one listing under the OpenDOSM supermarket.
+   *
+   * Uses a check-then-insert pattern with ON CONFLICT DO NOTHING for safety:
+   *   1. Check if listing exists (findByProductAndSupermarket)
+   *   2. If not, insert with ON CONFLICT DO NOTHING
+   *   3. If ON CONFLICT fired (race condition), fetch existing row
+   *
+   * The retailer_sku is set to "opendosm-{itemCode}" as a unique identifier
+   * since OpenDOSM items don't have traditional SKUs.
+   *
+   * @param productId     UUID of the canonical product
+   * @param supermarketId UUID of the "OpenDOSM (DOSM)" supermarket
+   * @param itemCode      OpenDOSM item code (e.g. "123")
+   * @returns The found or created ProductListing
+   */
+  async findOrCreateForOpendosm(
+    productId: string,
+    supermarketId: string,
+    itemCode: string,
+  ): Promise<ProductListing> {
+    // Check if listing already exists
+    const existing = await this.findByProductAndSupermarket(productId, supermarketId);
+    if (existing) return existing;
+
+    // Create with ON CONFLICT safety
+    const retailerSku = `opendosm-${itemCode}`;
+    const [listing] = await this.db
+      .insert(productListings)
+      .values({
+        productId,
+        supermarketId,
+        retailerSku,
+        isActive: true,
+      })
+      .onConflictDoNothing()
+      .returning();
+
+    // If ON CONFLICT fired (concurrent insert), fetch the existing row
+    if (!listing) {
+      const fallback = await this.findByProductAndSupermarket(productId, supermarketId);
+      return fallback!;
+    }
+
+    this.logger.log(`OpenDOSM listing created: product=${productId}, sku=${retailerSku}`);
+    return listing;
   }
 }

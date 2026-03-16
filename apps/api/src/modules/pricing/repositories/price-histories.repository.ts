@@ -1,5 +1,27 @@
+// ─── PRICE HISTORIES REPOSITORY ────────────────────────────────────────────
+//
+// Data-access layer for the `price_histories` table — the append-only time
+// series of price observations. Each row records a single price observation
+// for a product listing at a specific point in time.
+//
+// This is the core data store for ValueTrack's price tracking. Data comes from:
+//   - Retailer scraping (Aeon, Mydin, etc.) via worker processors
+//   - OpenDOSM PriceCatcher import (government data, Step 3 of pipeline)
+//
+// Key fields:
+//   - product_listing_id: FK to product_listings (product + supermarket combo)
+//   - price: observed price in the listing's currency
+//   - observed_at: when the price was recorded
+//   - source: PriceSource enum ("scrape", "opendosm", etc.)
+//   - source_batch_id: groups rows by import batch (e.g. "opendosm-2024-01")
+//     Used for resume support and data lineage tracking.
+//
+// The table can grow very large (8.97M+ records from OpenDOSM alone).
+// Queries should always filter by product_listing_id and/or date range.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, gte, lte } from 'drizzle-orm';
+import { and, count, eq, gte, lte } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { priceHistories } from '@database/schema';
 import { NewPriceHistory, PriceHistory } from '../interfaces';
@@ -10,20 +32,42 @@ export class PriceHistoriesRepository {
 
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
+  /** Insert a single price observation. Used by real-time scraping workers. */
   async create(data: NewPriceHistory): Promise<PriceHistory> {
     const [history] = await this.db.insert(priceHistories).values(data).returning();
     this.logger.log(`Price history created: ${history.priceHistoryId}`);
     return history;
   }
 
+  /**
+   * Bulk-insert price observations. Used by Step 3 of the OpenDOSM pipeline
+   * to insert batches of ~1000 rows parsed from parquet files.
+   * Returns the inserted rows (with generated IDs and timestamps).
+   */
   async createBatch(items: NewPriceHistory[]): Promise<PriceHistory[]> {
     if (items.length === 0) return [];
 
     const result = await this.db.insert(priceHistories).values(items).returning();
-    this.logger.log(`Batch price history created: ${result.length} records`);
     return result;
   }
 
+  /**
+   * Count rows with a specific source_batch_id. Used for resume support:
+   * if a batch ID (e.g. "opendosm-2024-01") already has records, that file
+   * was already imported and can be skipped. This avoids duplicate inserts
+   * when restarting after a crash.
+   *
+   * Uses Drizzle's count() aggregate for efficiency (single-row result).
+   */
+  async countBySourceBatchId(sourceBatchId: string): Promise<number> {
+    const [row] = await this.db
+      .select({ cnt: count() })
+      .from(priceHistories)
+      .where(eq(priceHistories.sourceBatchId, sourceBatchId));
+    return row ? Number(row.cnt) : 0;
+  }
+
+  /** Find a single price history record by its UUID primary key */
   async findById(priceHistoryId: string): Promise<PriceHistory | undefined> {
     const [history] = await this.db
       .select()
@@ -33,6 +77,10 @@ export class PriceHistoriesRepository {
     return history;
   }
 
+  /**
+   * Get paginated price history for a specific product listing.
+   * Ordered chronologically by observed_at. Used by the price chart API.
+   */
   async findByListingId(
     productListingId: string,
     page: number = 1,
@@ -57,6 +105,11 @@ export class PriceHistoriesRepository {
     return { data, total: countResult.length };
   }
 
+  /**
+   * Get paginated price history within a date range for a product listing.
+   * Used for charting and analytics APIs where the caller specifies
+   * a time window (e.g. last 30 days, last 6 months).
+   */
   async findByListingIdAndDateRange(
     productListingId: string,
     startDate: Date,
@@ -88,10 +141,12 @@ export class PriceHistoriesRepository {
     return { data, total: countResult.length };
   }
 
-  async existsForListingToday(
-    productListingId: string,
-    date: Date,
-  ): Promise<boolean> {
+  /**
+   * Check if a price observation already exists for a listing on a given date.
+   * Used by scraping workers to avoid inserting duplicate prices for the same
+   * product on the same day (deduplication at the application level).
+   */
+  async existsForListingToday(productListingId: string, date: Date): Promise<boolean> {
     const startOfDay = new Date(date);
     startOfDay.setUTCHours(0, 0, 0, 0);
     const endOfDay = new Date(date);

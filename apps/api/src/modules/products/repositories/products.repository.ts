@@ -68,6 +68,26 @@ export class ProductsRepository {
     return { data, total: countResult.length };
   }
 
+  /**
+   * Fuzzy name search using PostgreSQL's pg_trgm extension.
+   *
+   * The similarity() function computes the ratio of shared trigrams between
+   * two strings (0.0 = no match, 1.0 = identical). Results are filtered by
+   * the threshold and ordered by descending similarity, returning the top 5.
+   *
+   * This is the core matching engine used by Step 2 of the OpenDOSM pipeline.
+   * It's called twice per item: once at threshold 0.3 (minimum match) and
+   * once at 0.6 (auto-approve threshold) to determine confidence bucket.
+   *
+   * NOTE: The actual similarity score is NOT returned in the result set.
+   * Callers only get the Product objects, not how similar they are.
+   * This is why the matching service uses a two-query approach.
+   * TODO: Return similarity score as an additional field.
+   *
+   * @param name       The search string (usually English-translated product name)
+   * @param threshold  Minimum similarity score (0.0–1.0) for a row to be included
+   * @returns Top 5 products ordered by descending similarity
+   */
   async findBySimilarName(name: string, threshold: number = 0.3): Promise<Product[]> {
     const results = await this.db
       .select()

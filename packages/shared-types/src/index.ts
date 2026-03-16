@@ -113,6 +113,14 @@ export enum AppEnv {
   DEVELOPMENT = 'development',
 }
 
+// ─── OpenDOSM Mapping ───────────────────────────────────────────────────────
+
+export enum MappingStatus {
+  APPROVED = 'approved',
+  PENDING_REVIEW = 'pending_review',
+  REJECTED = 'rejected',
+}
+
 // ─── Ingestion (discovered product review pipeline) ─────────────────────────
 
 export enum DiscoveredProductStatus {

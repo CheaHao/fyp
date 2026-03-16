@@ -1,3 +1,20 @@
+// ─── PRICING SCHEMA ──────────────────────────────────────────────────────────
+//
+// Drizzle ORM table definitions for the pricing domain. Three tables:
+//
+//   1. current_prices    — Materialized "latest price" per product listing.
+//                          UNIQUE on product_listing_id. Updated by scrapers.
+//   2. price_histories   — Append-only time-series of ALL price observations.
+//                          ~8.97M records from OpenDOSM import alone.
+//                          Indexed on (product_listing_id, observed_at).
+//   3. price_predictions — ML forecast outputs with confidence intervals.
+//
+// The OpenDOSM import pipeline writes to price_histories (Step 3) using
+// PriceSource.OPENDOSM and source_batch_id like "opendosm-2024-01" for
+// resume tracking. It does NOT update current_prices — that's only for
+// real-time scraping of retailer websites.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import {
   pgTable,
   uuid,
@@ -34,8 +51,12 @@ export const currentPrices = pgTable('current_prices', {
 // ─── Price Histories (append-only time-series) ───────────────────────────────
 //
 // Every price observation ever recorded. Source identifies origin (scrape,
-// opendosm, manual). Indexed on (product_listing_id, observed_at) for
-// efficient time-range queries used by charting and forecasting.
+// opendosm, manual). The sourceBatchId groups rows by import run — e.g.
+// "opendosm-2024-01" for the January 2024 PriceCatcher file. This enables
+// resume support: if the batch already has records, the file is skipped.
+//
+// Indexed on (product_listing_id, observed_at) for efficient time-range
+// queries used by charting, analytics, and forecasting APIs.
 
 export const priceHistories = pgTable(
   'price_histories',
