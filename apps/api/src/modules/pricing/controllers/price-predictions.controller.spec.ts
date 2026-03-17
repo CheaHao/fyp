@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getQueueToken } from '@nestjs/bullmq';
 import { PricePredictionsController } from '../controllers/price-predictions.controller';
 import { PricePredictionsService } from '../services/price-predictions.service';
 import { Reflector } from '@nestjs/core';
+import { QueueName } from '@valuetrack/shared-types';
 
 describe('PricePredictionsController', () => {
   let controller: PricePredictionsController;
@@ -19,6 +21,10 @@ describe('PricePredictionsController', () => {
     modelName: 'prophet-v1',
     modelVersion: '1.0.0',
     datasetVersion: 'ds-2026-03-01',
+    basePrice: '12.0000',
+    pctChange: '12.5000',
+    pctChangeLower: '0.0000',
+    pctChangeUpper: '25.0000',
   };
 
   beforeEach(async () => {
@@ -34,6 +40,12 @@ describe('PricePredictionsController', () => {
             findLatestByProductId: jest.fn(),
             findByProductIdAndHorizon: jest.fn(),
             delete: jest.fn(),
+          },
+        },
+        {
+          provide: getQueueToken(QueueName.FORECAST),
+          useValue: {
+            add: jest.fn().mockResolvedValue({ id: 'job-1' }),
           },
         },
         Reflector,
@@ -59,6 +71,10 @@ describe('PricePredictionsController', () => {
         modelName: 'prophet-v1',
         modelVersion: '1.0.0',
         datasetVersion: 'ds-2026-03-01',
+        basePrice: 12.0,
+        pctChange: 12.5,
+        pctChangeLower: 0.0,
+        pctChangeUpper: 25.0,
       });
       expect(result).toEqual(mockResponse);
     });
@@ -87,11 +103,7 @@ describe('PricePredictionsController', () => {
       service.findByProductId.mockResolvedValue(paginated as any);
 
       await controller.findByProduct(mockResponse.productId);
-      expect(service.findByProductId).toHaveBeenCalledWith(
-        mockResponse.productId,
-        1,
-        20,
-      );
+      expect(service.findByProductId).toHaveBeenCalledWith(mockResponse.productId, 1, 20);
     });
   });
 
@@ -108,10 +120,7 @@ describe('PricePredictionsController', () => {
     it('should return predictions for product and horizon', async () => {
       service.findByProductIdAndHorizon.mockResolvedValue([mockResponse as any]);
 
-      const result = await controller.findByProductAndHorizon(
-        mockResponse.productId,
-        7,
-      );
+      const result = await controller.findByProductAndHorizon(mockResponse.productId, 7);
       expect(result).toHaveLength(1);
     });
   });

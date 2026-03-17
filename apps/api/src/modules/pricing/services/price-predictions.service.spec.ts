@@ -32,6 +32,10 @@ describe('PricePredictionsService', () => {
     modelName: 'prophet-v1',
     modelVersion: '1.0.0',
     datasetVersion: 'ds-2026-03-01',
+    basePrice: '12.0000',
+    pctChange: '12.5000',
+    pctChangeLower: '0.0000',
+    pctChangeUpper: '25.0000',
   };
 
   beforeEach(async () => {
@@ -80,6 +84,10 @@ describe('PricePredictionsService', () => {
         modelName: 'prophet-v1',
         modelVersion: '1.0.0',
         datasetVersion: 'ds-2026-03-01',
+        basePrice: 12.0,
+        pctChange: 12.5,
+        pctChangeLower: 0.0,
+        pctChangeUpper: 25.0,
       });
 
       expect(result.pricePredictionId).toBe(mockPrediction.pricePredictionId);
@@ -99,6 +107,8 @@ describe('PricePredictionsService', () => {
           yhat: 13.5,
           modelName: 'prophet-v1',
           modelVersion: '1.0.0',
+          basePrice: 12.0,
+          pctChange: 12.5,
         }),
       ).rejects.toThrow(NotFoundException);
     });

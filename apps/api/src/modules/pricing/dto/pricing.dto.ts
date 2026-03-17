@@ -192,6 +192,22 @@ export class CreatePricePredictionDto {
   @IsOptional()
   @MaxLength(100)
   datasetVersion?: string;
+
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsNotEmpty()
+  basePrice!: number;
+
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsNotEmpty()
+  pctChange!: number;
+
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsOptional()
+  pctChangeLower?: number;
+
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsOptional()
+  pctChangeUpper?: number;
 }
 
 export class PricePredictionResponseDto {
@@ -206,4 +222,17 @@ export class PricePredictionResponseDto {
   modelName!: string;
   modelVersion!: string;
   datasetVersion!: string | null;
+  basePrice!: string;
+  pctChange!: string;
+  pctChangeLower!: string | null;
+  pctChangeUpper!: string | null;
+}
+
+// ─── Forecast Trigger DTO ───────────────────────────────────────────────────
+
+export class TriggerForecastDto {
+  @IsArray()
+  @IsUUID('4', { each: true })
+  @IsOptional()
+  productIds?: string[];
 }

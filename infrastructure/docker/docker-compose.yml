@@ -179,6 +179,30 @@ services:
     networks:
       - valuetrack-net
 
+  # ── Python Forecast Worker (Prophet + ETS price predictions) ───────────
+  forecast:
+    build:
+      context: ../../
+      dockerfile: infrastructure/docker/Dockerfile.forecast
+    container_name: valuetrack-forecast
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: valuetrack
+      DB_PASSWORD: valuetrack
+      DB_NAME: valuetrack
+      DATABASE_URL: postgresql://valuetrack:valuetrack@postgres:5432/valuetrack
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - valuetrack-net
+
 # ── Persistent Volumes ───────────────────────────────────────────────────
 volumes:
   pg_data:

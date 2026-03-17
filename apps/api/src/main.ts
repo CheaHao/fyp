@@ -3,7 +3,18 @@ import { ValidationPipe, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
 
+declare global {
+  // Prevent accidental double bootstrap under certain runtime/tooling combinations.
+  // eslint-disable-next-line no-var
+  var __VALUETRACK_API_BOOTSTRAPPED__: boolean | undefined;
+}
+
 async function bootstrap() {
+  if (globalThis.__VALUETRACK_API_BOOTSTRAPPED__) {
+    return;
+  }
+  globalThis.__VALUETRACK_API_BOOTSTRAPPED__ = true;
+
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
   const logger = new Logger('Bootstrap');

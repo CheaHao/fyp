@@ -1,0 +1,67 @@
+# ─── Forecast Worker Dockerfile ───────────────────────────────────────────────
+#
+# Builds the Python forecast worker that runs Prophet + ETS price predictions.
+# Uses Python 3.11 for Prophet/CmdStan compatibility (Prophet's Stan backend
+# requires C++ compilation of the Stan model during build).
+#
+# Multi-stage build:
+#   Stage 1 (builder):   installs Python packages + compiles CmdStan (~5 min)
+#   Stage 2 (production): slim image with only runtime libraries + compiled binaries
+#
+# The final image is ~1.2 GB (mostly CmdStan compiled binaries).
+#
+# Build context: repo root (../../) because it needs apps/forecast/ files.
+# Run from repo root: docker compose -f infrastructure/docker/docker-compose.yml build forecast
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ─── Stage 1: Build Dependencies ────────────────────────────────────────────
+# This stage installs all Python packages and compiles CmdStan from source.
+# build-essential provides gcc/g++ needed for CmdStan's C++ Stan model compiler.
+FROM python:3.11-slim AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# Install Python packages to a separate prefix (/install) so we can copy
+# just the packages into the production image without build tools.
+COPY apps/forecast/requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# Install the CmdStan binary (C++ toolchain for Prophet's Bayesian backend).
+# This downloads and compiles CmdStan into ~/.cmdstan/. It takes ~3-4 minutes
+# and produces a ~500MB directory with the Stan compiler and compiled models.
+# PYTHONPATH is set so cmdstanpy can be imported from the /install prefix.
+RUN PYTHONPATH=/install/lib/python3.11/site-packages \
+    python -c "import cmdstanpy; cmdstanpy.install_cmdstan(verbose=True)"
+
+# ─── Stage 2: Production ────────────────────────────────────────────────────
+# Slim Python image with only the runtime libraries needed to execute forecasts.
+# No compiler, no build tools — just the pre-compiled packages and CmdStan binaries.
+FROM python:3.11-slim AS production
+
+# libgomp1 provides OpenMP runtime library, required by CmdStan for parallel
+# MCMC sampling (Prophet uses this for its Bayesian inference).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy pre-built Python packages from the builder stage
+COPY --from=builder /install /usr/local
+
+WORKDIR /app
+# Copy the forecast application code (main.py, worker.py, models/, etc.)
+COPY apps/forecast/ .
+
+# Run as non-root user for security. CmdStan needs to live in the user's
+# home directory (~/.cmdstan) because cmdstanpy looks for it there at runtime.
+RUN useradd --create-home --shell /bin/bash forecast
+COPY --from=builder /root/.cmdstan /home/forecast/.cmdstan
+RUN chown -R forecast:forecast /home/forecast/.cmdstan
+USER forecast
+
+# Start the BullMQ worker that listens on the "forecast" Redis queue.
+# See main.py for the entry point and worker.py for the job handler.
+CMD ["python", "main.py"]

@@ -8,4 +8,5 @@ export {
   PriceHistoryResponseDto,
   CreatePricePredictionDto,
   PricePredictionResponseDto,
+  TriggerForecastDto,
 } from './pricing.dto';

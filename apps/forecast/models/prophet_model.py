@@ -1,0 +1,178 @@
+"""
+Prophet model training and prediction pipeline.
+
+Facebook Prophet is a Bayesian additive regression model that decomposes
+a time series into trend + seasonality + holidays. Under the hood it compiles
+a Stan model and runs MCMC sampling via CmdStanPy.
+
+This module is the "primary" forecasting model — it produces the best-quality
+predictions but requires at least 20 daily data points (moderate tier) to be
+reliable. For products with fewer observations, only the ETS baseline is used.
+
+Pipeline position:  data.py  →  worker.py  →  [prophet_model.py]  →  writer.py
+
+Output: one PredictionRow per (product, horizon) with point forecast (yhat),
+        80% confidence interval (yhat_lower, yhat_upper), and % change from
+        base_price.
+"""
+
+import logging
+from dataclasses import dataclass
+from typing import List
+
+import pandas as pd
+from prophet import Prophet
+
+from config import HORIZONS, MODEL_VERSION
+from data import ProductData, TIER_RICH_LABEL
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class PredictionRow:
+    """
+    A single prediction row ready for DB insertion into price_predictions.
+
+    This dataclass is the shared contract between the model layer and writer.py.
+    Both prophet_model.py and ets_model.py produce lists of PredictionRow.
+
+    Attributes:
+        product_id:       UUID of the product being predicted.
+        horizon_days:     How many days into the future (7, 14, or 30).
+        predicted_at:     ISO timestamp of when the forecast was generated.
+        target_date:      The specific future date being predicted (YYYY-MM-DD).
+        yhat:             Point forecast — predicted price in MYR.
+        yhat_lower:       Lower bound of the 80% confidence interval.
+        yhat_upper:       Upper bound of the 80% confidence interval.
+        base_price:       Most recent observed price (denominator for % change).
+        pct_change:       Predicted % change from base_price to yhat.
+        pct_change_lower: % change for yhat_lower (None if base_price is 0).
+        pct_change_upper: % change for yhat_upper (None if base_price is 0).
+        model_name:       "prophet" or "ets-baseline".
+        model_version:    Semantic version from config.MODEL_VERSION.
+        dataset_version:  Tag identifying the data snapshot (e.g. "ds-2026-03-17").
+    """
+    product_id: str
+    horizon_days: int
+    predicted_at: str       # ISO timestamp
+    target_date: str        # YYYY-MM-DD
+    yhat: float
+    yhat_lower: float
+    yhat_upper: float
+    base_price: float
+    pct_change: float
+    pct_change_lower: float | None
+    pct_change_upper: float | None
+    model_name: str
+    model_version: str
+    dataset_version: str
+
+
+def _compute_pct(value: float, base: float) -> float | None:
+    """
+    Compute percentage change from base price.
+
+    Formula: ((value - base) / base) * 100
+
+    Returns None if base is zero to avoid division-by-zero errors.
+    Used by both Prophet and ETS models to populate pct_change fields.
+    """
+    if base == 0:
+        return None
+    return ((value - base) / base) * 100.0
+
+
+def train_prophet(product: ProductData, predicted_at: str) -> List[PredictionRow]:
+    """
+    Train Prophet on a single product and generate predictions for all horizons.
+
+    Steps:
+      1. Configure Prophet based on product tier:
+         - Rich  (>= 90 pts): yearly seasonality ON  (enough data for annual patterns)
+         - Moderate (>= 20):   yearly seasonality OFF (not enough for a full year)
+         - Weekly/daily seasonality always OFF (grocery prices don't have strong
+           day-of-week or hour-of-day patterns in our data)
+      2. Add Malaysian public holidays as regressors (holidays affect grocery prices).
+      3. Fit the model on the product's time series (ds, y).
+      4. Generate a future DataFrame extending from the last observation to
+         max(HORIZONS) days ahead.
+      5. Extract the point forecast and 80% CI for each target horizon.
+      6. Compute percentage changes relative to base_price.
+
+    Args:
+        product:      ProductData from data.py with df, base_price, tier.
+        predicted_at: ISO timestamp shared across all predictions in the batch.
+
+    Returns:
+        List of PredictionRow — one per horizon (typically 3: 7d, 14d, 30d).
+        Empty list if base_price is 0 (can't compute meaningful % changes).
+    """
+    if product.base_price == 0:
+        logger.warning("Product %s has base_price=0, skipping Prophet", product.product_id)
+        return []
+
+    # Configure Prophet based on tier — only rich-tier products get yearly
+    # seasonality because they have enough history to estimate annual patterns.
+    is_rich = product.tier == TIER_RICH_LABEL
+    model = Prophet(
+        yearly_seasonality=is_rich,       # Only for >= 90 data points
+        weekly_seasonality=False,         # Grocery prices don't vary by weekday
+        daily_seasonality=False,          # No intra-day data
+        interval_width=0.80,              # 80% confidence interval (industry standard)
+    )
+
+    # Malaysian holidays (Hari Raya, Chinese New Year, etc.) significantly
+    # impact grocery prices and shopping patterns.
+    model.add_country_holidays(country_name="MY")
+
+    # Fit the model — this triggers CmdStanPy MCMC sampling behind the scenes.
+    # Each chain takes ~0.5-1s per product.
+    model.fit(product.df)
+
+    # Generate future dates up to the maximum horizon (30 days by default).
+    # make_future_dataframe includes historical dates + future dates, so
+    # predict() returns both in-sample fit and out-of-sample forecasts.
+    max_horizon = max(HORIZONS)
+    future = model.make_future_dataframe(periods=max_horizon, freq="D")
+    forecast = model.predict(future)
+
+    # Extract prediction rows for each horizon (7, 14, 30 days)
+    results: List[PredictionRow] = []
+    last_date = product.df["ds"].max()
+
+    for horizon in HORIZONS:
+        target_date = last_date + pd.Timedelta(days=horizon)
+
+        # Look up the forecast row matching this target date
+        row = forecast[forecast["ds"] == target_date]
+        if row.empty:
+            logger.warning(
+                "No forecast row for product %s horizon %d (target %s)",
+                product.product_id, horizon, target_date,
+            )
+            continue
+
+        # Extract point forecast and confidence interval bounds
+        yhat = float(row["yhat"].iloc[0])
+        yhat_lower = float(row["yhat_lower"].iloc[0])
+        yhat_upper = float(row["yhat_upper"].iloc[0])
+
+        results.append(PredictionRow(
+            product_id=product.product_id,
+            horizon_days=horizon,
+            predicted_at=predicted_at,
+            target_date=target_date.strftime("%Y-%m-%d"),
+            yhat=yhat,
+            yhat_lower=yhat_lower,
+            yhat_upper=yhat_upper,
+            base_price=product.base_price,
+            pct_change=_compute_pct(yhat, product.base_price) or 0.0,
+            pct_change_lower=_compute_pct(yhat_lower, product.base_price),
+            pct_change_upper=_compute_pct(yhat_upper, product.base_price),
+            model_name="prophet",
+            model_version=MODEL_VERSION,
+            dataset_version=f"ds-{predicted_at[:10]}",
+        ))
+
+    return results

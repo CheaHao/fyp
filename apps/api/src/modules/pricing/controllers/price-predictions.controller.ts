@@ -12,28 +12,62 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { QueueName } from '@valuetrack/shared-types';
 import { PricePredictionsService } from '../services';
-import { CreatePricePredictionDto } from '../dto';
+import { CreatePricePredictionDto, TriggerForecastDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 
+/**
+ * REST controller for price predictions (forecast results).
+ *
+ * Serves two purposes:
+ *   1. CRUD endpoints for reading/managing prediction rows in the
+ *      price_predictions table (populated by the Python forecast worker).
+ *   2. A trigger endpoint (POST /forecast/trigger) that enqueues a new
+ *      forecast job to the BullMQ "forecast" queue.
+ *
+ * All endpoints require JWT authentication. Write/trigger operations
+ * are restricted to the "admin" role.
+ *
+ * Route prefix: /api/v1/price-predictions (set by global prefix + this controller)
+ */
 @Controller('price-predictions')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class PricePredictionsController {
-  constructor(private readonly pricePredictionsService: PricePredictionsService) {}
+  constructor(
+    private readonly pricePredictionsService: PricePredictionsService,
+    /** BullMQ queue handle for enqueuing forecast jobs to Redis. */
+    @InjectQueue(QueueName.FORECAST) private readonly forecastQueue: Queue,
+  ) {}
 
+  /**
+   * POST /price-predictions
+   * Manually create a single prediction row (admin only).
+   * Primarily exists for testing; the Python worker writes predictions in bulk.
+   */
   @Post()
   @Roles('admin')
   async create(@Body() dto: CreatePricePredictionDto) {
     return this.pricePredictionsService.create(dto);
   }
 
+  /**
+   * GET /price-predictions/:id
+   * Retrieve a single prediction by its UUID.
+   */
   @Get(':id')
   async findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.pricePredictionsService.findById(id);
   }
 
+  /**
+   * GET /price-predictions/product/:productId?page=1&limit=20
+   * List all predictions for a product (paginated, newest first).
+   */
   @Get('product/:productId')
   async findByProduct(
     @Param('productId', ParseUUIDPipe) productId: string,
@@ -45,11 +79,20 @@ export class PricePredictionsController {
     return this.pricePredictionsService.findByProductId(productId, pageNum, limitNum);
   }
 
+  /**
+   * GET /price-predictions/product/:productId/latest
+   * Get the most recent prediction for a product (any model, any horizon).
+   */
   @Get('product/:productId/latest')
   async findLatestByProduct(@Param('productId', ParseUUIDPipe) productId: string) {
     return this.pricePredictionsService.findLatestByProductId(productId);
   }
 
+  /**
+   * GET /price-predictions/product/:productId/horizon/:horizonDays
+   * Get predictions for a specific product and horizon (e.g. 7-day forecast).
+   * Returns both Prophet and ETS predictions if available.
+   */
   @Get('product/:productId/horizon/:horizonDays')
   async findByProductAndHorizon(
     @Param('productId', ParseUUIDPipe) productId: string,
@@ -58,10 +101,43 @@ export class PricePredictionsController {
     return this.pricePredictionsService.findByProductIdAndHorizon(productId, horizonDays);
   }
 
+  /**
+   * DELETE /price-predictions/:id
+   * Remove a single prediction row (admin only).
+   */
   @Delete(':id')
   @Roles('admin')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     await this.pricePredictionsService.delete(id);
+  }
+
+  /**
+   * POST /price-predictions/forecast/trigger
+   *
+   * Manually trigger a forecast run (admin only). Enqueues a job to the
+   * BullMQ "forecast" queue, which is consumed by:
+   *   - Python forecast worker (apps/forecast/) → actual model training
+   *   - NestJS forecast processor → job lifecycle tracking
+   *
+   * Request body (all optional):
+   *   { productIds?: string[] }  — forecast specific products, or omit for ALL
+   *
+   * Returns:
+   *   { message, jobId, products: number | "all" }
+   */
+  @Post('forecast/trigger')
+  @Roles('admin')
+  async triggerForecast(@Body() dto: TriggerForecastDto) {
+    const job = await this.forecastQueue.add('forecast-manual', {
+      productIds: dto.productIds,
+      triggerType: 'manual',
+    });
+
+    return {
+      message: 'Forecast job queued',
+      jobId: job.id,
+      products: dto.productIds?.length ?? 'all',
+    };
   }
 }

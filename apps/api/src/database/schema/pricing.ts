@@ -97,4 +97,8 @@ export const pricePredictions = pgTable('price_predictions', {
   modelName: varchar('model_name', { length: 100 }).notNull(),
   modelVersion: varchar('model_version', { length: 50 }).notNull(),
   datasetVersion: varchar('dataset_version', { length: 100 }),
+  basePrice: numeric('base_price', { precision: 10, scale: 4 }).notNull(),
+  pctChange: numeric('pct_change', { precision: 7, scale: 4 }).notNull(),
+  pctChangeLower: numeric('pct_change_lower', { precision: 7, scale: 4 }),
+  pctChangeUpper: numeric('pct_change_upper', { precision: 7, scale: 4 }),
 });
