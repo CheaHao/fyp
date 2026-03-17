@@ -1,0 +1,758 @@
+{
+  "data": [
+    {
+      "id": "f0ff6e9c-dbf7-49ac-b363-97b91fc4386c",
+      "categoryName": "SCHOOL SUPPLIES",
+      "receiptShortName": "SCHOOL SUPPLIES",
+      "categoryNameMS": "KEPERLUAN SEKOLAH",
+      "subCategories": [
+        {
+          "subCategoryName": "Drinking Water Bottles",
+          "subCategoryNameMS": "Botol Air Minuman"
+        },
+        {
+          "subCategoryName": "Coin Boxes",
+          "subCategoryNameMS": "Tabung Duit Syiling"
+        },
+        {
+          "subCategoryName": "School Uniforms & Accessories",
+          "subCategoryNameMS": "Pakaian Seragam Sekolah"
+        },
+        {
+          "subCategoryName": "Tape / Tape Dispenser",
+          "subCategoryNameMS": "Pita Pelekat / Pemegang Pita Pelekat"
+        },
+        {
+          "subCategoryName": "Corrugated Board",
+          "subCategoryNameMS": "Papan Beralun"
+        },
+        {
+          "subCategoryName": "Books / Exercise Books / Notebooks",
+          "subCategoryNameMS": "Buku / Buku Latihan / Buku Nota"
+        },
+        {
+          "subCategoryName": "School Bags",
+          "subCategoryNameMS": "Beg Sekolah"
+        },
+        {
+          "subCategoryName": "Arts & Crafts Materials",
+          "subCategoryNameMS": "Bahan-bahan Seni & Kraf"
+        },
+        {
+          "subCategoryName": "Paint Brushes",
+          "subCategoryNameMS": "Berus Lukisan"
+        },
+        {
+          "subCategoryName": "Crayons",
+          "subCategoryNameMS": "Krayon"
+        },
+        {
+          "subCategoryName": "Manila Card Papers",
+          "subCategoryNameMS": "Kad Manila"
+        },
+        {
+          "subCategoryName": "Examination Test Pads / Paper",
+          "subCategoryNameMS": "Kertas Kajang"
+        },
+        {
+          "subCategoryName": "Colour Pencils",
+          "subCategoryNameMS": "Pensel Warna"
+        },
+        {
+          "subCategoryName": "Pencil Cases",
+          "subCategoryNameMS": "Bekas Pensel"
+        },
+        {
+          "subCategoryName": "Oil Pastel / Water Colours",
+          "subCategoryNameMS": "Pastel Minyak / Cat Air"
+        },
+        {
+          "subCategoryName": "Stationery (e.g. pens, pencils, rulers, erasers, sharpeners)",
+          "subCategoryNameMS": "Alat Tulis (seperti Pen, Pensel, Pembaris, Pemadam, Pengasah Pensel)"
+        },
+        {
+          "subCategoryName": "Staplers",
+          "subCategoryNameMS": "Stapler"
+        },
+        {
+          "subCategoryName": "Files / Folders / Document Bags",
+          "subCategoryNameMS": "Fail / Beg Dokumen"
+        },
+        {
+          "subCategoryName": "Binder Clips / Paper Clips",
+          "subCategoryNameMS": "Klip Pengikat / Klip Kertas"
+        },
+        {
+          "subCategoryName": "Liquid Paper / Correction Tape",
+          "subCategoryNameMS": "Cecair Pembetulan / Pita Pembetulan"
+        },
+        {
+          "subCategoryName": "Food Containers / Lunch Boxes",
+          "subCategoryNameMS": "Bekas Makanan"
+        },
+        {
+          "subCategoryName": "Glue",
+          "subCategoryNameMS": "Gam"
+        },
+        {
+          "subCategoryName": "School Shoes & Socks",
+          "subCategoryNameMS": "Kasut & Stokin Sekolah"
+        },
+        {
+          "subCategoryName": "Paper / Inkjet Paper / Cardboards",
+          "subCategoryNameMS": "Kertas / Kertas Inkjet / Kadbod"
+        },
+        {
+          "subCategoryName": "Board Markers",
+          "subCategoryNameMS": "Pen Papan Putih"
+        },
+        {
+          "subCategoryName": "Calculators",
+          "subCategoryNameMS": "Kalkulator"
+        },
+        {
+          "subCategoryName": "Scissors / Cutters",
+          "subCategoryNameMS": "Gunting / Pemotong"
+        },
+        {
+          "subCategoryName": "Geometrical set",
+          "subCategoryNameMS": "Set Geometri"
+        },
+        {
+          "subCategoryName": "Sticky Notes",
+          "subCategoryNameMS": "Nota Pelakat"
+        },
+        {
+          "subCategoryName": "Envelopes",
+          "subCategoryNameMS": "Sampul Surat"
+        },
+        {
+          "subCategoryName": "Carbon Paper / Tracing Paper",
+          "subCategoryNameMS": "Kertas Karbon / Kertas Surih"
+        },
+        {
+          "subCategoryName": "School Sports Attire",
+          "subCategoryNameMS": "Pakaian Sukan Sekolah"
+        },
+        {
+          "subCategoryName": "Highlighters",
+          "subCategoryNameMS": "Penanda Warna"
+        },
+        {
+          "subCategoryName": "Coloured Paper / Art Paper",
+          "subCategoryNameMS": "Kertas Warna / Kertas Seni"
+        },
+        {
+          "subCategoryName": "Calligraphy Pen",
+          "subCategoryNameMS": "Pen Khat"
+        }
+      ]
+    },
+    {
+      "id": "4b2a0ac1-b555-4f04-80b2-d2ab7f42fdfb",
+      "categoryName": "BEVERAGES",
+      "receiptShortName": "BEVERAGES",
+      "categoryNameMS": "MINUMAN",
+      "subCategories": [
+        {
+          "subCategoryName": "Fresh / UHT Milk (Plain & Flavoured)",
+          "subCategoryNameMS": "Susu Segar / UHT (Asli & Berperisa)"
+        },
+        {
+          "subCategoryName": "Malted drinks",
+          "subCategoryNameMS": "Minuman Malt"
+        },
+        {
+          "subCategoryName": "Cereal drinks",
+          "subCategoryNameMS": "Minuman Bijirin"
+        },
+        {
+          "subCategoryName": "Powdered Creamer",
+          "subCategoryNameMS": "Krimer Serbuk"
+        },
+        {
+          "subCategoryName": "Yoghurt (Plain & Flavoured)",
+          "subCategoryNameMS": "Yogurt (Asli & Berperisa)"
+        },
+        {
+          "subCategoryName": "Condensed Milk",
+          "subCategoryNameMS": "Susu Pekat"
+        },
+        {
+          "subCategoryName": "Drinking Water",
+          "subCategoryNameMS": "Air Minuman"
+        },
+        {
+          "subCategoryName": "Juices / Cordial",
+          "subCategoryNameMS": "Jus / Kordial"
+        },
+        {
+          "subCategoryName": "Infant Milk Formula",
+          "subCategoryNameMS": "Susu Formula Bayi"
+        },
+        {
+          "subCategoryName": "Evaporated Milk / Creamer",
+          "subCategoryNameMS": "Krimer Sejat"
+        },
+        {
+          "subCategoryName": "Coffee & Tea",
+          "subCategoryNameMS": "Kopi & Teh"
+        }
+      ]
+    },
+    {
+      "id": "cba69f05-99eb-4466-8baf-25ebfbcd47f4",
+      "categoryName": "CANNED FOOD",
+      "receiptShortName": "CANNED FOOD",
+      "categoryNameMS": "MAKANAN DALAM TIN",
+      "subCategories": [
+        {
+          "subCategoryName": "Canned Duck",
+          "subCategoryNameMS": "Itik Dalam Tin"
+        },
+        {
+          "subCategoryName": "Canned Soups",
+          "subCategoryNameMS": "Sup Dalam Tin"
+        },
+        {
+          "subCategoryName": "Canned Beef",
+          "subCategoryNameMS": "Daging Lembu Dalam Tin"
+        },
+        {
+          "subCategoryName": "Canned Chili",
+          "subCategoryNameMS": "Cili Dalam Tin"
+        },
+        {
+          "subCategoryName": "Canned Chicken",
+          "subCategoryNameMS": "Ayam Dalam Tin"
+        },
+        {
+          "subCategoryName": "Canned Fish (Sardines / Tuna)",
+          "subCategoryNameMS": "Makanan Laut Dalam Tin (Sardin / Tuna)"
+        },
+        {
+          "subCategoryName": "Canned Peanuts",
+          "subCategoryNameMS": "Kacang Dalam Tin"
+        },
+        {
+          "subCategoryName": "Canned Vegetables",
+          "subCategoryNameMS": "Sayur-Sayuran Dalam Tin"
+        },
+        {
+          "subCategoryName": "Canned Fruits (Cocktail / Corn)",
+          "subCategoryNameMS": "Buah-buahan Dalam Tin (Buah Koktail / Jagung)"
+        }
+      ]
+    },
+    {
+      "id": "4432e0da-d0f4-4768-94ea-3351c3f6f3b4",
+      "categoryName": "HOUSEHOLD CLEANING PRODUCTS",
+      "receiptShortName": "HOUSEHOLD CLEANING PRODUCTS",
+      "categoryNameMS": "BARANGAN KEBERSIHAN RUMAH",
+      "subCategories": [
+        {
+          "subCategoryName": "Laundry Detergents & Softeners",
+          "subCategoryNameMS": "Bahan Pencuci & Pelembut Pakaian"
+        },
+        {
+          "subCategoryName": "Laundry Bleach",
+          "subCategoryNameMS": "Peluntur Pakaian"
+        },
+        {
+          "subCategoryName": "Fabric Spray",
+          "subCategoryNameMS": "Semburan Fabrik"
+        },
+        {
+          "subCategoryName": "Dishwashing Products",
+          "subCategoryNameMS": "Sabun Pencuci Pinggan"
+        },
+        {
+          "subCategoryName": "Household Disinfectants",
+          "subCategoryNameMS": "Cecair Pembasmi Kuman"
+        },
+        {
+          "subCategoryName": "All-Purpose Cleaners (Floor / Glass / Toilet / Kitchen)",
+          "subCategoryNameMS": "Pencuci Serbaguna (Lantai / Kaca / Tandas / Dapur)"
+        }
+      ]
+    },
+    {
+      "id": "168ef698-85b9-4de7-b1b7-0b757f8ca4af",
+      "categoryName": "SEASONING",
+      "receiptShortName": "SEASONING",
+      "categoryNameMS": "BAHAN PERASA",
+      "subCategories": [
+        {
+          "subCategoryName": "Vinegar",
+          "subCategoryNameMS": "Cuka"
+        },
+        {
+          "subCategoryName": "Cream",
+          "subCategoryNameMS": "Krim"
+        },
+        {
+          "subCategoryName": "Chili Oil",
+          "subCategoryNameMS": "Minyak Cili"
+        },
+        {
+          "subCategoryName": "Cooking Sauce (e.g. Vegetarian Sauce, Fish Sauce, Oyster Sauce)",
+          "subCategoryNameMS": "Sos Perasa (seperti Sos-sos Sayuran, Ikan, Tiram)"
+        },
+        {
+          "subCategoryName": "Sugar",
+          "subCategoryNameMS": "Gula"
+        },
+        {
+          "subCategoryName": "Sauces (e.g. BBQ, Chilli & Tomato Ketchup)",
+          "subCategoryNameMS": "Sos (seperti BBQ, Cili & Tomato)"
+        },
+        {
+          "subCategoryName": "Cocoa Powder / Chocolate Chip",
+          "subCategoryNameMS": "Serbuk Koko / Cip Coklat"
+        },
+        {
+          "subCategoryName": "Essences",
+          "subCategoryNameMS": "Esen"
+        },
+        {
+          "subCategoryName": "Butter / Margarine",
+          "subCategoryNameMS": "Mentega / Marjerin"
+        },
+        {
+          "subCategoryName": "Mayonnaise",
+          "subCategoryNameMS": "Mayonis"
+        },
+        {
+          "subCategoryName": "Herbal Soup Sachets / Packets",
+          "subCategoryNameMS": "Pek Sup Herba"
+        },
+        {
+          "subCategoryName": "Mustard Oil",
+          "subCategoryNameMS": "Minyak Biji Sawi"
+        },
+        {
+          "subCategoryName": "Pepper Oil",
+          "subCategoryNameMS": "Minyak Lada"
+        },
+        {
+          "subCategoryName": "Desiccated Coconut",
+          "subCategoryNameMS": "Kerisik"
+        },
+        {
+          "subCategoryName": "Sesame Oil",
+          "subCategoryNameMS": "Minyak Bijan"
+        },
+        {
+          "subCategoryName": "Sambal Chilli Paste",
+          "subCategoryNameMS": "Pes Cili"
+        },
+        {
+          "subCategoryName": "Jelly Agar Powder",
+          "subCategoryNameMS": "Serbuk Agar-Agar"
+        },
+        {
+          "subCategoryName": "Ginger Oil",
+          "subCategoryNameMS": "Minyak Halia"
+        },
+        {
+          "subCategoryName": "Soy Sauce (Sweet / Salty)",
+          "subCategoryNameMS": "Kicap (Manis / Masin)"
+        },
+        {
+          "subCategoryName": "Coconut Milk",
+          "subCategoryNameMS": "Santan"
+        },
+        {
+          "subCategoryName": "Custard",
+          "subCategoryNameMS": "Kastard"
+        },
+        {
+          "subCategoryName": "Shallot Oil",
+          "subCategoryNameMS": "Minyak Bawang Merah"
+        },
+        {
+          "subCategoryName": "Spices",
+          "subCategoryNameMS": "Rempah"
+        },
+        {
+          "subCategoryName": "Salt",
+          "subCategoryNameMS": "Garam"
+        },
+        {
+          "subCategoryName": "Curry Powders",
+          "subCategoryNameMS": "Serbuk Kari"
+        },
+        {
+          "subCategoryName": "Garlic Oil",
+          "subCategoryNameMS": "Minyak Bawang Putih"
+        }
+      ]
+    },
+    {
+      "id": "90b5bd4d-1de7-425a-873c-4c1cb2ccc288",
+      "categoryName": "RICE",
+      "receiptShortName": "RICE",
+      "categoryNameMS": "BERAS",
+      "subCategories": [
+        {
+          "subCategoryName": "Brown Rice",
+          "subCategoryNameMS": "Beras Perang"
+        },
+        {
+          "subCategoryName": "Local White Rice",
+          "subCategoryNameMS": "Beras Putih Tempatan"
+        },
+        {
+          "subCategoryName": "Sticky Glutinous Rice",
+          "subCategoryNameMS": "Beras Pulut"
+        }
+      ]
+    },
+    {
+      "id": "a76e9d34-7ebb-4673-83e1-4a92f6119f45",
+      "categoryName": "NOODLES",
+      "receiptShortName": "NOODLES",
+      "categoryNameMS": "MI",
+      "subCategories": [
+        {
+          "subCategoryName": "Pasta",
+          "subCategoryNameMS": "Pasta"
+        },
+        {
+          "subCategoryName": "Noodles (e.g. Yellow Noodles, Kuey Teow, Mee Hoon)",
+          "subCategoryNameMS": "Mi (seperti Mi Kuning, Kuetiau, Mihun)"
+        },
+        {
+          "subCategoryName": "Instant Noodles",
+          "subCategoryNameMS": "Mi Segera"
+        }
+      ]
+    },
+    {
+      "id": "bfc1888f-f9ce-41e1-af6e-04467b52311a",
+      "categoryName": "EGGS",
+      "receiptShortName": "EGGS",
+      "categoryNameMS": "TELUR",
+      "subCategories": [
+        {
+          "subCategoryName": "Salted Eggs",
+          "subCategoryNameMS": "Telur Masin"
+        },
+        {
+          "subCategoryName": "Chicken Eggs",
+          "subCategoryNameMS": "Telur Ayam"
+        },
+        {
+          "subCategoryName": "Quail Eggs",
+          "subCategoryNameMS": "Telur Puyuh"
+        },
+        {
+          "subCategoryName": "Duck Eggs",
+          "subCategoryNameMS": "Telur Itik"
+        }
+      ]
+    },
+    {
+      "id": "1d636a3d-ebdf-4608-bc7f-0f2b4d9ce08d",
+      "categoryName": "PERSONAL HYGIENE CARE",
+      "receiptShortName": "PERSONAL HYGIENE CARE",
+      "categoryNameMS": "PRODUK PENJAGAAN DIRI",
+      "subCategories": [
+        {
+          "subCategoryName": "Deodorant",
+          "subCategoryNameMS": "Deodoran"
+        },
+        {
+          "subCategoryName": "Toothbrush",
+          "subCategoryNameMS": "Berus Gigi"
+        },
+        {
+          "subCategoryName": "Feminine Wash",
+          "subCategoryNameMS": "Pencuci Wanita"
+        },
+        {
+          "subCategoryName": "Shaving Cream",
+          "subCategoryNameMS": "Krim Pencukur"
+        },
+        {
+          "subCategoryName": "Toothpaste",
+          "subCategoryNameMS": "Ubat Gigi"
+        },
+        {
+          "subCategoryName": "Wet wipes",
+          "subCategoryNameMS": "Tisu Basah"
+        },
+        {
+          "subCategoryName": "Adult / Baby Diapers",
+          "subCategoryNameMS": "Lampin Dewasa / Bayi"
+        },
+        {
+          "subCategoryName": "Talcum Powder",
+          "subCategoryNameMS": "Bedak"
+        },
+        {
+          "subCategoryName": "Cotton Buds",
+          "subCategoryNameMS": "Putik Kapas"
+        },
+        {
+          "subCategoryName": "Soap / Shower Gel",
+          "subCategoryNameMS": "Sabun / Gel Mandian"
+        },
+        {
+          "subCategoryName": "Women's Sanitary Pads",
+          "subCategoryNameMS": "Tuala Wanita"
+        },
+        {
+          "subCategoryName": "Shampoo / Conditioner",
+          "subCategoryNameMS": "Syampu / Perapi Rambut"
+        },
+        {
+          "subCategoryName": "Baby Bath Products",
+          "subCategoryNameMS": "Produk Mandian Bayi"
+        },
+        {
+          "subCategoryName": "Hand Wash",
+          "subCategoryNameMS": "Sabun Pencuci Tangan"
+        },
+        {
+          "subCategoryName": "Shaver Razor / Blade",
+          "subCategoryNameMS": "Pisau Cukur / Bilah Pencukur"
+        },
+        {
+          "subCategoryName": "Facial Cleanser",
+          "subCategoryNameMS": "Pencuci Muka"
+        },
+        {
+          "subCategoryName": "Mouthwash",
+          "subCategoryNameMS": "Ubat Kumur"
+        }
+      ]
+    },
+    {
+      "id": "2db2d728-2904-4ca8-935c-1528d3965425",
+      "categoryName": "FLOUR",
+      "receiptShortName": "FLOUR",
+      "categoryNameMS": "TEPUNG",
+      "subCategories": [
+        {
+          "subCategoryName": "Sago Flour",
+          "subCategoryNameMS": "Tepung Sagu"
+        },
+        {
+          "subCategoryName": "Wheat Flour",
+          "subCategoryNameMS": "Tepung Gandum"
+        },
+        {
+          "subCategoryName": "Starch Flour",
+          "subCategoryNameMS": "Tepung Kanji"
+        },
+        {
+          "subCategoryName": "All-Purpose Flour",
+          "subCategoryNameMS": "Tepung Gandum Serbaguna"
+        },
+        {
+          "subCategoryName": "Bicarbonate Baking Soda",
+          "subCategoryNameMS": "Serbuk Penaik / Serbuk Soda Bikarbonat"
+        },
+        {
+          "subCategoryName": "Rice Flour",
+          "subCategoryNameMS": "Tepung Beras"
+        },
+        {
+          "subCategoryName": "Tapioca Flour",
+          "subCategoryNameMS": "Tepung Ubi Kayu"
+        },
+        {
+          "subCategoryName": "Custard Flour",
+          "subCategoryNameMS": "Tepung Kastard"
+        },
+        {
+          "subCategoryName": "Yeast",
+          "subCategoryNameMS": "Yis"
+        },
+        {
+          "subCategoryName": "Coconut Flour",
+          "subCategoryNameMS": "Tepung Kelapa"
+        },
+        {
+          "subCategoryName": "Bread Flour",
+          "subCategoryNameMS": "Tepung Roti"
+        },
+        {
+          "subCategoryName": "Corn Flour",
+          "subCategoryNameMS": "Tepung Jagung"
+        },
+        {
+          "subCategoryName": "Glutinous Flour",
+          "subCategoryNameMS": "Tepung Pulut"
+        },
+        {
+          "subCategoryName": "Semolina Suji Flour",
+          "subCategoryNameMS": "Tepung Suji"
+        },
+        {
+          "subCategoryName": "Self-rising Flour",
+          "subCategoryNameMS": "Tepung Naik Sendiri"
+        },
+        {
+          "subCategoryName": "Frying Batter",
+          "subCategoryNameMS": "Tepung Goreng"
+        }
+      ]
+    },
+    {
+      "id": "07345adf-4484-4dc9-b90b-86cc273ad0b8",
+      "categoryName": "FROZEN FOODS (LOCAL)",
+      "receiptShortName": "FROZEN FOODS (LOCAL)",
+      "categoryNameMS": "MAKANAN SEJUK BEKU",
+      "subCategories": [
+        {
+          "subCategoryName": "Fried chicken",
+          "subCategoryNameMS": "Ayam Bersalut Tepung"
+        },
+        {
+          "subCategoryName": "Ready-to-eat",
+          "subCategoryNameMS": "Makanan Sedia Dimakan"
+        },
+        {
+          "subCategoryName": "Frozen vegetarian (e.g. samosa, spring rolls, pau buns)",
+          "subCategoryNameMS": "Makanan Sejuk Beku Vegetarian (seperti Samosa, Popia, Pau)"
+        },
+        {
+          "subCategoryName": "Fish / Seafood",
+          "subCategoryNameMS": "Ikan / Makanan Laut"
+        },
+        {
+          "subCategoryName": "Nuggets / Meatballs",
+          "subCategoryNameMS": "Nuget / Bebola Daging"
+        },
+        {
+          "subCategoryName": "Meat",
+          "subCategoryNameMS": "Daging"
+        },
+        {
+          "subCategoryName": "Meal: Ready-to-eat",
+          "subCategoryNameMS": "Hidangan Sedia Dimakan"
+        },
+        {
+          "subCategoryName": "Sausages / Frankfurters",
+          "subCategoryNameMS": "Sosej"
+        },
+        {
+          "subCategoryName": "Frozen vegetables",
+          "subCategoryNameMS": "Sayuran Sejuk Beku"
+        },
+        {
+          "subCategoryName": "Poultry",
+          "subCategoryNameMS": "Ayam / Burung Puyuh / Itik"
+        },
+        {
+          "subCategoryName": "Burgers",
+          "subCategoryNameMS": "Burger"
+        }
+      ]
+    },
+    {
+      "id": "1067d3a7-8e66-4aaf-958a-91bdf99414f7",
+      "categoryName": "OTC MEDICINES",
+      "receiptShortName": "OTC MEDICINES",
+      "categoryNameMS": "UBAT-UBATAN DI KAUNTER",
+      "subCategories": [
+        {
+          "subCategoryName": "Balms",
+          "subCategoryNameMS": "Minyak Angin / Balsam"
+        },
+        {
+          "subCategoryName": "Patch Medicines",
+          "subCategoryNameMS": "Ubat Tampalan"
+        },
+        {
+          "subCategoryName": "Eye Drops",
+          "subCategoryNameMS": "Ubat Titis Mata"
+        },
+        {
+          "subCategoryName": "Herbal Oils / Ointment",
+          "subCategoryNameMS": "Minyak Herba / Ubat Sapu"
+        },
+        {
+          "subCategoryName": "Plasters / Bandages",
+          "subCategoryNameMS": "Plaster / Kain Pembalut"
+        },
+        {
+          "subCategoryName": "Oral Medicines",
+          "subCategoryNameMS": "Ubat Oral"
+        }
+      ]
+    },
+    {
+      "id": "f7ab6f59-0ca0-4b3b-9f0e-815158aa9a30",
+      "categoryName": "BREAD",
+      "receiptShortName": "BREAD",
+      "categoryNameMS": "ROTI",
+      "subCategories": [
+        {
+          "subCategoryName": "Jams / Spreads",
+          "subCategoryNameMS": "Jem / Sapuan"
+        },
+        {
+          "subCategoryName": "Cakes",
+          "subCategoryNameMS": "Kek"
+        },
+        {
+          "subCategoryName": "Breads",
+          "subCategoryNameMS": "Roti"
+        }
+      ]
+    },
+    {
+      "id": "961bb6ee-e582-4106-bad0-128a2d84d51a",
+      "categoryName": "COOKING OIL",
+      "receiptShortName": "COOKING OIL",
+      "categoryNameMS": "MINYAK MASAK",
+      "subCategories": [
+        {
+          "subCategoryName": "Palm Oil",
+          "subCategoryNameMS": "Minyak Kelapa Sawit"
+        },
+        {
+          "subCategoryName": "Canola Oil",
+          "subCategoryNameMS": "Minyak Canola"
+        },
+        {
+          "subCategoryName": "Ghee",
+          "subCategoryNameMS": "Minyak Sapi"
+        },
+        {
+          "subCategoryName": "Coconut Oil",
+          "subCategoryNameMS": "Minyak Kelapa"
+        },
+        {
+          "subCategoryName": "Soya Bean Oil",
+          "subCategoryNameMS": "Minyak Kacang Soya"
+        },
+        {
+          "subCategoryName": "Blended Vegetable Oil",
+          "subCategoryNameMS": "Minyak Sayuran Campuran"
+        },
+        {
+          "subCategoryName": "Sunflower Oil",
+          "subCategoryNameMS": "Minyak Bunga Matahari"
+        }
+      ]
+    },
+    {
+      "id": "f52643be-66a0-416d-9a92-bc10b46ff58c",
+      "categoryName": "BISCUITS",
+      "receiptShortName": "BISCUITS",
+      "categoryNameMS": "BISKUT",
+      "subCategories": [
+        {
+          "subCategoryName": "Biscuits",
+          "subCategoryNameMS": "Biskut"
+        }
+      ]
+    }
+  ],
+  "success": true,
+  "error": []
+}
