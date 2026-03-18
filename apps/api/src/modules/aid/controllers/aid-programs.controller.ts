@@ -1,3 +1,22 @@
+/**
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │  AidProgramsController — REST endpoints for Aid Program management    │
+ * │                                                                        │
+ * │  All routes are protected by JwtAuthGuard. Mutating operations (POST,  │
+ * │  PATCH, DELETE) additionally require the 'admin' role.                  │
+ * │                                                                        │
+ * │  Endpoints:                                                            │
+ * │    POST   /aid/programs          — Create a new aid program            │
+ * │    GET    /aid/programs          — List all programs (paginated)        │
+ * │    GET    /aid/programs/:id      — Get a single program by UUID         │
+ * │    PATCH  /aid/programs/:id      — Update program metadata              │
+ * │    DELETE /aid/programs/:id      — Delete a program (204 No Content)    │
+ * │                                                                        │
+ * │  Note: Eligibility management for products/supermarkets under a         │
+ * │  program is handled by AidEligibilityController at                      │
+ * │  /aid/programs/:programId/eligibility/*.                                │
+ * └────────────────────────────────────────────────────────────────────────┘
+ */
 import {
   Controller,
   Get,
@@ -30,10 +49,7 @@ export class AidProgramsController {
   }
 
   @Get()
-  async findAll(
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
+  async findAll(@Query('page') page?: string, @Query('limit') limit?: string) {
     return this.programsService.findAll({
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 20,
@@ -47,10 +63,7 @@ export class AidProgramsController {
 
   @Patch(':id')
   @Roles('admin')
-  async update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateAidProgramDto,
-  ) {
+  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAidProgramDto) {
     return this.programsService.update(id, dto);
   }
 

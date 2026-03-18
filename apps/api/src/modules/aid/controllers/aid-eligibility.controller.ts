@@ -12,7 +12,7 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
-import { AidEligibilityService } from '../services';
+import { AidEligibilityService, SaraEligibilitySyncService } from '../services';
 import {
   CreateAidProductEligibilityDto,
   UpdateAidProductEligibilityDto,
@@ -24,10 +24,30 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 
+// ─── AID ELIGIBILITY CONTROLLER ──────────────────────────────────────────────
+//
+// REST endpoints for managing product/supermarket eligibility under an aid
+// program. All routes are nested under /api/v1/aid/programs/:programId.
+//
+// Endpoints:
+//   POST   /products            — create product eligibility record
+//   GET    /products            — list eligible products for a program
+//   PATCH  /products/:id        — update eligibility
+//   DELETE /products/:id        — remove eligibility
+//   POST   /supermarkets        — create supermarket eligibility
+//   GET    /supermarkets        — list eligible supermarkets
+//   PATCH  /supermarkets/:id    — update eligibility
+//   DELETE /supermarkets/:id    — remove eligibility
+//   POST   /sync/sara           — batch SARA eligibility check via MyKasih API
+// ─────────────────────────────────────────────────────────────────────────────
+
 @Controller('aid/programs/:programId')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AidEligibilityController {
-  constructor(private readonly eligibilityService: AidEligibilityService) {}
+  constructor(
+    private readonly eligibilityService: AidEligibilityService,
+    private readonly saraSyncService: SaraEligibilitySyncService,
+  ) {}
 
   // ─── Product Eligibility ──────────────────────────────────────────────────
 
@@ -109,5 +129,21 @@ export class AidEligibilityController {
     @Param('eligibilityId', ParseUUIDPipe) eligibilityId: string,
   ) {
     await this.eligibilityService.deleteSupermarketEligibility(programId, eligibilityId);
+  }
+
+  // ─── SARA Sync ────────────────────────────────────────────────────────────
+  // POST /api/v1/aid/programs/:programId/sync/sara
+  //
+  // Triggers a batch SARA eligibility check via the MyKasih public API.
+  // Queries all products with a non-null barcode, POSTs each barcode to
+  // the MyKasih API at 500ms intervals, and upserts the eligibility result
+  // into aid_product_eligibility.
+  //
+  // Returns: { totalProducts, checked, eligible, ineligible, errors, durationMs }
+
+  @Post('sync/sara')
+  @Roles('admin')
+  async syncSaraEligibility() {
+    return this.saraSyncService.syncAll();
   }
 }

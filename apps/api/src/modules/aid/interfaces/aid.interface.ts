@@ -1,3 +1,18 @@
+// ─── Aid Type Exports ───────────────────────────────────────────────────────
+//
+// TypeScript types inferred from Drizzle schema definitions for the
+// government aid domain. Three main entities:
+//
+// • AidProgram              — top-level program (SARA, BSH, etc.)
+// • AidProductEligibility   — product → program link with eligible flag
+//                             written by both SaraEligibilitySyncService
+//                             (automated MyKasih API sync) and
+//                             AidEligibilityService (manual admin CRUD)
+// • AidSupermarketEligibility — supermarket → program link
+//
+// AidProgramWithEligibility is a composite type used by detail endpoints
+// that return a program with all its eligibility records.
+
 import { aidPrograms, aidProductEligibility, aidSupermarketEligibility } from '@database/schema';
 
 // ─── Aid Programs ───────────────────────────────────────────────────────────

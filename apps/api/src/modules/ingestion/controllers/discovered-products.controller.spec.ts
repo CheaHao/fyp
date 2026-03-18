@@ -15,6 +15,7 @@ const mockDiscoveredProduct = {
   sourceUrl: 'https://example.com/product/1',
   categoryHint: 'Beverages',
   imageUrl: 'https://example.com/img.jpg',
+  barcode: null,
   matchCandidateProductId: null,
   rawData: null,
   status: 'pending',

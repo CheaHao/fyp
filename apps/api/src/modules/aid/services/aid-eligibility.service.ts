@@ -1,3 +1,35 @@
+/**
+ * ┌──────────────────────────────────────────────────────────────────────────┐
+ * │  AidEligibilityService – Manual CRUD for Eligibility Records            │
+ * │                                                                        │
+ * │  Provides REST-driven management of which products and supermarkets     │
+ * │  are eligible under each aid program. Two parallel domains:             │
+ * │                                                                        │
+ * │  1. Product Eligibility (aid_product_eligibility table)                 │
+ * │     • Links a product to an aid program with eligible=true/false        │
+ * │     • Supports effective date ranges for seasonal programs               │
+ * │     • The SARA sync service writes to the same table – this service      │
+ * │       provides manual admin overrides and querying                       │
+ * │                                                                        │
+ * │  2. Supermarket Eligibility (aid_supermarket_eligibility table)          │
+ * │     • Links a supermarket to an aid program with eligible=true/false     │
+ * │     • Used for store-level subsidy eligibility                           │
+ * │                                                                        │
+ * │  Caching Strategy:                                                     │
+ * │  • Redis caching on all find operations (default TTL: 300s)             │
+ * │  • Cache keys: `aid:{type}:{programId}:{sha256(params)}`               │
+ * │  • Invalidation: automatic on create/update/delete via KEYS scan        │
+ * │  • Cache is separate from SARA sync – SARA writes directly to DB,       │
+ * │    this service's cache is invalidated by its own mutations only        │
+ * │                                                                        │
+ * │  Relationship to SaraEligibilitySyncService:                            │
+ * │  • SARA sync writes to aid_product_eligibility directly via the         │
+ * │    AidProductEligibilityRepository (bypasses this service)              │
+ * │  • This service provides admin CRUD + caching on top of the same table  │
+ * │  • Both services coexist – SARA handles bulk automated sync, this       │
+ * │    service handles manual admin operations                              │
+ * └──────────────────────────────────────────────────────────────────────────┘
+ */
 import { Inject, Injectable, Logger, ConflictException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
@@ -38,7 +70,22 @@ export class AidEligibilityService {
   }
 
   // ─── Product Eligibility ──────────────────────────────────────────────────
+  // CRUD operations for the aid_product_eligibility table.
+  // Each method validates parent entities (program, product) before mutating,
+  // and invalidates the Redis cache after writes.
+  // The SARA sync service writes to the same table but bypasses this service.
 
+  /**
+   * Create a new product eligibility record under a program.
+   *
+   * Validates both the program and product exist, checks for duplicate entries,
+   * then inserts the record and invalidates the Redis cache.
+   *
+   * @param programId UUID of the aid program
+   * @param dto Product ID, eligible flag, optional date range and source
+   * @throws NotFoundException if program or product does not exist
+   * @throws ConflictException if the product is already linked to this program
+   */
   async createProductEligibility(
     programId: string,
     dto: CreateAidProductEligibilityDto,
@@ -72,6 +119,15 @@ export class AidEligibilityService {
     return this.toProductResponseDto(record);
   }
 
+  /**
+   * Query product eligibility records for a program, with Redis caching.
+   *
+   * Cache key format: `aid:products:{programId}:{sha256(params)}`
+   * Default TTL: 300s (configurable via AID_CACHE_TTL_SECONDS env var).
+   *
+   * @param programId UUID of the aid program
+   * @param options includeExpired: if true, returns records past effectiveTo
+   */
   async findProductEligibility(
     programId: string,
     options?: { includeExpired?: boolean },
@@ -121,7 +177,17 @@ export class AidEligibilityService {
   }
 
   // ─── Supermarket Eligibility ──────────────────────────────────────────────
+  // CRUD operations for the aid_supermarket_eligibility table.
+  // Mirrors the product eligibility pattern: validate → mutate → invalidate cache.
 
+  /**
+   * Create a new supermarket eligibility record under a program.
+   *
+   * @param programId UUID of the aid program
+   * @param dto Supermarket ID, eligible flag, optional date range and source
+   * @throws NotFoundException if program or supermarket does not exist
+   * @throws ConflictException if the supermarket is already linked to this program
+   */
   async createSupermarketEligibility(
     programId: string,
     dto: CreateAidSupermarketEligibilityDto,
@@ -202,7 +268,12 @@ export class AidEligibilityService {
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
+  // Internal validation and caching utilities.
 
+  /**
+   * Validate a product eligibility record exists and belongs to the given program.
+   * @throws NotFoundException if record not found or belongs to a different program
+   */
   private async getProductEligibilityOrThrow(
     eligibilityId: string,
     programId: string,
@@ -229,6 +300,12 @@ export class AidEligibilityService {
     return record;
   }
 
+  /**
+   * Invalidate all Redis cache entries for a program's product eligibility.
+   *
+   * Uses KEYS scan with pattern `aid:products:{programId}:*` to find
+   * and delete all cached query variations for this program.
+   */
   private async invalidateProductCache(programId: string): Promise<void> {
     const keys = await this.redis.keys(`aid:products:${programId}:*`);
     if (keys.length > 0) {
@@ -245,21 +322,21 @@ export class AidEligibilityService {
     }
   }
 
-  private buildCacheKey(
-    type: string,
-    programId: string,
-    params: Record<string, unknown>,
-  ): string {
-    const hash = createHash('sha256')
-      .update(JSON.stringify(params))
-      .digest('hex')
-      .substring(0, 16);
+  /**
+   * Build a deterministic Redis cache key from entity type, program ID, and query params.
+   *
+   * The params object is JSON-serialized and SHA-256 hashed (first 16 chars)
+   * to create a short, unique key suffix. This ensures different query
+   * options (e.g. includeExpired=true vs false) get separate cache entries.
+   *
+   * Key format: `aid:{type}:{programId}:{hash16}`
+   */
+  private buildCacheKey(type: string, programId: string, params: Record<string, unknown>): string {
+    const hash = createHash('sha256').update(JSON.stringify(params)).digest('hex').substring(0, 16);
     return `aid:${type}:${programId}:${hash}`;
   }
 
-  private toProductResponseDto(
-    record: AidProductEligibility,
-  ): AidProductEligibilityResponseDto {
+  private toProductResponseDto(record: AidProductEligibility): AidProductEligibilityResponseDto {
     return {
       aidProductEligibilityId: record.aidProductEligibilityId,
       aidProgramId: record.aidProgramId,

@@ -2,8 +2,19 @@
 //
 // Application service for canonical products. Delegates persistence to
 // ProductsRepository and exposes fuzzy-search helpers used by the ingestion
-// pipeline's cross-retailer matching (pg_trgm name + brand similarity).
-// ─────────────────────────────────────────────────────────────────────────────
+// pipeline's cross-retailer matching (pg_trgm name + brand similarity).//
+// Role in the scraping pipeline:
+//   - Step 0 (barcode match):  findByBarcode(barcode) looks up products by EAN-13
+//   - Step 2 (fuzzy match):    findBySimilarNameAndBrand(name, brand) uses pg_trgm
+//   - Barcode propagation:     update(id, { barcode }) backfills barcode from
+//                               scraped data onto the canonical product record
+//
+// Role in SARA eligibility:
+//   - SaraEligibilitySyncService queries products WHERE barcode IS NOT NULL
+//     to build the list of barcodes to check against the MyKasih API.
+//   - Products without barcodes are invisible to the SARA sync.
+//
+// Tables: products (canonical master catalog)// ─────────────────────────────────────────────────────────────────────────────
 
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { ProductsRepository } from '../repositories';
@@ -24,6 +35,24 @@ export class ProductsService {
     return this.productsRepository.findBySimilarName(name, threshold);
   }
 
+  /**
+   * Look up a canonical product by EAN-13 barcode.
+   * Called by IngestionService Step 0 (barcode-first match) before SKU/fuzzy.
+   */
+  async findByBarcode(barcode: string): Promise<Product | undefined> {
+    return this.productsRepository.findByBarcode(barcode);
+  }
+
+  /**
+   * Fuzzy name + brand search using pg_trgm trigram similarity.
+   * Used by IngestionService Step 2 to find the most likely canonical product
+   * match for a scraped item. Returns top 5 results by combined score:
+   *   score = 0.7 * name_similarity + 0.3 * brand_similarity
+   *
+   * @param name  Product name from the scrape (e.g. "Milo Tin 1.5kg")
+   * @param brand Brand name if available (e.g. "Nestle"); falls back to name-only match
+   * @param threshold Minimum similarity score (0.0–1.0, default 0.3)
+   */
   async findBySimilarNameAndBrand(
     name: string,
     brand: string | undefined,
@@ -84,6 +113,14 @@ export class ProductsService {
     };
   }
 
+  /**
+   * Update a canonical product. Used by the ingestion pipeline to:
+   *   - Backfill barcode from scraped data (Step 0 and Step 1)
+   *   - Update metadata when admin edits product details
+   *
+   * The barcode field is critical for SARA eligibility sync — only products
+   * with a non-null barcode are checked against the MyKasih API.
+   */
   async update(productId: string, dto: UpdateProductDto): Promise<ProductResponseDto> {
     const existing = await this.productsRepository.findById(productId);
     if (!existing) {
@@ -107,6 +144,7 @@ export class ProductsService {
     if (dto.unitLabel !== undefined) updateData.unitLabel = dto.unitLabel;
     if (dto.unitSize !== undefined) updateData.unitSize = dto.unitSize;
     if (dto.isActive !== undefined) updateData.isActive = dto.isActive;
+    if (dto.barcode !== undefined) updateData.barcode = dto.barcode;
 
     if (Object.keys(updateData).length === 0) {
       return this.toResponseDto(existing);
@@ -123,6 +161,13 @@ export class ProductsService {
     }
   }
 
+  /**
+   * Map a Product entity to the API response shape.
+   * Includes the barcode field (added in migration 0009) which is used by:
+   *   - Frontend to display barcode/EAN-13 on product cards
+   *   - SARA eligibility badge (eligible/ineligible) computed from
+   *     aid_product_eligibility table
+   */
   private toResponseDto(product: Product): ProductResponseDto {
     return {
       productId: product.productId,
@@ -131,6 +176,7 @@ export class ProductsService {
       brand: product.brand,
       unitLabel: product.unitLabel,
       unitSize: product.unitSize,
+      barcode: product.barcode,
       isActive: product.isActive,
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,

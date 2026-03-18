@@ -39,6 +39,7 @@ describe('ProductListingsService', () => {
     sourceUrl: 'https://tesco.com.my/product/1',
     packSize: '500',
     packUnit: 'g',
+    barcode: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),

@@ -14,7 +14,13 @@ import {
   DiscoveredProductConversionService,
 } from './services';
 import { DiscoveredProductsRepository } from './repositories';
-import { JayaGrocerAdapter, LotusAdapter, AeonAdapter, MydinAdapter } from './adapters';
+import {
+  JayaGrocerAdapter,
+  LotusAdapter,
+  AeonAdapter,
+  MydinAdapter,
+  PandanAdapter,
+} from './adapters';
 
 // ─── SCRAPING FLOW — MODULE WIRING ───────────────────────────────────────────
 //
@@ -26,11 +32,16 @@ import { JayaGrocerAdapter, LotusAdapter, AeonAdapter, MydinAdapter } from './ad
 // SUPERMARKET_ID env var configured. Unconfigured adapters are silently skipped
 // so the app boots even if only one retailer is set up.
 //
-// Adapter → Service mapping:
-//   JayaGrocerAdapter  → ScraperHttpService       (HTTP/Shopify API)
-//   LotusAdapter        → ScraperHttpService       (HTTP/Lotus BFF API)
-//   MydinAdapter        → ScraperHttpService       (HTTP/Magento GraphQL)
-//   AeonAdapter         → ScraperPlaywrightService (headless browser)
+// Adapter → Service → Site mapping:
+//   JayaGrocerAdapter  → ScraperHttpService       (Shopify REST API)
+//   LotusAdapter        → ScraperHttpService       (Lotus BFF REST API)
+//   MydinAdapter        → ScraperHttpService       (Magento 2 GraphQL)
+//   AeonAdapter         → ScraperPlaywrightService (headless Chromium)
+//   PandanAdapter       → ScraperHttpService       (OpenCart HTML scraping)
+//
+// PandanAdapter is unique: it scrapes HTML (not JSON) and extracts barcodes
+// from product detail pages, enabling barcode-first matching (Step 0) and
+// SARA eligibility lookups via the MyKasih API.
 // ─────────────────────────────────────────────────────────────────────────────
 @Module({
   imports: [
@@ -52,6 +63,7 @@ import { JayaGrocerAdapter, LotusAdapter, AeonAdapter, MydinAdapter } from './ad
     LotusAdapter,
     AeonAdapter,
     MydinAdapter,
+    PandanAdapter,
   ],
   exports: [IngestionService, ProductSeedingService],
 })
@@ -62,6 +74,7 @@ export class IngestionModule implements OnModuleInit {
     private readonly lotusAdapter: LotusAdapter,
     private readonly aeonAdapter: AeonAdapter,
     private readonly mydinAdapter: MydinAdapter,
+    private readonly pandanAdapter: PandanAdapter,
   ) {}
 
   onModuleInit(): void {
@@ -75,6 +88,7 @@ export class IngestionModule implements OnModuleInit {
       this.lotusAdapter,
       this.aeonAdapter,
       this.mydinAdapter,
+      this.pandanAdapter,
     ];
 
     for (const adapter of adapters) {

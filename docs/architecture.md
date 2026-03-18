@@ -1,6 +1,6 @@
 # ValueTrack — System Architecture
 
-> **Last updated**: 2026-03-04 | **Phase**: 1 — Foundation & Infrastructure
+> **Last updated**: 2026-03-18 | **Phase**: 11e — Forecast Worker (Python)
 
 ## 1. Overview
 
@@ -24,21 +24,21 @@ Reference: [docs/C4/C4L1.png](C4/C4L1.png)
 
 ## 3. Container Diagram (C4 Level 2)
 
-| Container                  | Technology                                     | Responsibility                              |
-| -------------------------- | ---------------------------------------------- | ------------------------------------------- |
-| **Web Client**             | Next.js 15 (App Router)                        | SSR/SPA consumer + admin UI                 |
-| **Mobile Client**          | React Native / Expo SDK 52                     | Consumer mobile app with push notifications |
-| **Backend API**            | NestJS 11 (Modular Monolith)                   | REST BFF — all business logic, auth, CRUD   |
-| **PostgreSQL**             | PostgreSQL 17                                  | System of record — all persistent data      |
-| **Redis**                  | Redis 7.4                                      | Cache, rate limiting, BullMQ job queues     |
-| **Search Engine**          | PostgreSQL FTS (Phase 1) → Meilisearch (later) | Product search                              |
-| **Job Scheduler**          | BullMQ repeat jobs                             | Schedules recurring worker jobs             |
-| **Ingestion Worker**       | Node.js (Playwright + Cheerio)                 | Scrapes retailer sites for prices           |
-| **Forecast Worker**        | Python 3.12 (Prophet / statsmodels)            | Batch price predictions                     |
-| **Alert Worker**           | Node.js (BullMQ consumer)                      | Evaluates alert rules, sends FCM push       |
-| **OpenDOSM Import Worker** | Node.js (BullMQ consumer)                      | Parses CSV, normalizes, loads price history |
-| **File Storage**           | Local uploads directory (configurable)         | Stores uploaded CSV files                   |
-| **Observability**          | OpenTelemetry + Prometheus + Grafana           | Traces, metrics, logs                       |
+| Container                  | Technology                                     | Responsibility                                 |
+| -------------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| **Web Client**             | Next.js 15 (App Router)                        | SSR/SPA consumer + admin UI                    |
+| **Mobile Client**          | React Native / Expo SDK 52                     | Consumer mobile app with push notifications    |
+| **Backend API**            | NestJS 11 (Modular Monolith)                   | REST BFF — all business logic, auth, CRUD      |
+| **PostgreSQL**             | PostgreSQL 17                                  | System of record — all persistent data         |
+| **Redis**                  | Redis 7.4                                      | Cache, rate limiting, BullMQ job queues        |
+| **Search Engine**          | PostgreSQL FTS (Phase 1) → Meilisearch (later) | Product search                                 |
+| **Job Scheduler**          | BullMQ repeat jobs                             | Schedules recurring worker jobs                |
+| **Ingestion Worker**       | Node.js (Playwright + Cheerio)                 | Scrapes retailer sites for prices (5 adapters) |
+| **Forecast Worker**        | Python 3.12 (Prophet + ETS)                    | Batch price predictions (tiered models)        |
+| **Alert Worker**           | Node.js (BullMQ consumer)                      | Evaluates alert rules, sends FCM push          |
+| **OpenDOSM Import Worker** | Node.js (BullMQ consumer)                      | Parses parquet, matches, loads price history   |
+| **File Storage**           | Local uploads directory (configurable)         | Stores uploaded CSV files                      |
+| **Observability**          | OpenTelemetry + Prometheus + Grafana           | Traces, metrics, logs                          |
 
 Reference: [docs/C4/C4L2.png](C4/C4L2.png)
 
@@ -46,23 +46,25 @@ Reference: [docs/C4/C4L2.png](C4/C4L2.png)
 
 ### 4.1 Backend API Components
 
-| Component               | Responsibility                             |
-| ----------------------- | ------------------------------------------ |
-| BFF Layer (Controllers) | DTO validation, response shaping           |
-| Auth & RBAC             | Register, login, reset, JWT refresh tokens |
-| User Profile            | Preferences, settings                      |
-| Catalog                 | Products, categories, brands               |
-| Search Facade           | Postgres FTS now, Meilisearch later        |
-| Pricing                 | Current prices, history reads              |
-| Cart                    | Cart CRUD, totals, cross-retailer compare  |
-| Aid Eligibility         | Eligible items, stores, guidance           |
-| Analytics               | Spending dashboard, recommendations        |
-| Alerts                  | Rules CRUD, alert status                   |
-| Admin Ops               | Health, job status, eligibility admin      |
-| CSV Upload API          | Admin uploads OpenDOSM CSV                 |
-| Rate Limiter            | Redis-backed                               |
-| Audit Logger            | Admin actions, security events             |
-| Telemetry Adapter       | OpenTelemetry                              |
+| Component               | Responsibility                              |
+| ----------------------- | ------------------------------------------- |
+| BFF Layer (Controllers) | DTO validation, response shaping            |
+| Auth & RBAC             | Register, login, reset, JWT refresh tokens  |
+| User Profile            | Preferences, settings                       |
+| Catalog                 | Products, categories, brands                |
+| Search Facade           | Postgres FTS now, Meilisearch later         |
+| Pricing                 | Current prices, history reads               |
+| Cart                    | Cart CRUD, totals, cross-retailer compare   |
+| Aid Eligibility         | Eligible items, stores, SARA sync           |
+| Analytics               | Spending dashboard, recommendations         |
+| Alerts                  | Rules CRUD, alert status                    |
+| Admin Ops               | Health, job status, eligibility admin       |
+| CSV Upload API          | Admin uploads OpenDOSM parquet              |
+| OpenDOSM Pipeline       | Translation, fuzzy matching, price import   |
+| Ingestion               | Scraper adapters, product discovery/seeding |
+| Rate Limiter            | Redis-backed                                |
+| Audit Logger            | Admin actions, security events              |
+| Telemetry Adapter       | OpenTelemetry                               |
 
 Reference: [docs/C4/C4L3_BackendAPI.png](C4/C4L3_BackendAPI.png)
 
@@ -93,7 +95,7 @@ Reference: [docs/C4/C4L3_WebClient.png](C4/C4L3_WebClient.png)
 | Search             | PostgreSQL FTS → Meilisearch                           | —                         |
 | Auth               | JWT (access + refresh), bcrypt, RBAC                   | @nestjs/jwt, passport-jwt |
 | Validation         | class-validator + class-transformer                    | latest                    |
-| Forecast Worker    | Python (Prophet / statsmodels)                         | 3.12+                     |
+| Forecast Worker    | Python (Prophet + ETS)                                 | 3.12+                     |
 | Web Client         | Next.js (App Router)                                   | 15                        |
 | UI Styling         | Tailwind CSS                                           | 4                         |
 | Data Fetching      | TanStack Query                                         | 5                         |
@@ -169,6 +171,9 @@ valuetrack/
 │   │   │   │   │   ├── spending.ts
 │   │   │   │   │   ├── aid.ts
 │   │   │   │   │   ├── jobs.ts
+│   │   │   │   │   ├── opendosm.ts
+│   │   │   │   │   ├── discovered-products.ts
+│   │   │   │   │   ├── custom-types.ts
 │   │   │   │   │   └── relations.ts
 │   │   │   │   ├── migrations/      ← Generated SQL migrations
 │   │   │   │   ├── database.module.ts
@@ -185,7 +190,8 @@ valuetrack/
 │   │   │   │   ├── alerts/
 │   │   │   │   ├── aid/
 │   │   │   │   ├── jobs/
-│   │   │   │   └── imports/
+│   │   │   │   ├── imports/
+│   │   │   │   └── ingestion/
 │   │   │   └── workers/
 │   │   ├── test/                    ← E2E / integration tests
 │   │   ├── package.json
@@ -202,6 +208,7 @@ valuetrack/
 │   ├── docker/
 │   │   ├── docker-compose.yml
 │   │   ├── Dockerfile.api
+│   │   ├── Dockerfile.worker
 │   │   └── Dockerfile.forecast
 │   ├── migrations/                  ← DB-level setup scripts
 │   └── scripts/                     ← Seed, init scripts

@@ -8,6 +8,21 @@ import {
 } from '../dto';
 import { ProductListing } from '../interfaces';
 
+// ─── PRODUCT LISTINGS SERVICE ────────────────────────────────────────────────
+//
+// Business logic for product_listings — the junction table that links canonical
+// products to supermarkets with retailer-specific data (SKU, URL, barcode).
+//
+// Key callers:
+//   - IngestionService.processScrapedProduct()  → create() when a barcode/fuzzy match
+//     finds an existing product but no listing exists for this supermarket yet
+//   - IngestionService (Step 0)  → findByRetailerSkuAndSupermarket() for SKU lookup
+//   - Admin REST API             → full CRUD via ProductListingsController
+//
+// The toResponseDto() method maps DB rows to the API response shape, including
+// the barcode field added in migration 0009.
+// ─────────────────────────────────────────────────────────────────────────────
+
 @Injectable()
 export class ProductListingsService {
   private readonly logger = new Logger(ProductListingsService.name);
@@ -18,6 +33,18 @@ export class ProductListingsService {
     private readonly productsService: ProductsService,
   ) {}
 
+  /**
+   * Create a new product listing (product → supermarket link).
+   *
+   * Called by the ingestion pipeline when a barcode or fuzzy match finds an
+   * existing canonical product but no listing exists yet for this supermarket.
+   * The listing connects the canonical product to the retailer's SKU and URL,
+   * enabling future price tracking via the SKU match path (Step 1).
+   *
+   * Also called by admin when manually linking a product to a retailer.
+   *
+   * @param dto Must include productId, supermarketId. Optional: retailerSku, sourceUrl, barcode.
+   */
   async create(dto: CreateProductListingDto): Promise<ProductListingResponseDto> {
     // Throws NotFoundException if product doesn't exist
     await this.productsService.findById(dto.productId);
@@ -34,11 +61,24 @@ export class ProductListingsService {
       sourceUrl: dto.sourceUrl ?? null,
       packSize: dto.packSize ?? null,
       packUnit: dto.packUnit ?? null,
+      barcode: dto.barcode ?? null,
     });
 
     return this.toResponseDto(listing);
   }
 
+  /**
+   * Look up a listing by retailer SKU + supermarket.
+   *
+   * This is the primary lookup used by IngestionService Step 1 (SKU match).
+   * If found, the scraped product is already known → proceed to price upsert.
+   * Also used by Step 0 (barcode match) to check if a listing already exists
+   * before creating a new one.
+   *
+   * @param retailerSku The retailer-specific product code (e.g. OpenCart product_id)
+   * @param supermarketId UUID of the supermarket this listing belongs to
+   * @returns The existing listing, or undefined if no match
+   */
   async findByRetailerSkuAndSupermarket(
     retailerSku: string,
     supermarketId: string,
@@ -103,6 +143,20 @@ export class ProductListingsService {
     };
   }
 
+  /**
+   * Update an existing product listing.
+   *
+   * Key use case in the pipeline: barcode backfill.
+   * When IngestionService Step 0 or Step 1 finds an existing listing that
+   * is missing a barcode, it calls update(id, { barcode }) to propagate
+   * the barcode scraped from the product detail page.
+   *
+   * This ensures that barcodes flow from scraped data into product_listings,
+   * which are then propagated upstream to the products table.
+   *
+   * @param productListingId UUID of the listing to update
+   * @param dto Partial fields to update (barcode, retailerSku, etc.)
+   */
   async update(
     productListingId: string,
     dto: UpdateProductListingDto,
@@ -119,6 +173,7 @@ export class ProductListingsService {
     if (dto.packSize !== undefined) updateData.packSize = dto.packSize;
     if (dto.packUnit !== undefined) updateData.packUnit = dto.packUnit;
     if (dto.isActive !== undefined) updateData.isActive = dto.isActive;
+    if (dto.barcode !== undefined) updateData.barcode = dto.barcode;
 
     if (Object.keys(updateData).length === 0) {
       return this.toResponseDto(existing);
@@ -144,6 +199,7 @@ export class ProductListingsService {
       sourceUrl: listing.sourceUrl,
       packSize: listing.packSize,
       packUnit: listing.packUnit,
+      barcode: listing.barcode,
       isActive: listing.isActive,
       createdAt: listing.createdAt,
       updatedAt: listing.updatedAt,

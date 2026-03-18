@@ -1,6 +1,6 @@
 # ValueTrack — Development Setup Guide
 
-> **Last updated**: 2026-03-06 | **Phase**: 11a — Worker Infrastructure
+> **Last updated**: 2026-03-18 | **Phase**: 11e — Forecast Worker
 
 ## Prerequisites
 
@@ -10,6 +10,7 @@
 | pnpm           | 9+      | `corepack enable && corepack prepare pnpm@latest --activate`  |
 | Docker Desktop | Latest  | [docker.com](https://www.docker.com/products/docker-desktop/) |
 | Git            | Latest  | [git-scm.com](https://git-scm.com/)                           |
+| Python         | 3.12    | Required only for the Forecast Worker (`apps/forecast/`)      |
 
 ## Quick Start
 
@@ -42,20 +43,40 @@ curl http://localhost:3000/api/v1/health
 
 All configuration is loaded from environment variables. See `.env.example` for the full list.
 
-| Variable                  | Description                            | Default (Dev)                                                  |
-| ------------------------- | -------------------------------------- | -------------------------------------------------------------- |
-| `NODE_ENV`                | Environment mode                       | `development`                                                  |
-| `PORT`                    | API server port                        | `3000`                                                         |
-| `DATABASE_URL`            | PostgreSQL connection string           | `postgresql://valuetrack:valuetrack@localhost:5433/valuetrack` |
-| `REDIS_URL`               | Redis connection string                | `redis://localhost:6379`                                       |
-| `JWT_SECRET`              | Access token signing secret            | _(must set)_                                                   |
-| `JWT_REFRESH_SECRET`      | Refresh token signing secret           | _(must set)_                                                   |
-| `JWT_ACCESS_EXPIRY`       | Access token TTL                       | `15m`                                                          |
-| `JWT_REFRESH_EXPIRY`      | Refresh token TTL                      | `7d`                                                           |
-| `BCRYPT_ROUNDS`           | Password hashing salt rounds           | `12`                                                           |
-| `CORS_ORIGINS`            | Allowed CORS origins (comma-separated) | `http://localhost:3001`                                        |
-| `UPLOAD_DIR`              | File upload directory path             | `./uploads`                                                    |
-| `PRICE_CACHE_TTL_SECONDS` | Redis TTL for price cache              | `300`                                                          |
+| Variable                           | Description                            | Default (Dev)                                                  |
+| ---------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| `NODE_ENV`                         | Environment mode                       | `development`                                                  |
+| `PORT`                             | API server port                        | `3000`                                                         |
+| `DATABASE_URL`                     | PostgreSQL connection string           | `postgresql://valuetrack:valuetrack@localhost:5433/valuetrack` |
+| `REDIS_URL`                        | Redis connection string                | `redis://localhost:6379`                                       |
+| `JWT_SECRET`                       | Access token signing secret            | _(must set)_                                                   |
+| `JWT_REFRESH_SECRET`               | Refresh token signing secret           | _(must set)_                                                   |
+| `JWT_ACCESS_EXPIRY`                | Access token TTL                       | `15m`                                                          |
+| `JWT_REFRESH_EXPIRY`               | Refresh token TTL                      | `7d`                                                           |
+| `BCRYPT_ROUNDS`                    | Password hashing salt rounds           | `12`                                                           |
+| `CORS_ORIGINS`                     | Allowed CORS origins (comma-separated) | `http://localhost:3001`                                        |
+| `UPLOAD_DIR`                       | File upload directory path             | `./uploads`                                                    |
+| `PRICE_CACHE_TTL_SECONDS`          | Redis TTL for price cache              | `300`                                                          |
+| **Ingestion (Phase 11c)**          |                                        |                                                                |
+| `PANDAN_SUPERMARKET_ID`            | UUID of Pandan Midas Mart supermarket  | _(must set to enable Pandan adapter)_                          |
+| `PANDAN_BASE_URL`                  | Pandan e-store URL                     | `https://pandan-jb.estore.midas.com.my`                        |
+| **SARA Sync (Phase 11c-4)**        |                                        |                                                                |
+| `MYKASIH_API_BASE_URL`             | MyKasih SARA API base URL              | _(must set)_                                                   |
+| `MYKASIH_PROGRAM_ID`               | MyKasih program identifier             | _(must set)_                                                   |
+| `MYKASIH_MERCHANT_ID`              | MyKasih merchant identifier            | _(must set)_                                                   |
+| `SARA_AID_PROGRAM_ID`              | UUID of the SARA aid program in DB     | _(must set)_                                                   |
+| `MYKASIH_REQUEST_DELAY_MS`         | Rate limit delay between API calls     | `500`                                                          |
+| **OpenDOSM Pipeline (Phase 11b+)** |                                        |                                                                |
+| `GEMINI_API_KEY`                   | Google Gemini API key for translation  | _(optional — pipeline falls back to Malay names)_              |
+| **Forecast Worker (Phase 11e)**    |                                        |                                                                |
+| `DB_HOST`                          | PostgreSQL host (Python worker)        | `localhost`                                                    |
+| `DB_PORT`                          | PostgreSQL port (Python worker)        | `5432`                                                         |
+| `DB_USER`                          | PostgreSQL user (Python worker)        | `valuetrack`                                                   |
+| `DB_PASSWORD`                      | PostgreSQL password (Python worker)    | `valuetrack`                                                   |
+| `DB_NAME`                          | PostgreSQL database (Python worker)    | `valuetrack`                                                   |
+| `REDIS_HOST`                       | Redis host (Python worker)             | `localhost`                                                    |
+| `REDIS_PORT`                       | Redis port (Python worker)             | `6379`                                                         |
+| `FORECAST_CRON`                    | BullMQ repeatable cron schedule        | Weekly Sunday 2 AM                                             |
 
 ## Docker Compose
 
@@ -71,6 +92,12 @@ docker compose -f infrastructure/docker/docker-compose.yml up -d
 
 ```bash
 docker compose -f infrastructure/docker/docker-compose.yml up -d postgres redis
+```
+
+### Start API + Worker + Forecast
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml up -d postgres redis api worker forecast
 ```
 
 ### View logs
@@ -164,14 +191,15 @@ pnpm --filter @valuetrack/web run dev
 
 ## Project Ports
 
-| Service        | Port | URL                       |
-| -------------- | ---- | ------------------------- |
-| API            | 3000 | http://localhost:3000     |
-| Web (Next.js)  | 3001 | http://localhost:3001     |
-| PostgreSQL     | 5433 | ← host port (avoids 5432) |
-| Redis          | 6379 |                           |
-| pgAdmin 4      | 5050 | http://localhost:5050     |
-| RedisInsight   | 5540 | http://localhost:5540     |
-| Drizzle Studio | 4983 | http://localhost:4983     |
-| Prometheus     | 9090 | http://localhost:9090     |
-| Grafana        | 3002 | http://localhost:3002     |
+| Service         | Port | URL                            |
+| --------------- | ---- | ------------------------------ |
+| API             | 3000 | http://localhost:3000          |
+| Web (Next.js)   | 3001 | http://localhost:3001          |
+| PostgreSQL      | 5433 | ← host port (avoids 5432)      |
+| Redis           | 6379 |                                |
+| pgAdmin 4       | 5050 | http://localhost:5050          |
+| RedisInsight    | 5540 | http://localhost:5540          |
+| Drizzle Studio  | 4983 | http://localhost:4983          |
+| Prometheus      | 9090 | http://localhost:9090          |
+| Grafana         | 3002 | http://localhost:3002          |
+| Forecast Worker | —    | No HTTP port (BullMQ consumer) |

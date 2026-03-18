@@ -1,10 +1,26 @@
+/**
+ * ┌──────────────────────────────────────────────────────────────────────────┐
+ * │  AidProgramsService – CRUD for Government Aid Programs                  │
+ * │                                                                        │
+ * │  Manages the `aid_programs` table which stores top-level metadata for   │
+ * │  government aid schemes (e.g. SARA, BSH, BPR).                         │
+ * │                                                                        │
+ * │  Each aid program can have many product eligibilities and supermarket   │
+ * │  eligibilities linked via the AidEligibilityService.                    │
+ * │                                                                        │
+ * │  The SARA program (seeded as a1b2c3d4-e5f6-7890-abcd-ef1234567890)     │
+ * │  is the primary program used by SaraEligibilitySyncService to check     │
+ * │  product eligibility against the MyKasih external API.                  │
+ * │                                                                        │
+ * │  Pipeline Role:                                                        │
+ * │  • Provides getOrThrow() used by SaraEligibilitySyncService to         │
+ * │    validate the aid program exists before syncing eligibility data.     │
+ * │  • Provides CRUD endpoints for admin management of aid programs.        │
+ * └──────────────────────────────────────────────────────────────────────────┘
+ */
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { AidProgramsRepository } from '../repositories';
-import {
-  CreateAidProgramDto,
-  UpdateAidProgramDto,
-  AidProgramResponseDto,
-} from '../dto';
+import { CreateAidProgramDto, UpdateAidProgramDto, AidProgramResponseDto } from '../dto';
 import { AidProgram } from '../interfaces';
 
 @Injectable()
@@ -61,6 +77,18 @@ export class AidProgramsService {
     this.logger.log(`Aid program deleted: ${id}`);
   }
 
+  /**
+   * Retrieve an aid program or throw NotFoundException.
+   *
+   * This is the primary validation method used by both:
+   * - AidEligibilityService (manual CRUD) – validates program exists before
+   *   creating/updating eligibility records.
+   * - SaraEligibilitySyncService – validates the SARA program exists before
+   *   batch-syncing eligibility data from the MyKasih API.
+   *
+   * @param id UUID of the aid program to find
+   * @throws NotFoundException if no program with this ID exists
+   */
   async getOrThrow(id: string): Promise<AidProgram> {
     const program = await this.programsRepo.findById(id);
     if (!program) {

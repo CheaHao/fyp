@@ -64,6 +64,13 @@
       "when": 1773642831287,
       "tag": "0008_material_shape",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1773793467908,
+      "tag": "0009_light_ken_ellis",
+      "breakpoints": true
     }
   ]
 }

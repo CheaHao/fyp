@@ -3,9 +3,18 @@
 // TypeScript types inferred from Drizzle schema definitions for the
 // retailers domain (supermarkets, stores, product_listings).
 //
-// ProductListing is heavily used by the OpenDOSM pipeline:
-// findOrCreateForOpendosm() returns ProductListing to link prices to the
-// virtual "OpenDOSM (DOSM)" supermarket.
+// ProductListing is the central junction entity in the pipeline:
+// • product_listings.barcode — scraped by PandanAdapter from <li class="product-ean">
+// • product_listings.retailer_sku — the OpenCart product_id used for SKU matching
+// • product_listings.source_url — the scraped product detail page URL
+//
+// The ingestion pipeline:
+// 1. Step 0 (barcode match)  — finds listings by barcode, creates if missing
+// 2. Step 1 (SKU match)      — finds listings by retailer_sku + supermarket_id
+// 3. Step 0/1 backfill       — updates listing.barcode if it was previously null
+//
+// OpenDOSM pipeline uses findOrCreateForOpendosm() to link prices to
+// the virtual "OpenDOSM (DOSM)" supermarket.
 
 import { supermarkets, stores, productListings } from '@database/schema';
 

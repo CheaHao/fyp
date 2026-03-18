@@ -163,6 +163,42 @@ export class IngestionService {
     batchId: string,
     observedAt: Date,
   ): Promise<'updated' | 'dedup' | 'discovered'> {
+    // ── MATCHING STEP 0: Barcode match ────────────────────────────────────
+    // If the scraped product has a barcode, check whether any canonical product
+    // already has this barcode. If so, create a listing and go to price upsert.
+    if (product.barcode) {
+      const productByBarcode = await this.productsService.findByBarcode(product.barcode);
+      if (productByBarcode) {
+        const existingListing = await this.productListingsService.findByRetailerSkuAndSupermarket(
+          product.retailerSku,
+          supermarketId,
+        );
+        if (existingListing) {
+          // Backfill barcode on existing listing if it was missing
+          if (product.barcode && !existingListing.barcode) {
+            await this.productListingsService.update(existingListing.productListingId, {
+              barcode: product.barcode,
+            });
+          }
+          // Propagate barcode to canonical product if missing
+          if (product.barcode && !productByBarcode.barcode) {
+            await this.productsService.update(productByBarcode.productId, {
+              barcode: product.barcode,
+            });
+          }
+          return this.upsertPrice(existingListing.productListingId, product, batchId, observedAt);
+        }
+        const newListing = await this.productListingsService.create({
+          productId: productByBarcode.productId,
+          supermarketId,
+          retailerSku: product.retailerSku,
+          sourceUrl: product.sourceUrl,
+          barcode: product.barcode,
+        });
+        return this.upsertPrice(newListing.productListingId, product, batchId, observedAt);
+      }
+    }
+
     // ── MATCHING STEP 1: Exact SKU match ──────────────────────────────────
     // Query: SELECT * FROM product_listings WHERE retailer_sku = ? AND supermarket_id = ?
     // If a listing exists, the product is already known → go to price upsert.
@@ -172,6 +208,19 @@ export class IngestionService {
     );
 
     if (listingBySku) {
+      // Backfill barcode on existing listing if scraped product now has one
+      if (product.barcode && !listingBySku.barcode) {
+        await this.productListingsService.update(listingBySku.productListingId, {
+          barcode: product.barcode,
+        });
+      }
+      // Propagate barcode to canonical product if missing
+      if (product.barcode && listingBySku.productId) {
+        const linkedProduct = await this.productsService.findById(listingBySku.productId);
+        if (linkedProduct && !linkedProduct.barcode) {
+          await this.productsService.update(listingBySku.productId, { barcode: product.barcode });
+        }
+      }
       // Product is known → dedup check + upsert current_prices + insert price_histories
       return this.upsertPrice(listingBySku.productListingId, product, batchId, observedAt);
     }
@@ -201,6 +250,7 @@ export class IngestionService {
           supermarketId,
           retailerSku: product.retailerSku,
           sourceUrl: product.sourceUrl,
+          barcode: product.barcode,
         });
         return this.upsertPrice(newListing.productListingId, product, batchId, observedAt);
       }
@@ -215,6 +265,7 @@ export class IngestionService {
         sourceUrl: product.sourceUrl ?? null,
         categoryHint: product.categoryHint ?? null,
         imageUrl: product.imageUrl ?? null,
+        barcode: product.barcode ?? null,
         rawData: product.rawData ?? null,
         matchCandidateProductId: best.productId,
       });
@@ -241,6 +292,7 @@ export class IngestionService {
       sourceUrl: product.sourceUrl ?? null,
       categoryHint: product.categoryHint ?? null,
       imageUrl: product.imageUrl ?? null,
+      barcode: product.barcode ?? null,
       rawData: product.rawData ?? null,
     });
 

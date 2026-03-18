@@ -39,6 +39,12 @@ export const discoveredProducts = pgTable(
     sourceUrl: text('source_url'),
     categoryHint: varchar('category_hint', { length: 255 }),
     imageUrl: text('image_url'),
+    // EAN-13 barcode scraped from the retailer (if available).
+    // Carried through from ScrapedProduct.barcode → ingestion pipeline step 0.
+    // When an admin approves this discovered product, the barcode flows into
+    // both products.barcode and product_listings.barcode.
+    // Partial index idx_discovered_products_barcode created in migration 0009.
+    barcode: varchar('barcode', { length: 50 }),
     rawData: jsonb('raw_data'),
     discoveredAt: timestamp('discovered_at', { withTimezone: true }).notNull().defaultNow(),
     status: varchar('status', { length: 20 }).notNull().default('pending'),

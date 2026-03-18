@@ -1,6 +1,6 @@
 # ValueTrack — Workers Architecture
 
-> **Last updated**: 2026-03-09 | **Phase**: 11c — Ingestion Worker (All Retailers)
+> **Last updated**: 2026-03-18 | **Phase**: 11e — Forecast Worker (Python)
 
 ## Overview
 
@@ -13,7 +13,7 @@ There are 4 workers:
 | OpenDOSM Parquet Import | Node.js (BullMQ + hyparquet)      | `import`    | Admin parquet upload           | 11b   |
 | Ingestion (Scraper)     | Node.js (BullMQ + Playwright)     | `ingestion` | Scheduled (cron)               | 11c   |
 | Alert & Notification    | Node.js (BullMQ + Firebase Admin) | `alert`     | Scheduled / price update event | 11d   |
-| Forecast                | Python 3.12 (Prophet)             | `forecast`  | Scheduled (cron)               | 11e   |
+| Forecast                | Python 3.12 (Prophet + ETS)       | `forecast`  | Scheduled (cron)               | 11e   |
 
 ## Infrastructure (Phase 11a)
 
@@ -187,12 +187,13 @@ All workers share a base retry configuration:
 
 `ScraperPlaywrightService` manages a shared Chromium browser with stealth settings (webdriver masking, viewport randomization, Malaysian locale). Each adapter creates an isolated `BrowserContext`.
 
-| Adapter             | Retailer    | URL            | Strategy                                           |
-| ------------------- | ----------- | -------------- | -------------------------------------------------- |
-| `JayaGrocerAdapter` | Jaya Grocer | jayagrocer.com | Shopify `/products.json` HTTP API                  |
-| `LotusAdapter`      | Lotus's     | lotuss.com.my  | SPA — category pages + CSS selectors + auto-scroll |
-| `AeonAdapter`       | AEON        | myaeon2go.com  | Script tag JSON + DOM fallback per category        |
-| `MydinAdapter`      | Mydin       | mydin.com.my   | Category pages + CSS selectors + pagination        |
+| Adapter             | Retailer     | URL                 | Strategy                                                    |
+| ------------------- | ------------ | ------------------- | ----------------------------------------------------------- |
+| `JayaGrocerAdapter` | Jaya Grocer  | jayagrocer.com      | Shopify `/products.json` HTTP API                           |
+| `LotusAdapter`      | Lotus's      | lotuss.com.my       | SPA — category pages + CSS selectors + auto-scroll          |
+| `AeonAdapter`       | AEON         | myaeon2go.com       | Script tag JSON + DOM fallback per category                 |
+| `MydinAdapter`      | Mydin        | mydin.com.my        | Category pages + CSS selectors + pagination                 |
+| `PandanAdapter`     | Pandan Midas | pandanmidasmart.com | 2-pass OpenCart: category crawl → detail pages for barcodes |
 
 **Docker**: Worker Dockerfile uses `mcr.microsoft.com/playwright:v1.50.0-noble` (includes Chromium + deps).
 
@@ -217,13 +218,38 @@ All workers share a base retry configuration:
 
 **Cooldown**: Uses Redis key `alert:cooldown:{ruleId}` with TTL = `cooldown_minutes` from the rule. If key exists, notification is suppressed.
 
-### Forecast Worker
+### Forecast Worker (Phase 11e — Completed)
 
 **Queue**: `forecast`
-**Flow**: Job runner → extract merged price history (scrape + opendosm) → clean data → feature engineering → train model → generate predictions → evaluate (backtest) → write predictions + model version
+**Processor (NestJS)**: `ForecastProcessor` (extends `BaseWorkerProcessor`) — lifecycle tracking only
+**Processor (Python)**: `apps/forecast/worker.py` — actual ML work
 
-**Technology**: Python 3.12, Prophet or statsmodels. Runs as a separate Docker container. Triggered via BullMQ (Node.js enqueues, Python consumes from Redis).
+**Architecture**: Split-worker pattern — NestJS records `job_runs` via `BaseWorkerProcessor` hooks, Python container consumes from the same BullMQ queue and does the actual forecasting.
 
----
+**Pipeline**: Extract daily median prices (SQL: `PERCENTILE_CONT(0.5)` across retailers) → classify tier by data point count → train models (Prophet + ETS) → generate predictions for 7/14/30 day horizons → batch-write to `price_predictions` table
 
-_Concrete worker implementations will be documented in their respective sub-phases (11b–11e)._
+**Model selection by data tier**:
+
+| Tier         | Threshold | Models        | Rows per Product |
+| ------------ | --------- | ------------- | ---------------- |
+| Rich         | ≥ 90 pts  | Prophet + ETS | 6                |
+| Moderate     | ≥ 20 pts  | Prophet + ETS | 6                |
+| Sparse       | ≥ 10 pts  | ETS only      | 3                |
+| Insufficient | < 10 pts  | Skipped       | 0                |
+
+**Models**:
+
+- **Prophet** (primary): Bayesian additive regression with Malaysian holidays, tier-aware seasonality (rich = yearly ON, moderate = yearly OFF). 80% confidence interval
+- **ETS** (baseline): Holt-Winters Exponential Smoothing scaled by data (≥14 pts = trend + weekly seasonal, ≥5 pts = trend only, <5 = simple). Fallback if Prophet fails
+
+**Output**: Each prediction includes `yhat`, `yhat_lower`, `yhat_upper`, `base_price`, `pct_change`, `pct_change_lower`, `pct_change_upper`
+
+**DB write strategy**: DELETE-then-INSERT per `(product_id, model_name)` pair in a single transaction
+
+**Scheduling**: BullMQ repeatable job (`FORECAST_CRON`, default: weekly Sunday 2 AM). BullMQ concurrency = 1 (Prophet MCMC is CPU-intensive)
+
+**Docker**: Separate container (`Dockerfile.forecast`) with Prophet + cmdstanpy + statsmodels
+
+**Python dependencies**: `prophet==1.2.1`, `cmdstanpy>=1.2`, `pandas>=2.1`, `statsmodels>=0.14`, `psycopg2-binary>=2.9`, `bullmq>=2.0`
+
+**Tests**: `tests/test_data.py`, `tests/test_models.py`

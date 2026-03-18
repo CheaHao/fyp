@@ -22,6 +22,7 @@ describe('ProductsService', () => {
     brand: 'TestBrand',
     unitLabel: 'kg',
     unitSize: '1',
+    barcode: null,
     searchVector: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
@@ -88,9 +89,9 @@ describe('ProductsService', () => {
     it('should throw NotFoundException for invalid category', async () => {
       categoriesRepo.findById.mockResolvedValue(undefined);
 
-      await expect(service.create({ name: 'X Product', categoryId: 'non-existent', brand: 'X' })).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.create({ name: 'X Product', categoryId: 'non-existent', brand: 'X' }),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 

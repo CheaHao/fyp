@@ -1,6 +1,6 @@
 # ValueTrack — Database Schema
 
-> **Last updated**: 2026-03-07 | **Phase**: 11c-1 — Ingestion Worker Infrastructure
+> **Last updated**: 2026-03-18 | **Phase**: 11e — Forecast Worker (Python)
 
 ## ERD Reference
 
@@ -8,40 +8,41 @@ See [docs/ERD/ERD.png](ERD/ERD.png) for the visual entity-relationship diagram.
 
 ## Overview
 
-The database contains **25 tables** organized into the following domains:
+The database contains **29 tables** organized into the following domains:
 
-| Domain   | Tables                                                                   | Description                                |
-| -------- | ------------------------------------------------------------------------ | ------------------------------------------ |
-| Users    | `users`, `device_tokens`                                                 | User accounts and push notification tokens |
-| Catalog  | `products`, `categories`, `supermarkets`, `stores`, `product_listings`   | Product catalog and retailer data          |
-| Pricing  | `current_prices`, `price_histories`, `price_predictions`                 | Price tracking and forecasting             |
-| Cart     | `carts`, `cart_items`                                                    | User shopping carts                        |
-| Alerts   | `alert_rules`, `alert_events`                                            | Price alert rules and triggered events     |
-| Spending | `spending_transactions`, `spending_items`                                | User spending tracking                     |
-| Aid      | `aid_programs`, `aid_product_eligibility`, `aid_supermarket_eligibility` | Government aid programs                    |
-| Jobs     | `job_runs`, `opendosm_imports`                                           | Background job tracking and data imports   |
-| OpenDOSM | `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings`         | Malaysian government price data            |
-| Ingestion| `discovered_products`                                                    | Staging table for unmatched scraped items  |
+| Domain    | Tables                                                                   | Description                                |
+| --------- | ------------------------------------------------------------------------ | ------------------------------------------ |
+| Users     | `users`, `device_tokens`                                                 | User accounts and push notification tokens |
+| Catalog   | `products`, `categories`, `supermarkets`, `stores`, `product_listings`   | Product catalog and retailer data          |
+| Pricing   | `current_prices`, `price_histories`, `price_predictions`                 | Price tracking and forecasting             |
+| Cart      | `carts`, `cart_items`                                                    | User shopping carts                        |
+| Alerts    | `alert_rules`, `alert_events`                                            | Price alert rules and triggered events     |
+| Spending  | `spending_transactions`, `spending_items`                                | User spending tracking                     |
+| Aid       | `aid_programs`, `aid_product_eligibility`, `aid_supermarket_eligibility` | Government aid programs                    |
+| Jobs      | `job_runs`, `opendosm_imports`                                           | Background job tracking and data imports   |
+| OpenDOSM  | `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings`         | Malaysian government price data            |
+| Ingestion | `discovered_products`                                                    | Staging table for unmatched scraped items  |
 
 ## Schema Definitions
 
 All Drizzle schema files live in `apps/api/src/database/schema/`:
 
-| File           | Tables Defined                                                           |
-| -------------- | ------------------------------------------------------------------------ |
-| `users.ts`     | `users`, `device_tokens`                                                 |
-| `products.ts`  | `products`, `categories`                                                 |
-| `retailers.ts` | `supermarkets`, `stores`, `product_listings`                             |
-| `pricing.ts`   | `current_prices`, `price_histories`, `price_predictions`                 |
-| `carts.ts`     | `carts`, `cart_items`                                                    |
-| `alerts.ts`    | `alert_rules`, `alert_events`                                            |
-| `spending.ts`  | `spending_transactions`, `spending_items`                                |
-| `aid.ts`       | `aid_programs`, `aid_product_eligibility`, `aid_supermarket_eligibility` |
-| `jobs.ts`      | `job_runs`, `opendosm_imports`                                           |
-| `opendosm.ts`  | `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings`         |
-| `discovered-products.ts` | `discovered_products`                                          |
-| `relations.ts` | All inter-table relations                                                |
-| `index.ts`     | Barrel export of all schemas                                             |
+| File                     | Tables Defined                                                           |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `users.ts`               | `users`, `device_tokens`                                                 |
+| `products.ts`            | `products`, `categories`                                                 |
+| `retailers.ts`           | `supermarkets`, `stores`, `product_listings`                             |
+| `pricing.ts`             | `current_prices`, `price_histories`, `price_predictions`                 |
+| `carts.ts`               | `carts`, `cart_items`                                                    |
+| `alerts.ts`              | `alert_rules`, `alert_events`                                            |
+| `spending.ts`            | `spending_transactions`, `spending_items`                                |
+| `aid.ts`                 | `aid_programs`, `aid_product_eligibility`, `aid_supermarket_eligibility` |
+| `jobs.ts`                | `job_runs`, `opendosm_imports`                                           |
+| `opendosm.ts`            | `opendosm_items`, `opendosm_prices`, `product_opendosm_mappings`         |
+| `discovered-products.ts` | `discovered_products`                                                    |
+| `custom-types.ts`        | tsvector Drizzle custom type                                             |
+| `relations.ts`           | All inter-table relations                                                |
+| `index.ts`               | Barrel export of all schemas                                             |
 
 ## Table Specifications
 
@@ -87,6 +88,7 @@ All Drizzle schema files live in `apps/api/src/database/schema/`:
 | `brand`       | `varchar(255)`             |                                 |
 | `unit_label`  | `varchar(100)`             |                                 |
 | `unit_size`   | `varchar(50)`              |                                 |
+| `barcode`     | `varchar(50)`              | Partial index (WHERE NOT NULL)  |
 | `is_active`   | `boolean`                  | NOT NULL, default `true`        |
 | `created_at`  | `timestamp with time zone` | NOT NULL, default `now()`       |
 | `updated_at`  | `timestamp with time zone` | NOT NULL, default `now()`       |
@@ -125,6 +127,7 @@ All Drizzle schema files live in `apps/api/src/database/schema/`:
 | `supermarket_id`     | `uuid`                     | FK → `supermarkets.supermarket_id`, NOT NULL |
 | `retailer_sku`       | `varchar(255)`             |                                              |
 | `source_url`         | `text`                     |                                              |
+| `barcode`            | `varchar(50)`              | Partial index (WHERE NOT NULL)               |
 | `pack_size`          | `varchar(50)`              |                                              |
 | `pack_unit`          | `varchar(50)`              |                                              |
 | `is_active`          | `boolean`                  | NOT NULL, default `true`                     |
@@ -172,6 +175,10 @@ All Drizzle schema files live in `apps/api/src/database/schema/`:
 | `yhat`                | `numeric(10,4)`            | NOT NULL                             |
 | `yhat_lower`          | `numeric(10,4)`            |                                      |
 | `yhat_upper`          | `numeric(10,4)`            |                                      |
+| `base_price`          | `numeric(10,4)`            | NOT NULL                             |
+| `pct_change`          | `numeric(7,4)`             | NOT NULL                             |
+| `pct_change_lower`    | `numeric(7,4)`             |                                      |
+| `pct_change_upper`    | `numeric(7,4)`             |                                      |
 | `model_name`          | `varchar(100)`             | NOT NULL                             |
 | `model_version`       | `varchar(50)`              | NOT NULL                             |
 | `dataset_version`     | `varchar(100)`             |                                      |
@@ -362,6 +369,28 @@ All Drizzle schema files live in `apps/api/src/database/schema/`:
 | `created_at` | `timestamp with time zone` | NOT NULL, default `now()`                 |
 
 **Unique constraint**: `(product_id, item_code)`
+
+### discovered_products
+
+| Column                  | Type                       | Constraints                                  |
+| ----------------------- | -------------------------- | -------------------------------------------- |
+| `discovered_product_id` | `uuid`                     | PK, default `gen_random_uuid()`              |
+| `supermarket_id`        | `uuid`                     | FK → `supermarkets.supermarket_id`, NOT NULL |
+| `retailer_sku`          | `varchar(255)`             | NOT NULL                                     |
+| `raw_name`              | `text`                     | NOT NULL                                     |
+| `raw_price`             | `numeric(10,2)`            |                                              |
+| `raw_unit`              | `varchar(100)`             |                                              |
+| `raw_image_url`         | `text`                     |                                              |
+| `raw_category`          | `varchar(255)`             |                                              |
+| `barcode`               | `varchar(50)`              | Partial index (WHERE NOT NULL)               |
+| `source_url`            | `text`                     |                                              |
+| `status`                | `varchar(20)`              | NOT NULL, default `pending`                  |
+| `match_candidate`       | `text`                     |                                              |
+| `created_at`            | `timestamp with time zone` | NOT NULL, default `now()`                    |
+| `updated_at`            | `timestamp with time zone` | NOT NULL, default `now()`                    |
+
+**Unique constraint**: `(supermarket_id, retailer_sku)`
+**Index**: `idx_discovered_products_barcode` (partial, WHERE barcode IS NOT NULL)
 
 ## Migration Workflow
 

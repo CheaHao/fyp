@@ -1,3 +1,14 @@
+/**
+ * Aid Module DTOs — Data Transfer Objects for government aid management.
+ *
+ * Covers three entity groups:
+ * 1. Aid Programs        — top-level program metadata (e.g. SARA, BSH)
+ * 2. Product Eligibility — links products to programs with eligible flag
+ * 3. Supermarket Eligibility — links supermarkets to programs with eligible flag
+ *
+ * The AidSource enum (from shared-types) indicates how an eligibility record
+ * was created: 'manual' for admin CRUD, 'mykasih' for SARA sync, etc.
+ */
 import {
   IsNotEmpty,
   IsOptional,
@@ -47,6 +58,9 @@ export class AidProgramDetailResponseDto extends AidProgramResponseDto {
 }
 
 // ─── Aid Product Eligibility DTOs ───────────────────────────────────────────
+// Written to by both:
+// • AidEligibilityService (manual admin CRUD with Redis caching)
+// • SaraEligibilitySyncService (automated bulk sync from MyKasih API)
 
 export class CreateAidProductEligibilityDto {
   @IsUUID()
@@ -153,6 +167,7 @@ export class AidSupermarketEligibilityResponseDto {
 }
 
 // ─── Query DTOs ─────────────────────────────────────────────────────────────
+// Used by GET endpoints to optionally include expired eligibility records.
 
 export class EligibilityQueryDto {
   @IsOptional()

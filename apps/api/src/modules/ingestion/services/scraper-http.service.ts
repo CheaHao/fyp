@@ -46,6 +46,7 @@ export interface ScraperFetchOptions {
 //   SCRAPE_DRY_RUN       = false  (skip network requests, return empty)
 //   SCRAPE_MAX_PAGES     = 50     (max pages to paginate through)
 //   SCRAPE_BASE_DELAY_MS = 2000   (ms between requests)
+//   SCRAPE_CONCURRENCY   = 1      (parallel requests, raise to 3-5 for simple sites)
 //   SCRAPE_CACHE_TTL_MS  = 3600000 (1h cache)
 // ─────────────────────────────────────────────────────────────────────────────
 @Injectable()
@@ -57,6 +58,7 @@ export class ScraperHttpService {
   private readonly cacheTtlMs: number;
   private readonly cacheDir: string;
   private readonly baseDelayMs: number;
+  private readonly concurrency: number;
   private pQueue: import('p-queue').default | null = null;
 
   constructor(private readonly configService: ConfigService) {
@@ -65,6 +67,7 @@ export class ScraperHttpService {
     this.maxPages = Number(this.configService.get('SCRAPE_MAX_PAGES', 50));
     this.cacheTtlMs = Number(this.configService.get('SCRAPE_CACHE_TTL_MS', 3600000)); // 1h
     this.baseDelayMs = Number(this.configService.get('SCRAPE_BASE_DELAY_MS', 2000));
+    this.concurrency = Number(this.configService.get('SCRAPE_CONCURRENCY', 1));
     this.cacheDir = join(process.cwd(), '.cache', 'scraper');
 
     if (!existsSync(this.cacheDir)) {
@@ -78,7 +81,11 @@ export class ScraperHttpService {
   private async getQueue(): Promise<import('p-queue').default> {
     if (!this.pQueue) {
       const { default: PQueue } = await import('p-queue');
-      this.pQueue = new PQueue({ concurrency: 1, interval: this.baseDelayMs, intervalCap: 1 });
+      this.pQueue = new PQueue({
+        concurrency: this.concurrency,
+        interval: this.baseDelayMs,
+        intervalCap: this.concurrency,
+      });
     }
     return this.pQueue;
   }
@@ -121,11 +128,6 @@ export class ScraperHttpService {
     const queue = await this.getQueue();
 
     return queue.add(async () => {
-      // Add jitter: ±30% of base delay
-      const jitter = this.baseDelayMs * 0.3 * (Math.random() * 2 - 1);
-      const delay = Math.max(500, this.baseDelayMs + jitter);
-      await this.sleep(delay);
-
       const ua = this.userAgent.toString();
       this.logger.debug(`Fetching: ${url}`);
 
@@ -160,6 +162,59 @@ export class ScraperHttpService {
   }
 
   // ─── Cache Helpers ──────────────────────────────────────────────────────
+
+  /**
+   * Fetch a URL as raw HTML string with rate-limiting, caching, user-agent rotation,
+   * and dry-run support. Used by adapters scraping server-rendered HTML pages.
+   */
+  async fetchHtml(url: string, options?: ScraperRequestOptions): Promise<string> {
+    const cacheId = `html::${url}`;
+
+    if (!options?.noCache) {
+      const cached = this.readCache(cacheId);
+      if (cached !== null) {
+        this.logger.debug(`Cache hit (HTML): ${url}`);
+        return cached as string;
+      }
+    }
+
+    if (this.dryRun) {
+      this.logger.warn(`DRY RUN — skipping HTML fetch: ${url}`);
+      return '';
+    }
+
+    const queue = await this.getQueue();
+
+    return queue.add(async () => {
+      const ua = this.userAgent.toString();
+      this.logger.debug(`Fetching HTML: ${url}`);
+
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': ua,
+          Accept: 'text/html,application/xhtml+xml',
+          ...options?.headers,
+        },
+      });
+
+      if (response.status === 429 || response.status === 503) {
+        const retryAfter = parseInt(response.headers.get('Retry-After') ?? '30', 10);
+        this.logger.warn(`Rate limited (${response.status}) on ${url}, backing off ${retryAfter}s`);
+        await this.sleep(retryAfter * 1000);
+        throw new Error(`Rate limited: ${response.status}`);
+      }
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} fetching ${url}`);
+      }
+
+      const html = await response.text();
+      this.writeCache(cacheId, html);
+      return html;
+    }) as Promise<string>;
+  }
+
+  // ─── Internal Cache Helpers ─────────────────────────────────────────────
 
   private cacheKey(url: string): string {
     const hash = createHash('sha256').update(url).digest('hex').slice(0, 16);

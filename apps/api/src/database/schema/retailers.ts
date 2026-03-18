@@ -61,6 +61,10 @@ export const productListings = pgTable('product_listings', {
   sourceUrl: text('source_url'),
   packSize: varchar('pack_size', { length: 50 }),
   packUnit: varchar('pack_unit', { length: 50 }),
+  // Retailer-specific barcode for this listing. May differ from the
+  // canonical products.barcode (e.g. store-pack vs single-unit).
+  // Partial index idx_product_listings_barcode created in migration 0009.
+  barcode: varchar('barcode', { length: 50 }),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

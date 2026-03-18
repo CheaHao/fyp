@@ -14,6 +14,7 @@ describe('ProductsController', () => {
     brand: 'TestBrand',
     unitLabel: 'kg',
     unitSize: '1',
+    barcode: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),

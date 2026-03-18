@@ -33,6 +33,20 @@ export class ProductsRepository {
     return product;
   }
 
+  /**
+   * Look up a canonical product by its EAN-13 barcode.
+   * Uses the partial index idx_products_barcode for O(1) lookup.
+   * Called by IngestionService Step 0 (barcode-first matching).
+   */
+  async findByBarcode(barcode: string): Promise<Product | undefined> {
+    const [product] = await this.db
+      .select()
+      .from(products)
+      .where(eq(products.barcode, barcode))
+      .limit(1);
+    return product;
+  }
+
   async findAll(page: number = 1, limit: number = 20): Promise<{ data: Product[]; total: number }> {
     const offset = (page - 1) * limit;
 

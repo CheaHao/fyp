@@ -1,5 +1,13 @@
 import { IsNotEmpty, IsOptional, IsString, IsUUID, IsBoolean, MaxLength } from 'class-validator';
 
+/**
+ * Product DTOs for the canonical products table.
+ *
+ * These DTOs are shared by admin CRUD endpoints AND the ingestion pipeline.
+ * The barcode field in UpdateProductDto and ProductResponseDto is critical
+ * to the Pandan scrape → barcode propagation → SARA eligibility flow.
+ */
+
 // ─── Category DTOs ──────────────────────────────────────────────────────────
 
 export class CreateCategoryDto {
@@ -88,6 +96,21 @@ export class UpdateProductDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
+
+  /**
+   * EAN/UPC barcode scraped from the product detail page.
+   *
+   * The ingestion pipeline (IngestionService Step 0/1) calls
+   * ProductsService.update(id, { barcode }) to propagate barcodes from
+   * product_listings up to the canonical products table.
+   *
+   * Once set, SaraEligibilitySyncService reads products.barcode to check
+   * each product's eligibility against the MyKasih API.
+   */
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  barcode?: string;
 }
 
 export class ProductResponseDto {
@@ -97,6 +120,8 @@ export class ProductResponseDto {
   brand!: string | null;
   unitLabel!: string | null;
   unitSize!: string | null;
+  /** Barcode propagated from product_listings; null if never scraped from a retailer with barcodes. */
+  barcode!: string | null;
   isActive!: boolean;
   createdAt!: Date;
   updatedAt!: Date;

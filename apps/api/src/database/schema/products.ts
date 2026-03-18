@@ -27,6 +27,12 @@ export const products = pgTable(
     brand: varchar('brand', { length: 255 }),
     unitLabel: varchar('unit_label', { length: 100 }),
     unitSize: varchar('unit_size', { length: 50 }),
+    // EAN-13 / UPC barcode. Populated when scraped from retailers that publish
+    // barcodes (e.g. Pandan Midas Mart). Used for:
+    //   1. Barcode-first matching in the ingestion pipeline (Step 0)
+    //   2. SARA eligibility lookup via MyKasih API
+    // Partial index idx_products_barcode created in migration 0009.
+    barcode: varchar('barcode', { length: 50 }),
     searchVector: tsvector('search_vector'),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

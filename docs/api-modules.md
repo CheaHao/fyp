@@ -1,25 +1,26 @@
 # ValueTrack — API Modules Reference
 
-> **Last updated**: 2026-03-09 | **Phase**: 11c — Ingestion Worker (All Retailers)
+> **Last updated**: 2026-03-18 | **Phase**: 11e — Forecast Worker
 
 ## Module Overview
 
-| Module    | Status           | Description                                   |
-| --------- | ---------------- | --------------------------------------------- |
-| Health    | **Phase 1** ✅   | System health check (DB + Redis connectivity) |
-| Auth      | **Phase 2** ✅   | Registration, login, JWT tokens, refresh      |
-| Users     | **Phase 2** ✅   | User profile CRUD, admin user management      |
-| Products  | **Phase 3** ✅   | Product and category CRUD                     |
-| Retailers | **Phase 3** ✅   | Supermarket, store, product listing CRUD      |
-| Pricing   | **Phase 4** ✅   | Current prices, price history, predictions    |
-| Cart      | **Phase 5** ✅   | Shopping cart CRUD, cross-retailer comparison |
-| Search    | **Phase 6** ✅   | Full-text product search (PostgreSQL FTS)     |
-| Spending  | **Phase 7** ✅   | Spending transaction tracking & analytics     |
-| Aid       | **Phase 8** ✅   | Government aid program eligibility            |
-| Alerts    | **Phase 9** ✅   | Price alert rules CRUD, event history         |
-| Jobs      | **Phase 10** ✅  | Admin-only job run tracking (read-only)       |
-| Imports   | **Phase 10** ✅  | Admin-only OpenDOSM import record CRUD        |
-| Ingestion | **Phase 11c** ✅ | Scraper infrastructure + discovered products  |
+| Module    | Status           | Description                                                               |
+| --------- | ---------------- | ------------------------------------------------------------------------- |
+| Health    | **Phase 1** ✅   | System health check (DB + Redis connectivity)                             |
+| Auth      | **Phase 2** ✅   | Registration, login, JWT tokens, refresh                                  |
+| Users     | **Phase 2** ✅   | User profile CRUD, admin user management                                  |
+| Products  | **Phase 3** ✅   | Product and category CRUD                                                 |
+| Retailers | **Phase 3** ✅   | Supermarket, store, product listing CRUD                                  |
+| Pricing   | **Phase 4** ✅   | Current prices, price history, predictions                                |
+| Cart      | **Phase 5** ✅   | Shopping cart CRUD, cross-retailer comparison                             |
+| Search    | **Phase 6** ✅   | Full-text product search (PostgreSQL FTS)                                 |
+| Spending  | **Phase 7** ✅   | Spending transaction tracking & analytics                                 |
+| Aid       | **Phase 8** ✅   | Government aid program eligibility + SARA sync                            |
+| Alerts    | **Phase 9** ✅   | Price alert rules CRUD, event history                                     |
+| Jobs      | **Phase 10** ✅  | Admin-only job run tracking (read-only)                                   |
+| Imports   | **Phase 10** ✅  | OpenDOSM imports, translation, matching, price pipeline                   |
+| Ingestion | **Phase 11c** ✅ | Scraper infrastructure (5 adapters), discovered products, product seeding |
+| Forecast  | **Phase 11e** ✅ | Price forecasting (Prophet + ETS via Python worker)                       |
 
 ## Base URL
 
@@ -225,13 +226,13 @@ List alert events (notifications) for a specific rule.
 
 ---
 
-_Modules for Phase 10 will be documented as they are implemented._
-
----
-
 ## Aid Endpoints (Phase 8)
 
 Admin-only writes (`@Roles('admin')`), authenticated reads. Programs are the top-level entity; product and supermarket eligibility are nested under a program. Eligibility reads are **cached in Redis** (TTL = `AID_CACHE_TTL_SECONDS`, default 300s). By default only currently-effective records are returned; pass `?includeExpired=true` to include all.
+
+### SARA Eligibility Sync (Phase 11c-4)
+
+`SaraEligibilitySyncService` batch-checks product eligibility against the MyKasih SARA API for all products with barcodes. POSTs each barcode to the `saraforall-GetProductEligible` endpoint, upserts results into `aid_product_eligibility` with `source: 'automated'`. Rate-limited to one request per 500 ms. Triggered manually (admin CLI or service call).
 
 ### `POST /aid/programs`
 
@@ -1921,9 +1922,19 @@ Get a single job run by ID. Admin only.
 
 ---
 
-## Imports Module (Phase 10 + 11b)
+## Imports Module (Phase 10 + 11b/11b+)
 
-> **Admin-only** — Tracks OpenDOSM import records and handles parquet file uploads.
+> **Admin-only** — Tracks OpenDOSM import records, handles parquet file uploads, and runs the 3-step OpenDOSM matching + price import pipeline.
+
+### OpenDOSM Pipeline Services (Phase 11b+)
+
+The full pipeline transforms raw OpenDOSM data into matched products with price histories:
+
+| Step | Service                          | Purpose                                                                                                                                                                              |
+| ---- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | `TranslationService`             | Translates Malay (BM) product names → English via Google Gemini (`gemini-2.5-flash-lite`). Batches of 50, graceful fallback to original text on failure. Requires `GEMINI_API_KEY`   |
+| 2    | `PricecatcherMatchingService`    | Fuzzy-matches translated names against `products` via pg_trgm. ≥0.6 similarity → auto-approved, 0.3–0.6 → pending_review, <0.3 → skipped. Upserts `product_opendosm_mappings`        |
+| 3    | `PricecatcherPriceImportService` | Reads monthly parquet files, looks up approved mappings, creates listings under a virtual "OpenDOSM (DOSM)" supermarket, and batch-inserts price observations into `price_histories` |
 
 ### `POST /imports/opendosm/lookup-item`
 
@@ -2076,28 +2087,64 @@ Delete an import record. Admin only.
 
 ---
 
-## Ingestion Module (Phase 11c-1)
+## Ingestion Module (Phase 11c)
 
-Scraper infrastructure with adapter pattern for retailer-specific scrapers, plus admin endpoints for managing discovered (unmatched) products.
+Scraper infrastructure with adapter pattern for 5 retailer-specific scrapers, discovered product management, product seeding pipeline, and category hint mapping.
+
+### Adapters
+
+| Adapter      | Strategy         | Barcode? | Notes                                                   |
+| ------------ | ---------------- | -------- | ------------------------------------------------------- |
+| Jaya Grocer  | HTTP (REST API)  | No       | JSON product API                                        |
+| Lotus        | Playwright (SPA) | No       | Chromium headless                                       |
+| AEON         | Playwright (SPA) | No       | Chromium headless                                       |
+| Mydin        | Playwright (SPA) | No       | Chromium headless                                       |
+| Pandan (new) | HTTP (OpenCart)  | Yes      | 2-pass: categories → detail pages, extracts EAN barcode |
+
+### Internal Services
+
+| Service                              | Purpose                                                                                                               |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `CategoryHintMapService`             | Maps raw category hints from all adapters to canonical category UUIDs. In-memory lookup with ~200-entry mapping table |
+| `DiscoveredProductConversionService` | Converts discovered products to canonical products (convert = new + listing + price, link = attach to existing)       |
+| `ProductSeedingService`              | Orchestrates bulk import: Phase A (baseline) creates canonicals, Phase B (matching) fuzzy-matches via pg_trgm         |
 
 ### `POST /ingestion/trigger` (Admin only)
 
 Manually trigger an ingestion scrape for a specific adapter (or all).
 
-**Body**: `{ "adapterName?": "jaya-grocer" }`
+**Body**: `{ "supermarketId?": "uuid" }`
 
 **Success (201)**:
 
 ```json
 {
-  "data": { "jobId": "abc-123", "adapterName": "jaya-grocer" },
+  "data": { "jobId": "abc-123" },
   "meta": { "timestamp": "..." }
 }
 ```
 
-### `GET /ingestion/discovered` (Admin only)
+### `GET /ingestion/adapters` (Admin only)
 
-List discovered products (unmatched scraped items) with status filter and pagination.
+List all registered retailer adapters.
+
+**Success (200)**: Array of adapter metadata.
+
+### `POST /ingestion/seed` (Admin only)
+
+Trigger the one-time product seeding pipeline (baseline creation + fuzzy matching across all adapters).
+
+**Success (201)**: Seeding summary with created/matched/staged counts.
+
+---
+
+## Discovered Products Endpoints (Phase 11c)
+
+Admin-only endpoints for managing discovered (unmatched) scraped products.
+
+### `GET /discovered-products` (Admin only)
+
+List discovered products with status filter and pagination.
 
 **Query**: `?status=pending&page=1&limit=20`
 
@@ -2123,19 +2170,49 @@ List discovered products (unmatched scraped items) with status filter and pagina
 }
 ```
 
-### `PATCH /ingestion/discovered/:id` (Admin only)
+### `GET /discovered-products/:id` (Admin only)
 
-Update status of a discovered product (approve/dismiss).
+Get a single discovered product by ID.
+
+**Success (200)**: Single discovered product object.
+
+### `PATCH /discovered-products/:id/status` (Admin only)
+
+Approve or dismiss a discovered product.
 
 **Body**: `{ "status": "approved" | "dismissed" }`
 
 **Success (200)**: Returns updated discovered product.
 
-### `DELETE /ingestion/discovered/:id` (Admin only)
+### `POST /discovered-products/:id/convert` (Admin only)
 
-Delete a discovered product.
+Convert a discovered product into a new canonical product (creates product + listing + current price).
 
-**Success (200)**: `{ "data": { "deleted": true }, "meta": { ... } }`
+**Success (201)**: Created canonical product.
+
+### `POST /discovered-products/:id/link` (Admin only)
+
+Link a discovered product to an existing canonical product (creates listing + current price only).
+
+**Body**: `{ "productId": "uuid" }`
+
+**Success (200)**: Linked product details.
+
+### `POST /discovered-products/bulk-convert` (Admin only)
+
+Batch convert multiple discovered products.
+
+**Body**: `{ "ids": ["uuid", ...] }`
+
+**Success (201)**: Array of conversion results.
+
+### `POST /discovered-products/bulk-link` (Admin only)
+
+Batch link multiple discovered products to existing canonicals.
+
+**Body**: `{ "items": [{ "discoveredProductId": "uuid", "productId": "uuid" }, ...] }`
+
+**Success (200)**: Array of linking results.
 
 ---
 

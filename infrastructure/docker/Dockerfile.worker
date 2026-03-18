@@ -1,4 +1,25 @@
+# ============================================================================
+# Dockerfile.worker — BullMQ Worker with Playwright/Chromium
+#
+# Processes scraping jobs from the BullMQ queue. Features:
+# - Playwright Chromium for JavaScript-rendered pages (anti-bot bypass)
+# - Xvfb virtual display for headed-mode Chromium (DataDome evasion)
+# - 8GB max heap (--max-old-space-size=8192) to handle large scrapes
+#
+# The worker runs the same NestJS codebase as the API but boots via
+# worker.ts instead of main.ts, loading only the WorkerAppModule
+# (BullMQ processors, scraper services, NO HTTP listener).
+#
+# Why headed mode + Xvfb?
+# DataDome and similar anti-bot services fingerprint headless Chromium
+# (navigator.webdriver, missing GPU, etc.). Running in headed mode
+# behind a virtual display produces a normal browser fingerprint.
+#
+# Build from repo root:  docker build -f infrastructure/docker/Dockerfile.worker .
+# ============================================================================
+
 # Stage 1: Install dependencies
+# Uses pnpm with --frozen-lockfile for reproducible installs.
 FROM node:22-alpine AS deps
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 WORKDIR /app
@@ -12,6 +33,9 @@ COPY packages/eslint-config/package.json ./packages/eslint-config/
 RUN pnpm install --frozen-lockfile || pnpm install
 
 # Stage 2: Build
+# Compile shared packages first (config, shared-types), then the API.
+# The worker uses the same compiled output as the API — it just has a
+# different entrypoint (dist/worker.js instead of dist/main.js).
 FROM node:22-alpine AS builder
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 WORKDIR /app
@@ -29,6 +53,8 @@ RUN pnpm --filter @valuetrack/config run build \
  && pnpm --filter @valuetrack/api run build
 
 # Stage 3: Production — Playwright image includes Chromium + system deps
+# This is NOT Alpine — it's Ubuntu-based (noble) because Playwright
+# requires glibc and various system libraries for Chromium.
 FROM mcr.microsoft.com/playwright:v1.50.0-noble AS production
 WORKDIR /app
 
@@ -54,4 +80,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends xvfb \
 
 # Wrap the worker entrypoint with Xvfb for headed-mode Chromium.
 # :99 = display number, 1280x1024x24 = resolution + colour depth.
-CMD ["sh", "-c", "Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &  sleep 1 && DISPLAY=:99 node dist/worker.js"]
+CMD ["sh", "-c", "Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &  sleep 1 && DISPLAY=:99 node --max-old-space-size=8192 dist/worker.js"]

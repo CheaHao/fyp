@@ -1,0 +1,11 @@
+﻿const fs = require('fs');
+const html = JSON.parse(fs.readFileSync('/app/.cache/scraper/034a1f154b68b8fc.json','utf8'));
+const ids = html.match(/product_id=(\d+)/g);
+console.log('Product IDs:', ids ? ids.length : 0);
+if (ids) console.log('Sample:', ids.slice(0,5));
+const imgAlts = html.match(/<img[^>]*alt="([^"]*)"/g);
+console.log('Img alts:', imgAlts ? imgAlts.length : 0);
+if (imgAlts) console.log('Sample img:', imgAlts.slice(0,2));
+const prices = html.match(/(?:RM|MYR)\s*[\d,.]+/g);
+console.log('Prices:', prices ? prices.length : 0);
+if (prices) console.log('Sample prices:', prices.slice(0,5));

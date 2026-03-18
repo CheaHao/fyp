@@ -4,6 +4,20 @@ import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { aidProductEligibility } from '@database/schema';
 import { AidProductEligibility, NewAidProductEligibility } from '../interfaces';
 
+// ─── AID PRODUCT ELIGIBILITY REPOSITORY ──────────────────────────────────────
+//
+// Data-access layer for the aid_product_eligibility table. Tracks which products
+// are eligible for which government aid programs (e.g. SARA/MyKasih).
+//
+// Key method: upsertByProgramAndProduct()
+//   Called by SaraEligibilitySyncService.syncAll() after checking each barcode
+//   against the MyKasih API. Uses ON CONFLICT (aid_program_id, product_id)
+//   DO UPDATE to keep eligibility status current on repeat syncs.
+//
+// Unique constraint: (aid_program_id, product_id) — one eligibility record
+// per product per program.
+// ─────────────────────────────────────────────────────────────────────────────
+
 @Injectable()
 export class AidProductEligibilityRepository {
   private readonly logger = new Logger(AidProductEligibilityRepository.name);
@@ -34,10 +48,16 @@ export class AidProductEligibilityRepository {
     if (!options?.includeExpired) {
       const today = sql`CURRENT_DATE`;
       conditions.push(
-        or(isNull(aidProductEligibility.effectiveFrom), lte(aidProductEligibility.effectiveFrom, today))!,
+        or(
+          isNull(aidProductEligibility.effectiveFrom),
+          lte(aidProductEligibility.effectiveFrom, today),
+        )!,
       );
       conditions.push(
-        or(isNull(aidProductEligibility.effectiveTo), gte(aidProductEligibility.effectiveTo, today))!,
+        or(
+          isNull(aidProductEligibility.effectiveTo),
+          gte(aidProductEligibility.effectiveTo, today),
+        )!,
       );
     }
 
@@ -72,6 +92,22 @@ export class AidProductEligibilityRepository {
       .update(aidProductEligibility)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(aidProductEligibility.aidProductEligibilityId, id))
+      .returning();
+    return record;
+  }
+
+  async upsertByProgramAndProduct(data: NewAidProductEligibility): Promise<AidProductEligibility> {
+    const [record] = await this.db
+      .insert(aidProductEligibility)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [aidProductEligibility.aidProgramId, aidProductEligibility.productId],
+        set: {
+          eligible: data.eligible,
+          source: data.source,
+          updatedAt: new Date(),
+        },
+      })
       .returning();
     return record;
   }

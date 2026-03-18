@@ -107,6 +107,11 @@ export class StoreResponseDto {
 }
 
 // ─── Product Listing DTOs ───────────────────────────────────────────────────
+//
+// DTOs for CRUD operations on product_listings — the junction table linking
+// canonical products to supermarkets with retailer-specific data (SKU, URL,
+// pack size, barcode). Created automatically by the ingestion pipeline
+// (Steps 0-2) or manually by an admin.
 
 export class CreateProductListingDto {
   @IsUUID()
@@ -135,6 +140,12 @@ export class CreateProductListingDto {
   @IsOptional()
   @MaxLength(50)
   packUnit?: string;
+
+  /** EAN-13 barcode from the retailer (populated by PandanAdapter Step 0) */
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  barcode?: string;
 }
 
 export class UpdateProductListingDto {
@@ -160,6 +171,11 @@ export class UpdateProductListingDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  barcode?: string;
 }
 
 export class ProductListingResponseDto {
@@ -170,6 +186,7 @@ export class ProductListingResponseDto {
   sourceUrl!: string | null;
   packSize!: string | null;
   packUnit!: string | null;
+  barcode!: string | null;
   isActive!: boolean;
   createdAt!: Date;
   updatedAt!: Date;

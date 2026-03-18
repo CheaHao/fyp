@@ -1,30 +1,33 @@
 # ValueTrack — Phase Status Tracker
 
-> **Last updated**: 2026-03-09
-> **Current phase**: 11c-2 — Playwright Adapters (Lotus's, AEON, Mydin) (completed)
+> **Last updated**: 2026-03-18
+> **Current phase**: 11e — Forecast Worker (Python) (completed)
 
 ## Phase Overview
 
-| Phase   | Name                                      | Status         | Started    | Completed  |
-| ------- | ----------------------------------------- | -------------- | ---------- | ---------- |
-| **1**   | Foundation & Infrastructure               | 🟢 Completed   | 2026-03-04 | 2026-04-03 |
-| **2**   | Auth & Users Module                       | 🟢 Completed   | 2026-04-03 | 2026-04-03 |
-| **3**   | Catalog (Products, Categories, Retailers) | 🟢 Completed   | 2026-04-03 | 2026-04-03 |
-| **4**   | Pricing Module                            | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
-| **5**   | Cart Module                               | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
-| **6**   | Search Module                             | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
-| **7**   | Spending Module                           | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
-| **8**   | Aid Module                                | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
-| **9**   | Alerts Module                             | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
-| **10**  | Jobs & Imports Modules                    | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
-| **11a** | BullMQ Worker Infrastructure              | 🟢 Completed   | 2026-03-06 | 2026-03-06 |
-| **11b** | OpenDOSM Parquet Import Worker            | 🟢 Completed   | 2026-03-06 | 2026-03-06 |
-| **11c** | Ingestion Worker (Scraper)                | 🟢 Completed   | 2026-03-07 | 2026-03-09 |
-| **11d** | Alert & Notification Worker               | ⚪ Not Started | —          | —          |
-| **11e** | Forecast Worker (Python)                  | ⚪ Not Started | —          | —          |
-| **12**  | Web Client (Next.js)                      | ⚪ Not Started | —          | —          |
-| **13**  | Mobile Client (Expo)                      | ⚪ Not Started | —          | —          |
-| **14**  | Observability & Hardening                 | ⚪ Not Started | —          | —          |
+| Phase     | Name                                      | Status         | Started    | Completed  |
+| --------- | ----------------------------------------- | -------------- | ---------- | ---------- |
+| **1**     | Foundation & Infrastructure               | 🟢 Completed   | 2026-03-04 | 2026-04-03 |
+| **2**     | Auth & Users Module                       | 🟢 Completed   | 2026-04-03 | 2026-04-03 |
+| **3**     | Catalog (Products, Categories, Retailers) | 🟢 Completed   | 2026-04-03 | 2026-04-03 |
+| **4**     | Pricing Module                            | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
+| **5**     | Cart Module                               | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
+| **6**     | Search Module                             | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
+| **7**     | Spending Module                           | 🟢 Completed   | 2026-05-03 | 2026-05-03 |
+| **8**     | Aid Module                                | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
+| **9**     | Alerts Module                             | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
+| **10**    | Jobs & Imports Modules                    | 🟢 Completed   | 2026-03-05 | 2026-03-05 |
+| **11a**   | BullMQ Worker Infrastructure              | 🟢 Completed   | 2026-03-06 | 2026-03-06 |
+| **11b**   | OpenDOSM Parquet Import Worker            | 🟢 Completed   | 2026-03-06 | 2026-03-06 |
+| **11c**   | Ingestion Worker (Scraper)                | 🟢 Completed   | 2026-03-07 | 2026-03-09 |
+| **11c-3** | Pandan Midas Mart Adapter + Barcodes      | 🟢 Completed   | 2026-03-10 | 2026-03-12 |
+| **11c-4** | SARA Eligibility Sync (MyKasih API)       | 🟢 Completed   | 2026-03-12 | 2026-03-14 |
+| **11b+**  | OpenDOSM Pipeline (Matching + Import)     | 🟢 Completed   | 2026-03-14 | 2026-03-16 |
+| **11e**   | Forecast Worker (Python)                  | 🟢 Completed   | 2026-03-16 | 2026-03-18 |
+| **11d**   | Alert & Notification Worker               | ⚪ Not Started | —          | —          |
+| **12**    | Web Client (Next.js)                      | ⚪ Not Started | —          | —          |
+| **13**    | Mobile Client (Expo)                      | ⚪ Not Started | —          | —          |
+| **14**    | Observability & Hardening                 | ⚪ Not Started | —          | —          |
 
 ## Phase 1: Foundation & Infrastructure
 
@@ -204,6 +207,10 @@ New Specs:   current-prices.service.spec.ts, price-histories.service.spec.ts,
 | 2026-03-06 | Phase 11b   | OpenDOSM Parquet Import Worker: 3 new tables (opendosm_items/prices/mappings), hyparquet parser with 1000-row batch streaming, Multer upload endpoints (lookup-item sync + pricecatcher async via BullMQ), OpendosmImportProcessor, 4 new/extended spec files, 52 total suites, 471 tests                                                                                    |
 | 2026-03-07 | Phase 11c-1 | Ingestion Worker Infrastructure + Jaya Grocer: ScraperHttpService (p-queue, user-agents, caching, dry-run), IRetailerAdapter pattern, JayaGrocerAdapter (Shopify JSON), IngestionService pipeline (SKU match → fuzzy match → dedup → price upsert → discovery staging), discovered_products table + pg_trgm, admin endpoints, 7 new spec files, 59 total suites, 515 tests   |
 | 2026-03-09 | Phase 11c-2 | Playwright Adapters: ScraperPlaywrightService (lazy Chromium, stealth, viewport randomization, auto-scroll), LotusAdapter (lotuss.com.my SPA), AeonAdapter (myaeon2go.com), MydinAdapter (mydin.com.my), configurable CSS selectors + categories via env vars, Dockerfile.worker → Playwright base image, Jest playwright mock, 4 new spec files, 63 total suites, 547 tests |
+| 2026-03-12 | Phase 11c-3 | Pandan Midas Mart Adapter: 2-pass OpenCart scraper (category crawl → detail pages), barcode extraction from product-ean elements, barcode column added to products/product_listings/discovered_products (migration 0009), partial indexes                                                                                                                                    |
+| 2026-03-14 | Phase 11c-4 | SARA Eligibility Sync: SaraEligibilitySyncService batch-checks product barcodes against MyKasih government API (wms.dialogasia.com), upserts into aid_product_eligibility, rate-limited (500ms between requests)                                                                                                                                                             |
+| 2026-03-16 | Phase 11b+  | OpenDOSM Pipeline Extension: PricecatcherMatchingService (Gemini LLM Malay→English translation + pg_trgm fuzzy matching → product_opendosm_mappings), PricecatcherPriceImportService (parquet → price_histories via approved mappings), TranslationService (Gemini 2.5 Flash Lite, batched 50 items, retry with backoff)                                                     |
+| 2026-03-18 | Phase 11e   | Forecast Worker (Python): Prophet + ETS dual-model strategy, tiered by data quality (rich/moderate/sparse), 3 horizons (7/14/30 days), BullMQ consumer, daily median price extraction, percentage change predictions, migration 0008 (base_price + pct_change columns on price_predictions), Dockerfile.forecast, 2 Python test files                                        |
 
 ---
 
@@ -495,6 +502,147 @@ New Specs:   scraper-playwright.service.spec.ts, lotus.adapter.spec.ts,
 - **Auto-scroll**: Built into ScraperPlaywrightService for SPA infinite-scroll pages. Scrolls in 400px increments until no new content or maxScrolls reached.
 - **Playwright Docker image**: Worker Dockerfile switched from `node:22-alpine` to `mcr.microsoft.com/playwright:v1.50.0-noble` — includes Chromium + system dependencies pre-installed.
 - **Graceful cleanup**: OnModuleDestroy closes browser. Per-run context/page cleanup via try/finally.
+
+---
+
+## Phase 11c-3: Pandan Midas Mart Adapter + Barcodes
+
+### Deliverables
+
+| Task                                                                                                       | Status       |
+| ---------------------------------------------------------------------------------------------------------- | ------------ |
+| `PandanAdapter` — 2-pass OpenCart scraper (category crawl → detail page barcode extraction)                | 🟢 Completed |
+| `barcode` column added to `products`, `product_listings`, `discovered_products` tables                     | 🟢 Completed |
+| Migration `0009_add_barcode_columns.sql` — barcode columns + partial indexes                               | 🟢 Completed |
+| Partial indexes: `idx_products_barcode`, `idx_product_listings_barcode`, `idx_discovered_products_barcode` | 🟢 Completed |
+| `IngestionModule` updated — PandanAdapter registered as 5th retailer adapter                               | 🟢 Completed |
+
+### Key Details
+
+- **Pandan adapter strategy**: 2-pass HTTP-based (no Playwright needed). Pass 1: crawl category listing pages for product stubs (id, name, price, image, categoryHint). Pass 2: fetch detail pages to extract **barcodes** from `<li class="product-ean">` elements + JSON-LD structured data
+- **Barcode field**: `varchar(50)` nullable with partial indexes (WHERE barcode IS NOT NULL) on all three tables
+- **Environment variables**: `PANDAN_SUPERMARKET_ID`, `PANDAN_BASE_URL`
+
+---
+
+## Phase 11c-4: SARA Eligibility Sync (MyKasih API)
+
+### Deliverables
+
+| Task                                                                                 | Status       |
+| ------------------------------------------------------------------------------------ | ------------ |
+| `SaraEligibilitySyncService` — batch barcode checking against MyKasih government API | 🟢 Completed |
+| Integration with `aid_product_eligibility` table (upsert eligible/ineligible status) | 🟢 Completed |
+| Rate limiting: 1 request per 500ms (configurable via `MYKASIH_REQUEST_DELAY_MS`)     | 🟢 Completed |
+| Registered in AidModule                                                              | 🟢 Completed |
+
+### Key Details
+
+- **API**: POST to `wms.dialogasia.com/api/mobile-svc/product/saraforall-GetProductEligible` with `{ productBarcode, merchantID, programID }` — public endpoint discovered via reverse engineering (see [mykasih-reverse-engineering.md](mykasih-reverse-engineering.md))
+- **Scope**: Queries all products with non-null barcodes, upserts eligibility into `aid_product_eligibility`
+- **Environment variables**: `MYKASIH_API_BASE_URL`, `MYKASIH_PROGRAM_ID`, `MYKASIH_MERCHANT_ID`, `SARA_AID_PROGRAM_ID`, `MYKASIH_REQUEST_DELAY_MS`
+
+---
+
+## Phase 11b+: OpenDOSM Pipeline Extension (Matching + Translation + Price Import)
+
+### Deliverables
+
+| Task                                                                                              | Status       |
+| ------------------------------------------------------------------------------------------------- | ------------ |
+| `TranslationService` — Gemini 2.5 Flash Lite LLM for Malay → English product name translation     | 🟢 Completed |
+| `PricecatcherMatchingService` — fuzzy matching of OpenDOSM items to canonical products (pg_trgm)  | 🟢 Completed |
+| `PricecatcherPriceImportService` — parquet → price_histories via approved mappings                | 🟢 Completed |
+| Two-tier confidence: auto-approved (≥0.6 similarity, confidence 0.80) vs pending_review (0.3–0.6) | 🟢 Completed |
+| Resume support: `sourceBatchId` ("opendosm-YYYY-MM") detects already-imported files               | 🟢 Completed |
+| Registered in ImportsModule                                                                       | 🟢 Completed |
+
+### Key Details
+
+- **Translation**: Gemini 2.5 Flash Lite REST API, 50 items per batch, 5s delay between chunks, exponential backoff on 429. Graceful degradation: returns original Malay text on failure
+- **Matching pipeline**: Translate Malay names → English → pg_trgm `similarity()` against `products.name` → auto-approve (≥0.6), pending_review (0.3–0.6), skip (<0.3) → upsert `product_opendosm_mappings`
+- **Price import**: Reads parquet files from `apps/pricecatcher/` (51 files: 2022-01 through 2026-02), maps via approved `product_opendosm_mappings`, inserts into `price_histories` with "OpenDOSM (DOSM)" as virtual supermarket
+- **Environment variables**: `GEMINI_API_KEY`
+- **New services in ImportsModule**: `TranslationService`, `PricecatcherMatchingService`, `PricecatcherPriceImportService`
+
+---
+
+## Phase 11e: Forecast Worker (Python)
+
+### Deliverables
+
+| Task                                                                                                                            | Status       |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Python forecast worker (`apps/forecast/`) — full BullMQ consumer with Prophet + ETS dual-model strategy                         | 🟢 Completed |
+| `data.py` — price extraction: daily median across retailers via SQL joins + PERCENTILE_CONT                                     | 🟢 Completed |
+| `models/prophet_model.py` — Primary Bayesian model with Malaysian holidays, tier-aware seasonality                              | 🟢 Completed |
+| `models/ets_model.py` — ETS baseline (Holt-Winters), complexity scaled by data points                                           | 🟢 Completed |
+| `writer.py` — DELETE-then-INSERT batch writer for `price_predictions` table                                                     | 🟢 Completed |
+| `worker.py` — BullMQ consumer with tiered model selection (rich/moderate/sparse/insufficient)                                   | 🟢 Completed |
+| `config.py` — centralized env-var config (DB, Redis, horizons, tier thresholds)                                                 | 🟢 Completed |
+| NestJS `ForecastProcessor` stub — lifecycle tracking via BaseWorkerProcessor                                                    | 🟢 Completed |
+| Migration `0008_material_shape.sql` — `base_price`, `pct_change`, `pct_change_lower`, `pct_change_upper` on `price_predictions` | 🟢 Completed |
+| `Dockerfile.forecast` + docker-compose forecast service                                                                         | 🟢 Completed |
+| Python tests: `test_data.py`, `test_models.py`                                                                                  | 🟢 Completed |
+
+### Model Selection by Data Tier
+
+| Tier         | Threshold | Models        | Rows per Product |
+| ------------ | --------- | ------------- | ---------------- |
+| **Rich**     | ≥ 90 pts  | Prophet + ETS | 6                |
+| **Moderate** | ≥ 20 pts  | Prophet + ETS | 6                |
+| **Sparse**   | ≥ 10 pts  | ETS only      | 3                |
+| Insufficient | < 10 pts  | Skipped       | 0                |
+
+### Prediction Output
+
+Each prediction row includes: `product_id`, `horizon_days`, `predicted_at`, `target_date`, `yhat`, `yhat_lower`, `yhat_upper`, `model_name`, `model_version`, `dataset_version`, `base_price`, `pct_change`, `pct_change_lower`, `pct_change_upper`.
+
+### Key Design Decisions
+
+- **Split-worker pattern**: Both NestJS (lifecycle tracking) and Python (actual work) consume from `QueueName.FORECAST` queue. NestJS records `job_runs`, Python does the ML
+- **Tiered model selection**: Data-point count determines model complexity — prevents overfitting on sparse data
+- **Prophet fallback**: If Prophet fails, ETS still runs. Only counted as "failed" if both models error
+- **Daily median prices**: SQL uses `PERCENTILE_CONT(0.5)` to aggregate across retailers, avoiding retailer-specific noise
+- **Malaysian holidays**: Added as Prophet regressors for accurate seasonal adjustment
+- **Horizons**: 7, 14, 30 days (configurable via `config.HORIZONS`)
+- **Percentage change**: `pct_change = (yhat - base_price) / base_price * 100` for user-friendly display
+- **BullMQ concurrency**: 1 — Prophet MCMC is CPU-intensive
+- **Cron schedule**: `FORECAST_CRON` (default: "0 2 \* \* 0" = Sunday 2 AM)
+
+### Files Created
+
+| Area      | Files                                                                  |
+| --------- | ---------------------------------------------------------------------- |
+| Python    | `main.py`, `worker.py`, `data.py`, `writer.py`, `config.py`            |
+| Models    | `models/prophet_model.py`, `models/ets_model.py`, `models/__init__.py` |
+| Tests     | `tests/test_data.py`, `tests/test_models.py`, `tests/__init__.py`      |
+| Config    | `requirements.txt`                                                     |
+| NestJS    | `workers/processors/forecast.processor.ts`                             |
+| Docker    | `Dockerfile.forecast`, docker-compose `forecast` service               |
+| Migration | `0008_material_shape.sql` (4 new columns on `price_predictions`)       |
+
+### Environment Variables
+
+| Variable        | Description                     | Default                         |
+| --------------- | ------------------------------- | ------------------------------- |
+| `DATABASE_URL`  | PostgreSQL connection string    | (from root .env)                |
+| `DB_HOST`       | PostgreSQL host (alternative)   | `localhost`                     |
+| `DB_PORT`       | PostgreSQL port                 | `5432`                          |
+| `DB_USER`       | PostgreSQL user                 | `valuetrack`                    |
+| `DB_PASSWORD`   | PostgreSQL password             | `valuetrack`                    |
+| `DB_NAME`       | PostgreSQL database             | `valuetrack`                    |
+| `REDIS_HOST`    | Redis host for BullMQ           | `localhost`                     |
+| `REDIS_PORT`    | Redis port                      | `6379`                          |
+| `FORECAST_CRON` | Forecast schedule (NestJS side) | `0 2 * * 0` (weekly Sunday 2am) |
+
+### Python Dependencies
+
+```
+prophet==1.2.1, cmdstanpy>=1.2, pandas>=2.1, numpy>=1.24,
+statsmodels>=0.14, psycopg2-binary>=2.9, redis>=5.0,
+bullmq>=2.0, python-dotenv>=1.0
+```
 
 ---
 

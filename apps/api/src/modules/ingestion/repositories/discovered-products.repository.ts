@@ -43,6 +43,7 @@ export class DiscoveredProductsRepository {
           sourceUrl: data.sourceUrl,
           categoryHint: data.categoryHint,
           imageUrl: data.imageUrl,
+          barcode: data.barcode,
           rawData: data.rawData,
           discoveredAt: new Date(),
           updatedAt: new Date(),
