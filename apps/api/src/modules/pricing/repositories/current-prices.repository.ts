@@ -15,9 +15,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
-import { currentPrices, productListings, products, supermarkets } from '@database/schema';
+import {
+  categories,
+  currentPrices,
+  productListings,
+  products,
+  supermarkets,
+} from '@database/schema';
 import { CurrentPrice, NewCurrentPrice } from '../interfaces';
 
 @Injectable()
@@ -71,37 +77,58 @@ export class CurrentPricesRepository {
   async findAll(
     page: number = 1,
     limit: number = 20,
+    filters: { supermarketId?: string; productId?: string; categoryId?: string } = {},
   ): Promise<{
     data: (CurrentPrice & { productName: string | null; supermarketName: string | null })[];
     total: number;
   }> {
     const offset = (page - 1) * limit;
 
+    const conditions = [
+      filters.supermarketId ? eq(productListings.supermarketId, filters.supermarketId) : undefined,
+      filters.productId ? eq(productListings.productId, filters.productId) : undefined,
+      filters.categoryId ? eq(products.categoryId, filters.categoryId) : undefined,
+    ].filter(Boolean) as ReturnType<typeof eq>[];
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const baseQuery = this.db
+      .select({
+        currentPriceId: currentPrices.currentPriceId,
+        productListingId: currentPrices.productListingId,
+        price: currentPrices.price,
+        unitPrice: currentPrices.unitPrice,
+        unitPriceUnit: currentPrices.unitPriceUnit,
+        currency: currentPrices.currency,
+        observedAt: currentPrices.observedAt,
+        updatedAt: currentPrices.updatedAt,
+        productName: products.name,
+        supermarketName: supermarkets.name,
+      })
+      .from(currentPrices)
+      .leftJoin(
+        productListings,
+        eq(currentPrices.productListingId, productListings.productListingId),
+      )
+      .leftJoin(products, eq(productListings.productId, products.productId))
+      .leftJoin(categories, eq(products.categoryId, categories.categoryId))
+      .leftJoin(supermarkets, eq(productListings.supermarketId, supermarkets.supermarketId));
+
+    const countQuery = this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(currentPrices)
+      .leftJoin(
+        productListings,
+        eq(currentPrices.productListingId, productListings.productListingId),
+      )
+      .leftJoin(products, eq(productListings.productId, products.productId))
+      .leftJoin(supermarkets, eq(productListings.supermarketId, supermarkets.supermarketId));
+
     const [data, countResult] = await Promise.all([
-      this.db
-        .select({
-          currentPriceId: currentPrices.currentPriceId,
-          productListingId: currentPrices.productListingId,
-          price: currentPrices.price,
-          unitPrice: currentPrices.unitPrice,
-          unitPriceUnit: currentPrices.unitPriceUnit,
-          currency: currentPrices.currency,
-          observedAt: currentPrices.observedAt,
-          updatedAt: currentPrices.updatedAt,
-          productName: products.name,
-          supermarketName: supermarkets.name,
-        })
-        .from(currentPrices)
-        .leftJoin(
-          productListings,
-          eq(currentPrices.productListingId, productListings.productListingId),
-        )
-        .leftJoin(products, eq(productListings.productId, products.productId))
-        .leftJoin(supermarkets, eq(productListings.supermarketId, supermarkets.supermarketId))
-        .limit(limit)
-        .offset(offset)
-        .orderBy(currentPrices.updatedAt),
-      this.db.select({ count: sql<number>`count(*)::int` }).from(currentPrices),
+      whereClause
+        ? baseQuery.where(whereClause).limit(limit).offset(offset).orderBy(currentPrices.updatedAt)
+        : baseQuery.limit(limit).offset(offset).orderBy(currentPrices.updatedAt),
+      whereClause ? countQuery.where(whereClause) : countQuery,
     ]);
 
     return { data, total: countResult[0]?.count ?? 0 };

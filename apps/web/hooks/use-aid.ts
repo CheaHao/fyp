@@ -34,7 +34,7 @@ export function useAidPrograms(params: PaginatedParams = {}) {
 export function useAidProgram(id: string) {
   return useQuery({
     queryKey: keys.detail(id),
-    queryFn: () => apiClient.get<ApiResponse<AidProgram>>(`/aid/programs/${id}`),
+    queryFn: () => apiClient.get<AidProgram>(`/aid/programs/${id}`),
     enabled: !!id,
   });
 }
@@ -73,8 +73,7 @@ export function useDeleteAidProgram() {
 export function useAidProductEligibility(programId: string) {
   return useQuery({
     queryKey: keys.products(programId),
-    queryFn: () =>
-      apiClient.get<ApiResponse<AidProductEligibility[]>>(`/aid/programs/${programId}/products`),
+    queryFn: () => apiClient.get<AidProductEligibility[]>(`/aid/programs/${programId}/products`),
     enabled: !!programId,
   });
 }
@@ -130,9 +129,7 @@ export function useAidSupermarketEligibility(programId: string) {
   return useQuery({
     queryKey: keys.supermarkets(programId),
     queryFn: () =>
-      apiClient.get<ApiResponse<AidSupermarketEligibility[]>>(
-        `/aid/programs/${programId}/supermarkets`,
-      ),
+      apiClient.get<AidSupermarketEligibility[]>(`/aid/programs/${programId}/supermarkets`),
     enabled: !!programId,
   });
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "stores" ADD COLUMN "opening_hours" text;

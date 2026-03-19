@@ -21,12 +21,23 @@ const currentPriceKeys = {
   detail: (id: string) => [...currentPriceKeys.all, 'detail', id] as const,
 };
 
-export function useCurrentPrices(params: PaginatedParams = {}) {
-  const { page = 1, limit = DEFAULT_PAGE_SIZE } = params;
+export function useCurrentPrices(
+  params: PaginatedParams & {
+    supermarketId?: string;
+    productId?: string;
+    categoryId?: string;
+  } = {},
+) {
+  const { page = 1, limit = DEFAULT_PAGE_SIZE, supermarketId, productId, categoryId } = params;
   return useQuery({
-    queryKey: currentPriceKeys.list({ page, limit }),
-    queryFn: () =>
-      apiClient.get<PaginatedResponse<CurrentPrice>>(`/current-prices?page=${page}&limit=${limit}`),
+    queryKey: currentPriceKeys.list({ page, limit, supermarketId, productId, categoryId } as any),
+    queryFn: () => {
+      const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
+      if (supermarketId) qs.set('supermarketId', supermarketId);
+      if (productId) qs.set('productId', productId);
+      if (categoryId) qs.set('categoryId', categoryId);
+      return apiClient.get<PaginatedResponse<CurrentPrice>>(`/current-prices?${qs}`);
+    },
     staleTime: STALE_TIME_LIST,
   });
 }

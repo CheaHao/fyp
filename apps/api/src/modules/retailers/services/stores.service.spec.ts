@@ -25,6 +25,7 @@ describe('StoresService', () => {
     address: '1 Jalan PJU 7/2',
     lat: 3.1569,
     lon: 101.6148,
+    openingHours: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),

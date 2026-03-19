@@ -12,7 +12,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from '@/components/ui/breadcrumb';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,7 +58,10 @@ export function AdminHeader() {
 
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="ghost" className="relative size-8 rounded-full" />}
+            className={cn(
+              buttonVariants({ variant: 'ghost', size: 'icon' }),
+              'relative rounded-full',
+            )}
           >
             <Avatar className="size-8">
               <AvatarFallback className="text-xs">{initials}</AvatarFallback>

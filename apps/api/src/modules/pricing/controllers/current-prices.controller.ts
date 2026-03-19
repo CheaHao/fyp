@@ -30,10 +30,20 @@ export class CurrentPricesController {
   }
 
   @Get()
-  async findAll(@Query('page') page?: string, @Query('limit') limit?: string) {
+  async findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('supermarketId') supermarketId?: string,
+    @Query('productId') productId?: string,
+    @Query('categoryId') categoryId?: string,
+  ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 20;
-    return this.currentPricesService.findAll(pageNum, limitNum);
+    return this.currentPricesService.findAll(pageNum, limitNum, {
+      supermarketId,
+      productId,
+      categoryId,
+    });
   }
 
   @Get(':id')

@@ -53,6 +53,16 @@ export default function PriceHistoryPage() {
   const categories = categoriesRes?.data ?? [];
   const products = productsRes?.data ?? [];
 
+  const supermarketMap = useMemo(
+    () => new Map(supermarkets.map((s) => [s.supermarketId, s.name])),
+    [supermarkets],
+  );
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.categoryId, c.categoryName])),
+    [categories],
+  );
+  const productMap = useMemo(() => new Map(products.map((p) => [p.productId, p.name])), [products]);
+
   // Resolve the product listing ID from selected product + supermarket
   const resolvedListingId = useMemo(() => {
     if (!productId || !supermarketId) return undefined;
@@ -122,7 +132,11 @@ export default function PriceHistoryPage() {
             }}
           >
             <SelectTrigger className="w-52">
-              <SelectValue placeholder="Select supermarket" />
+              <SelectValue placeholder="Select supermarket">
+                {supermarketId
+                  ? (supermarketMap.get(supermarketId) ?? 'Select supermarket')
+                  : 'Select supermarket'}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {supermarkets.map((s) => (
@@ -145,7 +159,9 @@ export default function PriceHistoryPage() {
             }}
           >
             <SelectTrigger className="w-52">
-              <SelectValue placeholder="All categories" />
+              <SelectValue placeholder="All categories">
+                {categoryId ? (categoryMap.get(categoryId) ?? 'All categories') : 'All categories'}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {categories.map((c) => (
@@ -167,7 +183,9 @@ export default function PriceHistoryPage() {
             }}
           >
             <SelectTrigger className="w-64">
-              <SelectValue placeholder="Select product" />
+              <SelectValue placeholder="Select product">
+                {productId ? (productMap.get(productId) ?? 'Select product') : 'Select product'}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {products.map((p) => (

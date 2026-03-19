@@ -14,7 +14,13 @@ import { users } from './users';
 //                                      a worker crash/restart that lost the
 //                                      in-memory runIdMap before the completed
 //                                      or failed hook could fire)
-export const jobStatusEnum = pgEnum('job_status', ['pending', 'running', 'completed', 'failed', 'stopped']);
+export const jobStatusEnum = pgEnum('job_status', [
+  'pending',
+  'running',
+  'completed',
+  'failed',
+  'stopped',
+]);
 
 export const importStatusEnum = pgEnum('import_status', [
   'pending',

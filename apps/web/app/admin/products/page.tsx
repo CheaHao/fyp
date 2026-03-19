@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { DataTable } from '@/components/admin/data-table';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { StatusBadge } from '@/components/admin/status-badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu,
@@ -214,9 +214,7 @@ export default function ProductsPage() {
         return (
           <div className="flex justify-end">
             <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon" className="size-8" />}
-              >
+              <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'icon' })}>
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -280,7 +278,11 @@ export default function ProductsPage() {
           }}
         >
           <SelectTrigger className="w-48">
-            <SelectValue placeholder="All Categories" />
+            <SelectValue placeholder="All Categories">
+              {filterCategory
+                ? (categoryMap.get(filterCategory) ?? 'All Categories')
+                : 'All Categories'}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Categories</SelectItem>

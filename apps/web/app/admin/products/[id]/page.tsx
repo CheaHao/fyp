@@ -22,7 +22,7 @@ import { toast } from 'sonner';
 import { PageHeader } from '@/components/admin/page-header';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -112,10 +112,10 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         <p className="text-muted-foreground">
           {error ? `Error loading product: ${error.message}` : 'Product not found.'}
         </p>
-        <Button variant="outline" render={<Link href="/admin/products" />}>
+        <Link href="/admin/products" className={buttonVariants({ variant: 'outline' })}>
           <ArrowLeft className="mr-2 size-4" />
           Back to Products
-        </Button>
+        </Link>
       </div>
     );
   }
@@ -127,10 +127,10 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         description={[product.brand, categoryName].filter(Boolean).join(' · ') || undefined}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" render={<Link href="/admin/products" />}>
+            <Link href="/admin/products" className={buttonVariants({ variant: 'outline' })}>
               <ArrowLeft className="mr-2 size-4" />
               Back
-            </Button>
+            </Link>
             <ConfirmDialog
               trigger={
                 <Button variant="destructive" size="sm">
