@@ -1,0 +1,381 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import Link from 'next/link';
+import { ColumnDef } from '@tanstack/react-table';
+import { MoreHorizontal, Plus, Pencil, Trash2, Eye, Search } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { toast } from 'sonner';
+
+import { PageHeader } from '@/components/admin/page-header';
+import { DataTable } from '@/components/admin/data-table';
+import { ConfirmDialog } from '@/components/admin/confirm-dialog';
+import { StatusBadge } from '@/components/admin/status-badge';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  useProducts,
+  useCreateProduct,
+  useUpdateProduct,
+  useDeleteProduct,
+} from '@/hooks/use-products';
+import { useCategories } from '@/hooks/use-categories';
+import { DEFAULT_PAGE_SIZE } from '@/lib/constants';
+import type { Product } from '@/types';
+
+const productSchema = z.object({
+  name: z.string().min(1, 'Name is required').max(500),
+  brand: z.string().max(255).optional().or(z.literal('')),
+  categoryId: z.string().optional().or(z.literal('')),
+  unitLabel: z.string().max(100).optional().or(z.literal('')),
+  unitSize: z.string().max(100).optional().or(z.literal('')),
+  barcode: z.string().max(100).optional().or(z.literal('')),
+});
+
+type ProductFormValues = z.infer<typeof productSchema>;
+
+export default function ProductsPage() {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [filterCategory, setFilterCategory] = useState<string>('');
+  const [search, setSearch] = useState('');
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<Product | null>(null);
+
+  const { data, isLoading } = useProducts({
+    page,
+    limit: pageSize,
+    categoryId: filterCategory || undefined,
+  });
+  const { data: categoriesData } = useCategories({ limit: 200 });
+  const createMutation = useCreateProduct();
+  const updateMutation = useUpdateProduct();
+  const deleteMutation = useDeleteProduct();
+
+  const categories = categoriesData?.data ?? [];
+  const categoryMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of categories) m.set(c.categoryId, c.categoryName);
+    return m;
+  }, [categories]);
+
+  const form = useForm<ProductFormValues>({
+    resolver: zodResolver(productSchema),
+    defaultValues: {
+      name: '',
+      brand: '',
+      categoryId: '',
+      unitLabel: '',
+      unitSize: '',
+      barcode: '',
+    },
+  });
+
+  function openCreate() {
+    setEditing(null);
+    form.reset({
+      name: '',
+      brand: '',
+      categoryId: '',
+      unitLabel: '',
+      unitSize: '',
+      barcode: '',
+    });
+    setDialogOpen(true);
+  }
+
+  function openEdit(product: Product) {
+    setEditing(product);
+    form.reset({
+      name: product.name,
+      brand: product.brand ?? '',
+      categoryId: product.categoryId ?? '',
+      unitLabel: product.unitLabel ?? '',
+      unitSize: product.unitSize ?? '',
+      barcode: product.barcode ?? '',
+    });
+    setDialogOpen(true);
+  }
+
+  async function onSubmit(values: ProductFormValues) {
+    const payload = {
+      name: values.name,
+      brand: values.brand || undefined,
+      categoryId: values.categoryId || undefined,
+      unitLabel: values.unitLabel || undefined,
+      unitSize: values.unitSize || undefined,
+      barcode: values.barcode || undefined,
+    };
+    if (editing) {
+      await updateMutation.mutateAsync({
+        id: editing.productId,
+        data: payload,
+      });
+      toast.success('Product updated');
+    } else {
+      await createMutation.mutateAsync(payload);
+      toast.success('Product created');
+    }
+    setDialogOpen(false);
+  }
+
+  function handleDelete(id: string) {
+    deleteMutation.mutate(id, {
+      onSuccess: () => toast.success('Product deleted'),
+      onError: () => toast.error('Failed to delete product'),
+    });
+  }
+
+  // Client-side search filter (backend doesn't support search param)
+  const filteredData = useMemo(() => {
+    if (!search || !data?.data) return data?.data ?? [];
+    const q = search.toLowerCase();
+    return data.data.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.brand?.toLowerCase().includes(q) ||
+        p.barcode?.toLowerCase().includes(q),
+    );
+  }, [data?.data, search]);
+
+  const columns: ColumnDef<Product>[] = [
+    {
+      accessorKey: 'name',
+      header: 'Name',
+      cell: ({ row }) => (
+        <Link
+          href={`/admin/products/${row.original.productId}`}
+          className="font-medium hover:underline"
+        >
+          {row.original.name}
+        </Link>
+      ),
+    },
+    {
+      accessorKey: 'brand',
+      header: 'Brand',
+      cell: ({ row }) => <span className="text-muted-foreground">{row.original.brand ?? '—'}</span>,
+    },
+    {
+      accessorKey: 'categoryId',
+      header: 'Category',
+      cell: ({ row }) => {
+        const catId = row.original.categoryId;
+        return (
+          <span className="text-muted-foreground">
+            {catId ? (categoryMap.get(catId) ?? 'Unknown') : '—'}
+          </span>
+        );
+      },
+    },
+    {
+      accessorKey: 'barcode',
+      header: 'Barcode',
+      cell: ({ row }) => (
+        <code className="text-muted-foreground text-xs">{row.original.barcode ?? '—'}</code>
+      ),
+    },
+    {
+      accessorKey: 'unitLabel',
+      header: 'Unit',
+      cell: ({ row }) => {
+        const { unitLabel, unitSize } = row.original;
+        if (!unitLabel && !unitSize) return '—';
+        return `${unitSize ?? ''} ${unitLabel ?? ''}`.trim();
+      },
+    },
+    {
+      accessorKey: 'isActive',
+      header: 'Status',
+      cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'active' : 'inactive'} />,
+    },
+    {
+      id: 'actions',
+      header: '',
+      cell: ({ row }) => {
+        const product = row.original;
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon" className="size-8" />}
+              >
+                <MoreHorizontal className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem render={<Link href={`/admin/products/${product.productId}`} />}>
+                  <Eye className="mr-2 size-4" />
+                  View Details
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openEdit(product)}>
+                  <Pencil className="mr-2 size-4" />
+                  Edit
+                </DropdownMenuItem>
+                <ConfirmDialog
+                  trigger={
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                      <Trash2 className="mr-2 size-4" />
+                      Delete
+                    </DropdownMenuItem>
+                  }
+                  description={`This will permanently delete "${product.name}".`}
+                  onConfirm={() => handleDelete(product.productId)}
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const totalPages = data ? Math.ceil(data.total / pageSize) : 1;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Products"
+        description={`${data?.total ?? 0} products total`}
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="mr-2 size-4" />
+            Add Product
+          </Button>
+        }
+      />
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative max-w-xs flex-1">
+          <Search className="text-muted-foreground absolute left-3 top-1/2 size-4 -translate-y-1/2" />
+          <Input
+            placeholder="Search name, brand, barcode…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        <Select
+          value={filterCategory}
+          onValueChange={(v) => {
+            setFilterCategory(v === 'all' ? '' : (v ?? ''));
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-48">
+            <SelectValue placeholder="All Categories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Categories</SelectItem>
+            {categories.map((c) => (
+              <SelectItem key={c.categoryId} value={c.categoryId}>
+                {c.categoryName}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <DataTable
+        columns={columns}
+        data={filteredData}
+        pageCount={totalPages}
+        pageIndex={page - 1}
+        pageSize={pageSize}
+        onPageChange={(p) => setPage(p + 1)}
+        onPageSizeChange={(s) => {
+          setPageSize(s);
+          setPage(1);
+        }}
+        isLoading={isLoading}
+        emptyMessage="No products found."
+      />
+
+      {/* Create/Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Edit Product' : 'Create Product'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Name *</Label>
+              <Input id="name" {...form.register('name')} />
+              {form.formState.errors.name && (
+                <p className="text-destructive text-sm">{form.formState.errors.name.message}</p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="brand">Brand</Label>
+                <Input id="brand" {...form.register('brand')} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="categoryId">Category</Label>
+                <Select
+                  value={form.watch('categoryId') ?? ''}
+                  onValueChange={(v) => form.setValue('categoryId', v === 'none' ? '' : (v ?? ''))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {categories.map((c) => (
+                      <SelectItem key={c.categoryId} value={c.categoryId}>
+                        {c.categoryName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="unitSize">Unit Size</Label>
+                <Input id="unitSize" {...form.register('unitSize')} placeholder="e.g. 500" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="unitLabel">Unit Label</Label>
+                <Input
+                  id="unitLabel"
+                  {...form.register('unitLabel')}
+                  placeholder="e.g. ml, g, kg"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="barcode">Barcode</Label>
+              <Input id="barcode" {...form.register('barcode')} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+                {editing ? 'Save Changes' : 'Create'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

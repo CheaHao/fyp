@@ -1,0 +1,210 @@
+'use client';
+
+import { useState } from 'react';
+import { ColumnDef } from '@tanstack/react-table';
+import { MoreHorizontal, Plus, Pencil, Trash2 } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { toast } from 'sonner';
+
+import { PageHeader } from '@/components/admin/page-header';
+import { DataTable } from '@/components/admin/data-table';
+import { ConfirmDialog } from '@/components/admin/confirm-dialog';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  useCategories,
+  useCreateCategory,
+  useUpdateCategory,
+  useDeleteCategory,
+} from '@/hooks/use-categories';
+import type { Category } from '@/types';
+
+const categorySchema = z.object({
+  categoryName: z.string().min(1, 'Name is required').max(255),
+  parentName: z.string().max(255).optional().or(z.literal('')),
+});
+
+type CategoryFormValues = z.infer<typeof categorySchema>;
+
+export default function CategoriesPage() {
+  const [page, setPage] = useState(1);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<Category | null>(null);
+
+  const { data, isLoading } = useCategories({ page, limit: 50 });
+  const createMutation = useCreateCategory();
+  const updateMutation = useUpdateCategory();
+  const deleteMutation = useDeleteCategory();
+
+  const form = useForm<CategoryFormValues>({
+    resolver: zodResolver(categorySchema),
+    defaultValues: { categoryName: '', parentName: '' },
+  });
+
+  function openCreate() {
+    setEditing(null);
+    form.reset({ categoryName: '', parentName: '' });
+    setDialogOpen(true);
+  }
+
+  function openEdit(category: Category) {
+    setEditing(category);
+    form.reset({
+      categoryName: category.categoryName,
+      parentName: category.parentName ?? '',
+    });
+    setDialogOpen(true);
+  }
+
+  async function onSubmit(values: CategoryFormValues) {
+    const payload = {
+      categoryName: values.categoryName,
+      parentName: values.parentName || undefined,
+    };
+    if (editing) {
+      await updateMutation.mutateAsync({
+        id: editing.categoryId,
+        data: payload,
+      });
+      toast.success('Category updated');
+    } else {
+      await createMutation.mutateAsync(payload);
+      toast.success('Category created');
+    }
+    setDialogOpen(false);
+  }
+
+  function handleDelete(id: string) {
+    deleteMutation.mutate(id, {
+      onSuccess: () => toast.success('Category deleted'),
+      onError: () => toast.error('Failed to delete category'),
+    });
+  }
+
+  const columns: ColumnDef<Category>[] = [
+    {
+      accessorKey: 'categoryName',
+      header: 'Name',
+      cell: ({ row }) => <span className="font-medium">{row.original.categoryName}</span>,
+    },
+    {
+      accessorKey: 'parentName',
+      header: 'Parent',
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">{row.original.parentName ?? '—'}</span>
+      ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      cell: ({ row }) => {
+        const cat = row.original;
+        return (
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon" className="size-8" />}
+              >
+                <MoreHorizontal className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => openEdit(cat)}>
+                  <Pencil className="mr-2 size-4" />
+                  Edit
+                </DropdownMenuItem>
+                <ConfirmDialog
+                  trigger={
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                      <Trash2 className="mr-2 size-4" />
+                      Delete
+                    </DropdownMenuItem>
+                  }
+                  description={`This will permanently delete "${cat.categoryName}".`}
+                  onConfirm={() => handleDelete(cat.categoryId)}
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const totalPages = data ? Math.ceil(data.total / 50) : 1;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Categories"
+        description="Manage product categories"
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="mr-2 size-4" />
+            Add Category
+          </Button>
+        }
+      />
+
+      <DataTable
+        columns={columns}
+        data={data?.data ?? []}
+        pageCount={totalPages}
+        pageIndex={page - 1}
+        pageSize={50}
+        onPageChange={(p) => setPage(p + 1)}
+        isLoading={isLoading}
+        emptyMessage="No categories found."
+      />
+
+      {/* Create/Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Edit Category' : 'Create Category'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="categoryName">Name</Label>
+              <Input
+                id="categoryName"
+                {...form.register('categoryName')}
+                placeholder="e.g. Dairy"
+              />
+              {form.formState.errors.categoryName && (
+                <p className="text-destructive text-sm">
+                  {form.formState.errors.categoryName.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="parentName">Parent Name (optional)</Label>
+              <Input
+                id="parentName"
+                {...form.register('parentName')}
+                placeholder="e.g. Food & Beverage"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+                {editing ? 'Save Changes' : 'Create'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

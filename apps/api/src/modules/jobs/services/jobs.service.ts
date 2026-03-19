@@ -24,6 +24,18 @@ export class JobsService {
 
   // ─── Worker Lifecycle Methods ────────────────────────────────────────────
 
+  /**
+   * Mark any still-running job_runs on the given queue as 'stopped'
+   * before a new job starts processing.
+   */
+  async stopStaleRuns(queueName: string): Promise<number> {
+    const count = await this.jobRunsRepo.stopStaleRuns(queueName);
+    if (count > 0) {
+      this.logger.warn(`Stopped ${count} stale running job(s) on queue [${queueName}]`);
+    }
+    return count;
+  }
+
   async createRun(data: NewJobRun): Promise<JobRun> {
     const run = await this.jobRunsRepo.create(data);
     this.logger.log(`Job run created: ${run.jobRunId} [${run.queueName}/${run.jobName}]`);

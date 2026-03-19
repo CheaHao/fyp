@@ -4,7 +4,7 @@ import { users } from './users';
 // ─── Enums ──────────────────────────────────────────────────────────────────//
 // PostgreSQL enum types for job lifecycle states.
 // These are referenced by the job_runs and opendosm_imports tables below.
-export const jobStatusEnum = pgEnum('job_status', ['pending', 'running', 'completed', 'failed']);
+export const jobStatusEnum = pgEnum('job_status', ['pending', 'running', 'completed', 'failed', 'stopped']);
 
 export const importStatusEnum = pgEnum('import_status', [
   'pending',

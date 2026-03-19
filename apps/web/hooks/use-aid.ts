@@ -1,0 +1,167 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api-client';
+import { STALE_TIME_LIST, DEFAULT_PAGE_SIZE } from '@/lib/constants';
+import type {
+  PaginatedResponse,
+  ApiResponse,
+  AidProgram,
+  AidProductEligibility,
+  AidSupermarketEligibility,
+  CreateAidProgramInput,
+  UpdateAidProgramInput,
+  PaginatedParams,
+} from '@/types';
+
+const keys = {
+  all: ['aid-programs'] as const,
+  lists: () => [...keys.all, 'list'] as const,
+  list: (params: PaginatedParams) => [...keys.lists(), params] as const,
+  detail: (id: string) => [...keys.all, 'detail', id] as const,
+  products: (id: string) => [...keys.all, id, 'products'] as const,
+  supermarkets: (id: string) => [...keys.all, id, 'supermarkets'] as const,
+};
+
+export function useAidPrograms(params: PaginatedParams = {}) {
+  const { page = 1, limit = DEFAULT_PAGE_SIZE } = params;
+  return useQuery({
+    queryKey: keys.list({ page, limit }),
+    queryFn: () =>
+      apiClient.get<PaginatedResponse<AidProgram>>(`/aid/programs?page=${page}&limit=${limit}`),
+    staleTime: STALE_TIME_LIST,
+  });
+}
+
+export function useAidProgram(id: string) {
+  return useQuery({
+    queryKey: keys.detail(id),
+    queryFn: () => apiClient.get<ApiResponse<AidProgram>>(`/aid/programs/${id}`),
+    enabled: !!id,
+  });
+}
+
+export function useCreateAidProgram() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: CreateAidProgramInput) =>
+      apiClient.post<ApiResponse<AidProgram>>('/aid/programs', data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
+  });
+}
+
+export function useUpdateAidProgram() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateAidProgramInput }) =>
+      apiClient.patch<ApiResponse<AidProgram>>(`/aid/programs/${id}`, data),
+    onSuccess: (_, { id }) => {
+      qc.invalidateQueries({ queryKey: keys.lists() });
+      qc.invalidateQueries({ queryKey: keys.detail(id) });
+    },
+  });
+}
+
+export function useDeleteAidProgram() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.delete(`/aid/programs/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
+  });
+}
+
+// ── Product Eligibility ──
+
+export function useAidProductEligibility(programId: string) {
+  return useQuery({
+    queryKey: keys.products(programId),
+    queryFn: () =>
+      apiClient.get<ApiResponse<AidProductEligibility[]>>(`/aid/programs/${programId}/products`),
+    enabled: !!programId,
+  });
+}
+
+export function useCreateAidProductEligibility(programId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      productId: string;
+      eligible?: boolean;
+      effectiveFrom?: string;
+      effectiveTo?: string;
+      source?: string;
+    }) =>
+      apiClient.post<ApiResponse<AidProductEligibility>>(
+        `/aid/programs/${programId}/products`,
+        data,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.products(programId) }),
+  });
+}
+
+export function useDeleteAidProductEligibility(programId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (eligibilityId: string) =>
+      apiClient.delete(`/aid/programs/${programId}/products/${eligibilityId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.products(programId) }),
+  });
+}
+
+// ── Supermarket Eligibility ──
+
+export function useAidSupermarketEligibility(programId: string) {
+  return useQuery({
+    queryKey: keys.supermarkets(programId),
+    queryFn: () =>
+      apiClient.get<ApiResponse<AidSupermarketEligibility[]>>(
+        `/aid/programs/${programId}/supermarkets`,
+      ),
+    enabled: !!programId,
+  });
+}
+
+export function useCreateAidSupermarketEligibility(programId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      supermarketId: string;
+      eligible?: boolean;
+      effectiveFrom?: string;
+      effectiveTo?: string;
+      source?: string;
+    }) =>
+      apiClient.post<ApiResponse<AidSupermarketEligibility>>(
+        `/aid/programs/${programId}/supermarkets`,
+        data,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.supermarkets(programId) }),
+  });
+}
+
+export function useDeleteAidSupermarketEligibility(programId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (eligibilityId: string) =>
+      apiClient.delete(`/aid/programs/${programId}/supermarkets/${eligibilityId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.supermarkets(programId) }),
+  });
+}
+
+// ── SARA Sync ──
+
+export function useSyncSara(programId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiClient.post<{
+        total: number;
+        eligible: number;
+        ineligible: number;
+        errors: number;
+        duration: number;
+      }>(`/aid/programs/${programId}/sync/sara`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.products(programId) });
+      qc.invalidateQueries({ queryKey: keys.supermarkets(programId) });
+    },
+  });
+}

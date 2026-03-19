@@ -189,6 +189,38 @@ pnpm --filter @valuetrack/api run dev
 pnpm --filter @valuetrack/web run dev
 ```
 
+## Web Admin Dashboard
+
+The admin dashboard is a Next.js 15 app located in `apps/web/`.
+
+### Prerequisites
+
+Make sure the API server is running first (see Quick Start above), since the
+web app proxies all `/api/*` requests to `http://localhost:3000`.
+
+### Run the web dev server
+
+```bash
+pnpm --filter @valuetrack/web run dev
+```
+
+Open **http://localhost:3001** in your browser. Log in with the admin
+credentials seeded by the API (default: check your `.env` or seed script).
+
+### Build for production
+
+```bash
+pnpm --filter @valuetrack/web run build
+pnpm --filter @valuetrack/web run start
+```
+
+### Key details
+
+- **Port**: 3001 (Next.js default)
+- **API proxy**: `/api/:path*` → `http://localhost:3000/api/:path*` (configured in `apps/web/next.config.ts`)
+- **UI framework**: shadcn/ui (base-nova style) with Tailwind CSS 4
+- **State management**: TanStack Query for server state, React Hook Form + Zod for forms
+
 ## Project Ports
 
 | Service         | Port | URL                            |

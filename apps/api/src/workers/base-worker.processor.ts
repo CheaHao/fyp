@@ -38,6 +38,10 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
     this.logger.log(`Job active: ${job.id} [${job.name}] attempt #${job.attemptsMade + 1}`);
 
     try {
+      // Stop any previous running jobs on this queue that were never completed
+      // (e.g. from a worker crash or restart).
+      await this.jobsService.stopStaleRuns(job.queueName);
+
       // Capture the normalized metadata needed to create a `job_runs` record as
       // soon as BullMQ starts processing the job.
       const runData: NewJobRun = {

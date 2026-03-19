@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq, and, sql, desc } from 'drizzle-orm';
+import { eq, and, ne, sql, desc } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { jobRuns } from '@database/schema';
 import { JobRun, NewJobRun } from '../interfaces';
@@ -34,6 +34,24 @@ export class JobRunsRepository {
       .where(eq(jobRuns.jobRunId, id))
       .returning();
     return run;
+  }
+
+  /**
+   * Mark all currently-running jobs for the given queue as 'stopped'.
+   * Called when a new job starts so stale orphans from crashed workers
+   * don't stay in 'running' status indefinitely.
+   */
+  async stopStaleRuns(queueName: string): Promise<number> {
+    const result = await this.db
+      .update(jobRuns)
+      .set({
+        status: 'stopped',
+        finishedAt: new Date(),
+        errorSummary: 'Stopped: superseded by a newer job on the same queue',
+      })
+      .where(and(eq(jobRuns.queueName, queueName), eq(jobRuns.status, 'running')))
+      .returning();
+    return result.length;
   }
 
   async findById(id: string): Promise<JobRun | undefined> {
