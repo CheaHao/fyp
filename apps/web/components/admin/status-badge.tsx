@@ -13,6 +13,7 @@ interface StatusConfig {
 
 const statusMap: Record<string, StatusConfig> = {
   // Job / Import statuses
+  // 'stopped' = job was superseded by a newer run on the same queue (stale-run cleanup)
   completed: {
     label: 'Completed',
     variant: 'default',

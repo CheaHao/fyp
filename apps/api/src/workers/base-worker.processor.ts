@@ -8,6 +8,17 @@ import { NewJobRun } from '@modules/jobs/interfaces';
  * Abstract base class for all BullMQ worker processors.
  * Automatically tracks job lifecycle in the `job_runs` table.
  *
+ * Lifecycle hooks:
+ *   onActive    → stopStaleRuns() then createRun() with status 'running'
+ *   onCompleted → completeRun() sets status 'completed' + duration
+ *   onFailed    → failRun() sets status 'failed' + error details
+ *
+ * Stale-run recovery:
+ *   The runIdMap (in-memory BullMQ-job-ID → DB-job-run-ID) is lost when the
+ *   worker process restarts. To prevent orphaned 'running' rows, onActive
+ *   first calls stopStaleRuns() which marks all 'running' rows on the same
+ *   queue as 'stopped' before inserting a new 'running' row.
+ *
  * Concrete workers extend this and implement `process(job)`.
  */
 export abstract class BaseWorkerProcessor extends WorkerHost {
@@ -38,8 +49,11 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
     this.logger.log(`Job active: ${job.id} [${job.name}] attempt #${job.attemptsMade + 1}`);
 
     try {
-      // Stop any previous running jobs on this queue that were never completed
-      // (e.g. from a worker crash or restart).
+      // ── Stale-run recovery ───────────────────────────────────────────
+      // Mark any previous 'running' rows on this queue as 'stopped'.
+      // This handles the case where the worker crashed or restarted after
+      // onActive created a 'running' record but before onCompleted/onFailed
+      // could update it. Without this, those rows stay 'running' forever.
       await this.jobsService.stopStaleRuns(job.queueName);
 
       // Capture the normalized metadata needed to create a `job_runs` record as

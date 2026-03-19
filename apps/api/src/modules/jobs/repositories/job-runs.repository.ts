@@ -2,8 +2,11 @@
 //
 // Data-access layer for the job_runs table. Provides CRUD + filtered
 // pagination used by JobsService.
-//
-// All queries use Drizzle’s type-safe builder (no raw SQL) so column
+//// Key method: stopStaleRuns(queueName)
+//   Atomically marks all running job_runs on a queue as 'stopped'. Called by
+//   the worker's onActive hook so that orphaned records from crashed workers
+//   are cleaned up before a new run is tracked.
+//// All queries use Drizzle’s type-safe builder (no raw SQL) so column
 // renames or type changes are caught at compile time.
 // ─────────────────────────────────────────────────────────────────────────────
 

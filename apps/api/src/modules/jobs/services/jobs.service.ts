@@ -3,10 +3,17 @@
 // Domain service for job_runs — the audit log of every BullMQ job execution.
 //
 // Used by two callers:
-//   1. BaseWorkerProcessor (worker container) — calls createRun / completeRun /
-//      failRun as lifecycle hooks around each job’s execute() method.
+//   1. BaseWorkerProcessor (worker container) — calls stopStaleRuns /
+//      createRun / completeRun / failRun as lifecycle hooks around each
+//      job's execute() method.
 //   2. JobsController (API container) — calls findAll / findById for the
 //      admin dashboard (GET /jobs endpoints).
+//
+// Stale-run recovery:
+//   stopStaleRuns(queueName) is invoked by the worker's onActive hook before
+//   creating a new run. It marks any rows still in 'running' status on that
+//   queue as 'stopped', preventing orphaned records when workers crash or
+//   restart between the active and completed/failed lifecycle events.
 //
 // Maps DB rows to JobRunResponseDto for API responses.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,6 +34,14 @@ export class JobsService {
   /**
    * Mark any still-running job_runs on the given queue as 'stopped'
    * before a new job starts processing.
+   *
+   * Why: BullMQ job ↔ job_runs mapping lives in an in-memory Map
+   * (`BaseWorkerProcessor.runIdMap`). If the worker process crashes after
+   * onActive (which creates a 'running' row) but before onCompleted/onFailed
+   * (which would update it), the row is orphaned forever.
+   *
+   * By calling this at the start of every onActive, we guarantee that at
+   * most one row per queue can remain in 'running' — the current one.
    */
   async stopStaleRuns(queueName: string): Promise<number> {
     const count = await this.jobRunsRepo.stopStaleRuns(queueName);

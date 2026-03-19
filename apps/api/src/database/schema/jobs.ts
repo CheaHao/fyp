@@ -4,6 +4,16 @@ import { users } from './users';
 // ─── Enums ──────────────────────────────────────────────────────────────────//
 // PostgreSQL enum types for job lifecycle states.
 // These are referenced by the job_runs and opendosm_imports tables below.
+//
+// job_status lifecycle:
+//   pending  → running → completed   (happy path)
+//   pending  → running → failed      (job threw an error / exhausted retries)
+//   running  → stopped               (superseded: a new job activated on the
+//                                      same queue while this one was still
+//                                      marked as running — typically caused by
+//                                      a worker crash/restart that lost the
+//                                      in-memory runIdMap before the completed
+//                                      or failed hook could fire)
 export const jobStatusEnum = pgEnum('job_status', ['pending', 'running', 'completed', 'failed', 'stopped']);
 
 export const importStatusEnum = pgEnum('import_status', [
@@ -15,8 +25,13 @@ export const importStatusEnum = pgEnum('import_status', [
 
 // ─── Job Runs ───────────────────────────────────────────────────────────────//
 // Audit log for every BullMQ job execution (ingestion, forecast, alert, import).
-// Created by BaseWorkerProcessor.process() before the job runs; updated with
-// status/duration/errors when it completes or fails.
+// Created by BaseWorkerProcessor.onActive() when BullMQ starts processing;
+// updated with status/duration/errors when it completes, fails, or is stopped.
+//
+// Stale-job recovery: If a worker crashes between onActive (status='running')
+// and onCompleted/onFailed, the row is orphaned. The next onActive call for
+// the same queue marks all orphaned running rows as 'stopped' before creating
+// a new record. See BaseWorkerProcessor.onActive() and JobsService.stopStaleRuns().
 export const jobRuns = pgTable('job_runs', {
   jobRunId: uuid('job_run_id').primaryKey().defaultRandom(),
   userId: uuid('user_id').references(() => users.userId, {

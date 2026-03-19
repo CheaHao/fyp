@@ -21,6 +21,8 @@ import { useJobs, useJob } from '@/hooks/use-jobs';
 import { formatDuration } from '@/lib/utils';
 import type { JobRun } from '@/types';
 
+// Filter options matching the PostgreSQL job_status enum.
+// 'stopped' = job was superseded by a newer run (stale-run recovery).
 const JOB_STATUSES = ['pending', 'running', 'completed', 'failed', 'stopped'];
 
 export default function JobsPage() {
