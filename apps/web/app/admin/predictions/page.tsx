@@ -1,42 +1,117 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 
 import { PageHeader } from '@/components/admin/page-header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { usePricePredictions, useLatestPrediction } from '@/hooks/use-pricing';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useCategories } from '@/hooks/use-categories';
+import { useProducts } from '@/hooks/use-products';
+import { usePricePredictions } from '@/hooks/use-pricing';
 import { formatPrice } from '@/lib/utils';
 
 export default function PredictionsPage() {
-  const [productId, setProductId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [nameSearch, setNameSearch] = useState('');
+  const [selectedProductId, setSelectedProductId] = useState('');
   const [viewId, setViewId] = useState('');
+
+  const { data: categoriesRes } = useCategories({ limit: 200 });
+  const categories = categoriesRes?.data ?? [];
+
+  const { data: productsRes } = useProducts({
+    categoryId: categoryId || undefined,
+    limit: 200,
+  });
+  const allProducts = productsRes?.data ?? [];
+
+  const filteredProducts = useMemo(() => {
+    if (!nameSearch.trim()) return allProducts;
+    const q = nameSearch.toLowerCase();
+    return allProducts.filter((p) => p.name.toLowerCase().includes(q));
+  }, [allProducts, nameSearch]);
 
   const { data: predictionsRes, isLoading } = usePricePredictions(viewId);
   const predictions = predictionsRes?.data ?? [];
 
   function handleSearch() {
-    setViewId(productId.trim());
+    setViewId(selectedProductId);
   }
 
   return (
     <div className="space-y-6">
       <PageHeader title="Price Predictions" description="View forecast predictions for products" />
 
-      <div className="flex items-end gap-3">
+      <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <Label className="text-xs">Product ID</Label>
+          <Label className="text-xs">Category</Label>
+          <Select
+            value={categoryId || 'all'}
+            onValueChange={(v) => {
+              setCategoryId(v === 'all' ? '' : v);
+              setSelectedProductId('');
+              setViewId('');
+            }}
+          >
+            <SelectTrigger className="w-48">
+              <SelectValue placeholder="All Categories" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Categories</SelectItem>
+              {categories.map((c) => (
+                <SelectItem key={c.categoryId} value={c.categoryId}>
+                  {c.categoryName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs">Product Name</Label>
           <Input
-            className="w-80"
-            placeholder="Enter product ID…"
-            value={productId}
-            onChange={(e) => setProductId(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            className="w-56"
+            placeholder="Search product name…"
+            value={nameSearch}
+            onChange={(e) => {
+              setNameSearch(e.target.value);
+              setSelectedProductId('');
+              setViewId('');
+            }}
           />
         </div>
-        <Button variant="outline" onClick={handleSearch}>
+
+        <div className="space-y-1">
+          <Label className="text-xs">Product</Label>
+          <Select
+            value={selectedProductId || '_none'}
+            onValueChange={(v) => setSelectedProductId(v === '_none' ? '' : v)}
+            disabled={filteredProducts.length === 0}
+          >
+            <SelectTrigger className="w-64">
+              <SelectValue placeholder="Select a product" />
+            </SelectTrigger>
+            <SelectContent>
+              {filteredProducts.map((p) => (
+                <SelectItem key={p.productId} value={p.productId}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Button variant="outline" onClick={handleSearch} disabled={!selectedProductId}>
           View Predictions
         </Button>
       </div>
@@ -101,7 +176,7 @@ export default function PredictionsPage() {
       )}
 
       {!viewId && (
-        <p className="text-muted-foreground text-sm">Enter a Product ID to view predictions.</p>
+        <p className="text-muted-foreground text-sm">Select a product to view predictions.</p>
       )}
     </div>
   );
