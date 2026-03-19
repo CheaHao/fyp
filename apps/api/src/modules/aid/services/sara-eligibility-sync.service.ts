@@ -129,12 +129,13 @@ export class SaraEligibilitySyncService {
    *
    * @returns Summary with counts of eligible/ineligible/errors and duration
    */
-  async syncAll(): Promise<SaraEligibilitySyncResult> {
+  async syncAll(programId?: string): Promise<SaraEligibilitySyncResult> {
     const start = Date.now();
 
-    if (!this.saraProgramId) {
+    const effectiveProgramId = programId || this.saraProgramId;
+    if (!effectiveProgramId) {
       throw new Error(
-        'SARA_AID_PROGRAM_ID env var not set. Create a SARA aid_program first and set the ID.',
+        'No programId provided and SARA_AID_PROGRAM_ID env var not set. Create a SARA aid_program first and set the ID.',
       );
     }
 
@@ -158,7 +159,7 @@ export class SaraEligibilitySyncService {
         const isEligible = await this.checkEligibility(product.barcode);
 
         await this.productEligibilityRepo.upsertByProgramAndProduct({
-          aidProgramId: this.saraProgramId,
+          aidProgramId: effectiveProgramId,
           productId: product.productId,
           eligible: isEligible,
           source: 'mykasih-api',

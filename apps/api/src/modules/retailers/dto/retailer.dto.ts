@@ -69,6 +69,10 @@ export class CreateStoreDto {
   @IsNumber()
   @IsOptional()
   lon?: number;
+
+  @IsString()
+  @IsOptional()
+  openingHours?: string;
 }
 
 export class UpdateStoreDto {
@@ -89,6 +93,10 @@ export class UpdateStoreDto {
   @IsOptional()
   lon?: number;
 
+  @IsString()
+  @IsOptional()
+  openingHours?: string;
+
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
@@ -101,6 +109,7 @@ export class StoreResponseDto {
   address!: string | null;
   lat!: number | null;
   lon!: number | null;
+  openingHours!: string | null;
   isActive!: boolean;
   createdAt!: Date;
   updatedAt!: Date;

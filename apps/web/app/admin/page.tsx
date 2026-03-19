@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Package, Store, Bell, FileUp, Activity, Database, Server } from 'lucide-react';
+import { GitCompare, Search, FileUp, Activity, Database, Server } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
 import { apiClient } from '@/lib/api-client';
@@ -13,22 +13,28 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
   PaginatedResponse,
-  Product,
-  Supermarket,
   OpendosmImport,
+  OpendosmMapping,
+  DiscoveredProduct,
   JobRun,
   HealthStatus,
   QueueHealth,
 } from '@/types';
 
 function useKpi() {
-  const products = useQuery({
-    queryKey: ['kpi', 'products'],
-    queryFn: () => apiClient.get<PaginatedResponse<Product>>('/products?page=1&limit=1'),
+  const pendingMappings = useQuery({
+    queryKey: ['kpi', 'pending-mappings'],
+    queryFn: () =>
+      apiClient.get<PaginatedResponse<OpendosmMapping>>(
+        '/imports/opendosm/mappings?page=1&limit=1&status=pending_review',
+      ),
   });
-  const supermarkets = useQuery({
-    queryKey: ['kpi', 'supermarkets'],
-    queryFn: () => apiClient.get<PaginatedResponse<Supermarket>>('/supermarkets?page=1&limit=1'),
+  const pendingDiscovered = useQuery({
+    queryKey: ['kpi', 'pending-discovered'],
+    queryFn: () =>
+      apiClient.get<PaginatedResponse<DiscoveredProduct>>(
+        '/discovered-products?page=1&limit=1&status=PENDING',
+      ),
   });
   const pendingImports = useQuery({
     queryKey: ['kpi', 'pending-imports'],
@@ -36,7 +42,7 @@ function useKpi() {
       apiClient.get<PaginatedResponse<OpendosmImport>>('/imports?page=1&limit=1&status=pending'),
   });
 
-  return { products, supermarkets, pendingImports };
+  return { pendingMappings, pendingDiscovered, pendingImports };
 }
 
 function useRecentJobs() {
@@ -76,16 +82,16 @@ export default function DashboardPage() {
       {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total Products"
-          value={formatNumber(kpi.products.data?.total ?? 0)}
-          icon={<Package className="size-4" />}
-          isLoading={kpi.products.isLoading}
+          title="Pending Mappings"
+          value={formatNumber(kpi.pendingMappings.data?.total ?? 0)}
+          icon={<GitCompare className="size-4" />}
+          isLoading={kpi.pendingMappings.isLoading}
         />
         <StatCard
-          title="Supermarkets"
-          value={formatNumber(kpi.supermarkets.data?.total ?? 0)}
-          icon={<Store className="size-4" />}
-          isLoading={kpi.supermarkets.isLoading}
+          title="Pending Discovered"
+          value={formatNumber(kpi.pendingDiscovered.data?.total ?? 0)}
+          icon={<Search className="size-4" />}
+          isLoading={kpi.pendingDiscovered.isLoading}
         />
         <StatCard
           title="Pending Imports"

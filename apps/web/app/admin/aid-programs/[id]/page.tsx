@@ -2,7 +2,7 @@
 
 import { use, useState, useMemo } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Plus, Trash2, RefreshCw, Package, Store } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, RefreshCw, Package, Store, Pencil } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 
@@ -21,6 +21,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -34,9 +36,11 @@ import {
   useAidProgram,
   useAidProductEligibility,
   useCreateAidProductEligibility,
+  useUpdateAidProductEligibility,
   useDeleteAidProductEligibility,
   useAidSupermarketEligibility,
   useCreateAidSupermarketEligibility,
+  useUpdateAidSupermarketEligibility,
   useDeleteAidSupermarketEligibility,
   useSyncSara,
 } from '@/hooks/use-aid';
@@ -56,8 +60,10 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
   const supermarketEligList = supermarketElig?.data ?? [];
 
   const createProductElig = useCreateAidProductEligibility(id);
+  const updateProductElig = useUpdateAidProductEligibility(id);
   const deleteProductElig = useDeleteAidProductEligibility(id);
   const createSupermarketElig = useCreateAidSupermarketEligibility(id);
+  const updateSupermarketElig = useUpdateAidSupermarketEligibility(id);
   const deleteSupermarketElig = useDeleteAidSupermarketEligibility(id);
   const syncSara = useSyncSara(id);
 
@@ -76,6 +82,54 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
   const [addSupermarketOpen, setAddSupermarketOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState('');
   const [selectedSupermarketId, setSelectedSupermarketId] = useState('');
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<{
+    type: 'product' | 'supermarket';
+    eligibilityId: string;
+    eligible: boolean;
+    effectiveFrom: string;
+    effectiveTo: string;
+  } | null>(null);
+
+  function openEditProduct(pe: (typeof productEligList)[0]) {
+    setEditTarget({
+      type: 'product',
+      eligibilityId: pe.aidProductEligibilityId,
+      eligible: pe.eligible,
+      effectiveFrom: pe.effectiveFrom?.slice(0, 10) ?? '',
+      effectiveTo: pe.effectiveTo?.slice(0, 10) ?? '',
+    });
+    setEditOpen(true);
+  }
+
+  function openEditSupermarket(se: (typeof supermarketEligList)[0]) {
+    setEditTarget({
+      type: 'supermarket',
+      eligibilityId: se.aidSupermarketEligibilityId,
+      eligible: se.eligible,
+      effectiveFrom: se.effectiveFrom?.slice(0, 10) ?? '',
+      effectiveTo: se.effectiveTo?.slice(0, 10) ?? '',
+    });
+    setEditOpen(true);
+  }
+
+  async function handleEditSave() {
+    if (!editTarget) return;
+    const data = {
+      eligible: editTarget.eligible,
+      effectiveFrom: editTarget.effectiveFrom || undefined,
+      effectiveTo: editTarget.effectiveTo || undefined,
+    };
+    if (editTarget.type === 'product') {
+      await updateProductElig.mutateAsync({ eligibilityId: editTarget.eligibilityId, data });
+    } else {
+      await updateSupermarketElig.mutateAsync({ eligibilityId: editTarget.eligibilityId, data });
+    }
+    toast.success('Eligibility updated');
+    setEditOpen(false);
+    setEditTarget(null);
+  }
 
   async function handleAddProduct() {
     if (!selectedProductId) return;
@@ -195,19 +249,29 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                     </TableCell>
                     <TableCell>{pe.source ? <StatusBadge status={pe.source} /> : '—'}</TableCell>
                     <TableCell>
-                      <ConfirmDialog
-                        trigger={
-                          <Button variant="ghost" size="icon" className="size-8 text-red-600">
-                            <Trash2 className="size-4" />
-                          </Button>
-                        }
-                        description="Remove this product eligibility?"
-                        onConfirm={() =>
-                          deleteProductElig.mutate(pe.aidProductEligibilityId, {
-                            onSuccess: () => toast.success('Removed'),
-                          })
-                        }
-                      />
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          onClick={() => openEditProduct(pe)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <ConfirmDialog
+                          trigger={
+                            <Button variant="ghost" size="icon" className="size-8 text-red-600">
+                              <Trash2 className="size-4" />
+                            </Button>
+                          }
+                          description="Remove this product eligibility?"
+                          onConfirm={() =>
+                            deleteProductElig.mutate(pe.aidProductEligibilityId, {
+                              onSuccess: () => toast.success('Removed'),
+                            })
+                          }
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -257,19 +321,29 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                     </TableCell>
                     <TableCell>{se.source ? <StatusBadge status={se.source} /> : '—'}</TableCell>
                     <TableCell>
-                      <ConfirmDialog
-                        trigger={
-                          <Button variant="ghost" size="icon" className="size-8 text-red-600">
-                            <Trash2 className="size-4" />
-                          </Button>
-                        }
-                        description="Remove this supermarket eligibility?"
-                        onConfirm={() =>
-                          deleteSupermarketElig.mutate(se.aidSupermarketEligibilityId, {
-                            onSuccess: () => toast.success('Removed'),
-                          })
-                        }
-                      />
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          onClick={() => openEditSupermarket(se)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <ConfirmDialog
+                          trigger={
+                            <Button variant="ghost" size="icon" className="size-8 text-red-600">
+                              <Trash2 className="size-4" />
+                            </Button>
+                          }
+                          description="Remove this supermarket eligibility?"
+                          onConfirm={() =>
+                            deleteSupermarketElig.mutate(se.aidSupermarketEligibilityId, {
+                              onSuccess: () => toast.success('Removed'),
+                            })
+                          }
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -349,6 +423,61 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Eligibility Dialog */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Eligibility</DialogTitle>
+          </DialogHeader>
+          {editTarget && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Eligible</Label>
+                <Select
+                  value={editTarget.eligible ? 'true' : 'false'}
+                  onValueChange={(v) => setEditTarget({ ...editTarget, eligible: v === 'true' })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="true">Yes</SelectItem>
+                    <SelectItem value="false">No</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Effective From</Label>
+                <Input
+                  type="date"
+                  value={editTarget.effectiveFrom}
+                  onChange={(e) => setEditTarget({ ...editTarget, effectiveFrom: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Effective To</Label>
+                <Input
+                  type="date"
+                  value={editTarget.effectiveTo}
+                  onChange={(e) => setEditTarget({ ...editTarget, effectiveTo: e.target.value })}
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setEditOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleEditSave}
+                  disabled={updateProductElig.isPending || updateSupermarketElig.isPending}
+                >
+                  Save
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

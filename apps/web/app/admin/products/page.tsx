@@ -333,8 +333,12 @@ export default function ProductsPage() {
                   value={form.watch('categoryId') ?? ''}
                   onValueChange={(v) => form.setValue('categoryId', v === 'none' ? '' : (v ?? ''))}
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category" />
+                  <SelectTrigger className="w-full truncate">
+                    <SelectValue placeholder="Select category">
+                      {form.watch('categoryId')
+                        ? (categoryMap.get(form.watch('categoryId')!) ?? 'Unknown')
+                        : 'Select category'}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">None</SelectItem>

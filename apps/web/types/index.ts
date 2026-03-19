@@ -101,6 +101,7 @@ export interface Store {
   address: string | null;
   lat: number | null;
   lon: number | null;
+  openingHours: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -112,6 +113,7 @@ export interface CreateStoreInput {
   address?: string;
   lat?: number;
   lon?: number;
+  openingHours?: string;
 }
 
 export interface UpdateStoreInput {
@@ -119,6 +121,7 @@ export interface UpdateStoreInput {
   address?: string;
   lat?: number;
   lon?: number;
+  openingHours?: string;
   isActive?: boolean;
 }
 
@@ -162,6 +165,8 @@ export interface UpdateProductListingInput {
 export interface CurrentPrice {
   currentPriceId: string;
   productListingId: string;
+  productName: string | null;
+  supermarketName: string | null;
   price: string;
   unitPrice: string | null;
   unitPriceUnit: string | null;
@@ -244,12 +249,18 @@ export interface OpendosmImport {
 
 export interface OpendosmMapping {
   mappingId: string;
-  openDosmProductId: string;
-  canonicalProductId: string | null;
+  itemCode: string;
+  productId: string | null;
+  confidence: number | null;
   status: string;
+  translatedName: string | null;
+  priceDeviationPct: number | null;
   adminNotes: string | null;
+  mappedBy: string | null;
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
+  itemName: string | null;
+  productName: string | null;
 }
 
 // --- Discovered Products ---
@@ -287,6 +298,7 @@ export interface JobRun {
   finishedAt: string | null;
   durationMs: number | null;
   errorSummary: string | null;
+  errorStack: string | null;
   createdAt: string;
 }
 

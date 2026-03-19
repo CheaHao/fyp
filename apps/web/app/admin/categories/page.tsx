@@ -19,6 +19,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -42,6 +49,7 @@ export default function CategoriesPage() {
   const [editing, setEditing] = useState<Category | null>(null);
 
   const { data, isLoading } = useCategories({ page, limit: 50 });
+  const { data: allCategoriesData } = useCategories({ limit: 200 });
   const createMutation = useCreateCategory();
   const updateMutation = useUpdateCategory();
   const deleteMutation = useDeleteCategory();
@@ -187,12 +195,25 @@ export default function CategoriesPage() {
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="parentName">Parent Name (optional)</Label>
-              <Input
-                id="parentName"
-                {...form.register('parentName')}
-                placeholder="e.g. Food & Beverage"
-              />
+              <Label htmlFor="parentName">Parent Category (optional)</Label>
+              <Select
+                value={form.watch('parentName') ?? ''}
+                onValueChange={(v) => form.setValue('parentName', v === 'none' ? '' : v)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select parent category" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {(allCategoriesData?.data ?? [])
+                    .filter((c) => !editing || c.categoryId !== editing.categoryId)
+                    .map((c) => (
+                      <SelectItem key={c.categoryId} value={c.categoryName}>
+                        {c.categoryName}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>

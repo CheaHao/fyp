@@ -19,9 +19,16 @@ export default function CurrentPricesPage() {
 
   const columns: ColumnDef<CurrentPrice>[] = [
     {
-      accessorKey: 'productListingId',
-      header: 'Listing ID',
-      cell: ({ row }) => <code className="text-xs">{row.original.productListingId}</code>,
+      accessorKey: 'productName',
+      header: 'Product',
+      cell: ({ row }) => <span className="font-medium">{row.original.productName ?? '—'}</span>,
+    },
+    {
+      accessorKey: 'supermarketName',
+      header: 'Supermarket',
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">{row.original.supermarketName ?? '—'}</span>
+      ),
     },
     {
       accessorKey: 'price',
@@ -38,10 +45,6 @@ export default function CurrentPricesPage() {
         if (!unitPrice) return '—';
         return `${formatPrice(parseFloat(unitPrice))}/${unitPriceUnit ?? 'unit'}`;
       },
-    },
-    {
-      accessorKey: 'currency',
-      header: 'Currency',
     },
     {
       accessorKey: 'observedAt',

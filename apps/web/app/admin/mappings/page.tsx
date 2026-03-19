@@ -59,28 +59,37 @@ export default function MappingsPage() {
 
   const columns: ColumnDef<OpendosmMapping>[] = [
     {
-      accessorKey: 'openDosmProductId',
-      header: 'OpenDOSM Product ID',
-      cell: ({ row }) => <code className="text-xs">{row.original.openDosmProductId}</code>,
+      accessorKey: 'itemCode',
+      header: 'Item Code',
+      cell: ({ row }) => <code className="text-xs">{row.original.itemCode}</code>,
     },
     {
-      accessorKey: 'canonicalProductId',
-      header: 'Canonical Product ID',
-      cell: ({ row }) => <code className="text-xs">{row.original.canonicalProductId ?? '—'}</code>,
+      accessorKey: 'itemName',
+      header: 'OpenDOSM Item',
+      cell: ({ row }) => (
+        <span className="max-w-xs truncate text-sm">{row.original.itemName ?? '—'}</span>
+      ),
+    },
+    {
+      accessorKey: 'productName',
+      header: 'Matched Product',
+      cell: ({ row }) => (
+        <span className="max-w-xs truncate text-sm">{row.original.productName ?? '—'}</span>
+      ),
+    },
+    {
+      accessorKey: 'confidence',
+      header: 'Confidence',
+      cell: ({ row }) => {
+        const c = row.original.confidence;
+        if (c == null) return '—';
+        return <span className="text-sm">{(c * 100).toFixed(0)}%</span>;
+      },
     },
     {
       accessorKey: 'status',
       header: 'Status',
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
-    },
-    {
-      accessorKey: 'adminNotes',
-      header: 'Notes',
-      cell: ({ row }) => (
-        <span className="text-muted-foreground max-w-xs truncate text-sm">
-          {row.original.adminNotes ?? '—'}
-        </span>
-      ),
     },
     {
       accessorKey: 'createdAt',
@@ -180,7 +189,7 @@ export default function MappingsPage() {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-muted-foreground text-sm">
-              Product ID: <code>{reviewMapping?.openDosmProductId}</code>
+              Item: <code>{reviewMapping?.itemName ?? reviewMapping?.itemCode}</code>
             </p>
             <div className="space-y-2">
               <Label htmlFor="notes">Admin Notes (optional)</Label>

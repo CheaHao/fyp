@@ -38,6 +38,7 @@ export const stores = pgTable('stores', {
   address: text('address'),
   lat: doublePrecision('lat'),
   lon: doublePrecision('lon'),
+  openingHours: text('opening_hours'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

@@ -46,7 +46,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const { id } = use(params);
   const router = useRouter();
 
-  const { data: productRes, isLoading } = useProduct(id);
+  const { data: productRes, isLoading, error } = useProduct(id);
   const product = productRes?.data;
 
   const { data: listingsRes } = useProductListings({ productId: id, limit: 50 });
@@ -109,7 +109,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   if (!product) {
     return (
       <div className="space-y-4">
-        <p className="text-muted-foreground">Product not found.</p>
+        <p className="text-muted-foreground">
+          {error ? `Error loading product: ${error.message}` : 'Product not found.'}
+        </p>
         <Button variant="outline" render={<Link href="/admin/products" />}>
           <ArrowLeft className="mr-2 size-4" />
           Back to Products

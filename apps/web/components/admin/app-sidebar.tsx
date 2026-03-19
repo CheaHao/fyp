@@ -70,29 +70,26 @@ const navSections: NavSection[] = [
   {
     label: 'Pricing',
     items: [
-      { title: 'Current Prices', href: '/admin/pricing/current', icon: DollarSign },
-      { title: 'Price History', href: '/admin/pricing/history', icon: History },
-      { title: 'Predictions', href: '/admin/pricing/predictions', icon: TrendingUp },
+      { title: 'Current Prices', href: '/admin/current-prices', icon: DollarSign },
+      { title: 'Price History', href: '/admin/price-history', icon: History },
+      { title: 'Predictions', href: '/admin/predictions', icon: TrendingUp },
     ],
   },
   {
     label: 'Data',
     items: [
       { title: 'Imports', href: '/admin/imports', icon: FileUp },
-      { title: 'Mappings', href: '/admin/imports/mappings', icon: GitCompare },
+      { title: 'Mappings', href: '/admin/mappings', icon: GitCompare },
       { title: 'Discovered Products', href: '/admin/discovered-products', icon: Search },
     ],
   },
   {
     label: 'Operations',
-    items: [
-      { title: 'Ingestion', href: '/admin/ingestion', icon: Bot },
-      { title: 'Forecast', href: '/admin/forecast', icon: BarChart3 },
-    ],
+    items: [{ title: 'Ingestion', href: '/admin/ingestion', icon: Bot }],
   },
   {
     label: 'Programs',
-    items: [{ title: 'Aid Programs', href: '/admin/aid', icon: Heart }],
+    items: [{ title: 'Aid Programs', href: '/admin/aid-programs', icon: Heart }],
   },
   {
     label: 'System',

@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   useSupermarkets,
   useStores,
@@ -45,6 +46,7 @@ const storeSchema = z.object({
   address: z.string().max(500).optional().or(z.literal('')),
   lat: z.coerce.number().min(-90).max(90).optional().or(z.literal('')),
   lon: z.coerce.number().min(-180).max(180).optional().or(z.literal('')),
+  openingHours: z.string().max(1000).optional().or(z.literal('')),
 });
 
 type StoreFormValues = z.infer<typeof storeSchema>;
@@ -74,12 +76,12 @@ export default function StoresPage() {
 
   const form = useForm<StoreFormValues>({
     resolver: zodResolver(storeSchema),
-    defaultValues: { supermarketId: '', name: '', address: '', lat: '', lon: '' },
+    defaultValues: { supermarketId: '', name: '', address: '', lat: '', lon: '', openingHours: '' },
   });
 
   function openCreate() {
     setEditing(null);
-    form.reset({ supermarketId: '', name: '', address: '', lat: '', lon: '' });
+    form.reset({ supermarketId: '', name: '', address: '', lat: '', lon: '', openingHours: '' });
     setDialogOpen(true);
   }
 
@@ -91,6 +93,7 @@ export default function StoresPage() {
       address: store.address ?? '',
       lat: store.lat ?? ('' as any),
       lon: store.lon ?? ('' as any),
+      openingHours: store.openingHours ?? '',
     });
     setDialogOpen(true);
   }
@@ -106,6 +109,7 @@ export default function StoresPage() {
           address: values.address || undefined,
           lat,
           lon,
+          openingHours: values.openingHours || undefined,
         },
       });
       toast.success('Store updated');
@@ -116,6 +120,7 @@ export default function StoresPage() {
         address: values.address || undefined,
         lat,
         lon,
+        openingHours: values.openingHours || undefined,
       });
       toast.success('Store created');
     }
@@ -150,6 +155,15 @@ export default function StoresPage() {
       cell: ({ row }) => (
         <span className="text-muted-foreground max-w-xs truncate">
           {row.original.address ?? '—'}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'openingHours',
+      header: 'Opening Hours',
+      cell: ({ row }) => (
+        <span className="text-muted-foreground max-w-xs truncate text-xs">
+          {row.original.openingHours ?? '—'}
         </span>
       ),
     },
@@ -260,7 +274,11 @@ export default function StoresPage() {
                   onValueChange={(v) => form.setValue('supermarketId', v ?? '')}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select supermarket" />
+                    <SelectValue placeholder="Select supermarket">
+                      {form.watch('supermarketId')
+                        ? (supermarketMap.get(form.watch('supermarketId')) ?? 'Unknown')
+                        : 'Select supermarket'}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {supermarkets.map((s) => (
@@ -297,6 +315,15 @@ export default function StoresPage() {
                 <Label htmlFor="lon">Longitude</Label>
                 <Input id="lon" type="number" step="any" {...form.register('lon')} />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="openingHours">Opening Hours</Label>
+              <Textarea
+                id="openingHours"
+                {...form.register('openingHours')}
+                placeholder="e.g. Mon-Fri: 8:00-22:00, Sat-Sun: 9:00-21:00"
+                rows={3}
+              />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>

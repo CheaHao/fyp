@@ -2,15 +2,12 @@
 
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { Rocket } from 'lucide-react';
-import { toast } from 'sonner';
 
 import { PageHeader } from '@/components/admin/page-header';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { usePricePredictions, useLatestPrediction, useTriggerForecast } from '@/hooks/use-pricing';
+import { usePricePredictions, useLatestPrediction } from '@/hooks/use-pricing';
 import { formatPrice } from '@/lib/utils';
 
 export default function PredictionsPage() {
@@ -20,33 +17,13 @@ export default function PredictionsPage() {
   const { data: predictionsRes, isLoading } = usePricePredictions(viewId);
   const predictions = predictionsRes?.data ?? [];
 
-  const triggerForecast = useTriggerForecast();
-
   function handleSearch() {
     setViewId(productId.trim());
   }
 
-  async function handleTrigger() {
-    try {
-      const result = await triggerForecast.mutateAsync(viewId || undefined);
-      toast.success(`Forecast triggered (Job: ${result.jobId})`);
-    } catch {
-      toast.error('Failed to trigger forecast');
-    }
-  }
-
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Price Predictions"
-        description="View forecast predictions for products"
-        actions={
-          <Button onClick={handleTrigger} disabled={triggerForecast.isPending}>
-            <Rocket className="mr-2 size-4" />
-            {viewId ? 'Trigger Forecast for Product' : 'Trigger Full Forecast'}
-          </Button>
-        }
-      />
+      <PageHeader title="Price Predictions" description="View forecast predictions for products" />
 
       <div className="flex items-end gap-3">
         <div className="space-y-1">

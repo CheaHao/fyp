@@ -246,12 +246,12 @@ export default function ImportsPage() {
               </div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="file">CSV File</Label>
+              <Label htmlFor="file">Parquet File</Label>
               <Input
                 ref={fileInputRef}
                 id="file"
                 type="file"
-                accept=".csv"
+                accept=".parquet"
                 onChange={handleFileUpload}
                 disabled={uploadLookup.isPending || uploadPc.isPending}
               />

@@ -143,7 +143,7 @@ export class AidEligibilityController {
 
   @Post('sync/sara')
   @Roles('admin')
-  async syncSaraEligibility() {
-    return this.saraSyncService.syncAll();
+  async syncSaraEligibility(@Param('programId', ParseUUIDPipe) programId: string) {
+    return this.saraSyncService.syncAll(programId);
   }
 }

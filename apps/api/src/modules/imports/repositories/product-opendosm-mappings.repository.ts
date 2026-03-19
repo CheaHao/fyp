@@ -152,12 +152,12 @@ export class ProductOpendosmMappingsRepository {
         .offset(offset)
         .orderBy(productOpendosmMappings.createdAt),
       this.db
-        .select({ count: productOpendosmMappings.mappingId })
+        .select({ count: sql<number>`count(*)::int` })
         .from(productOpendosmMappings)
         .where(eq(productOpendosmMappings.status, status)),
     ]);
 
-    return { data, total: countResult.length };
+    return { data, total: countResult[0]?.count ?? 0 };
   }
 
   /**

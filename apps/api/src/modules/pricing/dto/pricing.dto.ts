@@ -67,6 +67,8 @@ export class UpdateCurrentPriceDto {
 export class CurrentPriceResponseDto {
   currentPriceId!: string;
   productListingId!: string;
+  productName!: string | null;
+  supermarketName!: string | null;
   price!: string;
   unitPrice!: string | null;
   unitPriceUnit!: string | null;

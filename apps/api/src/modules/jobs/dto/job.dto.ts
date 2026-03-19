@@ -21,6 +21,7 @@ export class JobRunResponseDto {
   finishedAt!: Date | null;
   durationMs!: number | null;
   errorSummary!: string | null;
+  errorStack!: string | null;
   createdAt!: Date;
 }
 

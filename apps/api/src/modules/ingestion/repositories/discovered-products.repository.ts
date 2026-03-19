@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { discoveredProducts } from '@database/schema';
 
@@ -78,12 +78,12 @@ export class DiscoveredProductsRepository {
         .offset(offset)
         .orderBy(discoveredProducts.discoveredAt),
       this.db
-        .select({ count: discoveredProducts.discoveredProductId })
+        .select({ count: sql<number>`count(*)::int` })
         .from(discoveredProducts)
         .where(eq(discoveredProducts.status, status)),
     ]);
 
-    return { data, total: countResult.length };
+    return { data, total: countResult[0]?.count ?? 0 };
   }
 
   async findBySupermarketAndSku(

@@ -121,6 +121,7 @@ export class JobsService {
       finishedAt: run.finishedAt,
       durationMs: run.durationMs,
       errorSummary: run.errorSummary,
+      errorStack: run.errorStack,
       createdAt: run.createdAt,
     };
   }

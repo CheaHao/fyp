@@ -81,7 +81,7 @@ export class CurrentPricesService {
   async findAll(page: number = 1, limit: number = 20) {
     const { data, total } = await this.currentPricesRepository.findAll(page, limit);
     return {
-      data: data.map((p) => this.toResponseDto(p)),
+      data: data.map((p) => this.toEnrichedResponseDto(p)),
       total,
       page,
       limit,
@@ -131,6 +131,25 @@ export class CurrentPricesService {
     return {
       currentPriceId: price.currentPriceId,
       productListingId: price.productListingId,
+      productName: null,
+      supermarketName: null,
+      price: price.price,
+      unitPrice: price.unitPrice,
+      unitPriceUnit: price.unitPriceUnit,
+      currency: price.currency,
+      observedAt: price.observedAt,
+      updatedAt: price.updatedAt,
+    };
+  }
+
+  private toEnrichedResponseDto(
+    price: CurrentPrice & { productName?: string | null; supermarketName?: string | null },
+  ): CurrentPriceResponseDto {
+    return {
+      currentPriceId: price.currentPriceId,
+      productListingId: price.productListingId,
+      productName: price.productName ?? null,
+      supermarketName: price.supermarketName ?? null,
       price: price.price,
       unitPrice: price.unitPrice,
       unitPriceUnit: price.unitPriceUnit,

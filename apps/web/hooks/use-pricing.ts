@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, ApiError } from '@/lib/api-client';
 import { STALE_TIME_LIST, STALE_TIME_DETAIL, DEFAULT_PAGE_SIZE } from '@/lib/constants';
 import type {
   PaginatedResponse,
@@ -126,10 +126,21 @@ export function usePricePredictions(productId: string) {
 export function useLatestPrediction(productId: string) {
   return useQuery({
     queryKey: predictionKeys.latest(productId),
-    queryFn: () =>
-      apiClient.get<ApiResponse<PricePrediction>>(`/price-predictions/product/${productId}/latest`),
+    queryFn: async () => {
+      try {
+        return await apiClient.get<ApiResponse<PricePrediction>>(
+          `/price-predictions/product/${productId}/latest`,
+        );
+      } catch (err: unknown) {
+        if (err instanceof ApiError && err.statusCode === 404) {
+          return null;
+        }
+        throw err;
+      }
+    },
     staleTime: STALE_TIME_DETAIL,
     enabled: !!productId,
+    retry: false,
   });
 }
 

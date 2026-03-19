@@ -97,6 +97,24 @@ export function useCreateAidProductEligibility(programId: string) {
   });
 }
 
+export function useUpdateAidProductEligibility(programId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eligibilityId,
+      data,
+    }: {
+      eligibilityId: string;
+      data: { eligible?: boolean; effectiveFrom?: string; effectiveTo?: string; source?: string };
+    }) =>
+      apiClient.patch<ApiResponse<AidProductEligibility>>(
+        `/aid/programs/${programId}/products/${eligibilityId}`,
+        data,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.products(programId) }),
+  });
+}
+
 export function useDeleteAidProductEligibility(programId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -131,6 +149,24 @@ export function useCreateAidSupermarketEligibility(programId: string) {
     }) =>
       apiClient.post<ApiResponse<AidSupermarketEligibility>>(
         `/aid/programs/${programId}/supermarkets`,
+        data,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.supermarkets(programId) }),
+  });
+}
+
+export function useUpdateAidSupermarketEligibility(programId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eligibilityId,
+      data,
+    }: {
+      eligibilityId: string;
+      data: { eligible?: boolean; effectiveFrom?: string; effectiveTo?: string; source?: string };
+    }) =>
+      apiClient.patch<ApiResponse<AidSupermarketEligibility>>(
+        `/aid/programs/${programId}/supermarkets/${eligibilityId}`,
         data,
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.supermarkets(programId) }),

@@ -15,9 +15,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
-import { currentPrices } from '@database/schema';
+import { currentPrices, productListings, products, supermarkets } from '@database/schema';
 import { CurrentPrice, NewCurrentPrice } from '../interfaces';
 
 @Injectable()
@@ -71,20 +71,40 @@ export class CurrentPricesRepository {
   async findAll(
     page: number = 1,
     limit: number = 20,
-  ): Promise<{ data: CurrentPrice[]; total: number }> {
+  ): Promise<{
+    data: (CurrentPrice & { productName: string | null; supermarketName: string | null })[];
+    total: number;
+  }> {
     const offset = (page - 1) * limit;
 
     const [data, countResult] = await Promise.all([
       this.db
-        .select()
+        .select({
+          currentPriceId: currentPrices.currentPriceId,
+          productListingId: currentPrices.productListingId,
+          price: currentPrices.price,
+          unitPrice: currentPrices.unitPrice,
+          unitPriceUnit: currentPrices.unitPriceUnit,
+          currency: currentPrices.currency,
+          observedAt: currentPrices.observedAt,
+          updatedAt: currentPrices.updatedAt,
+          productName: products.name,
+          supermarketName: supermarkets.name,
+        })
         .from(currentPrices)
+        .leftJoin(
+          productListings,
+          eq(currentPrices.productListingId, productListings.productListingId),
+        )
+        .leftJoin(products, eq(productListings.productId, products.productId))
+        .leftJoin(supermarkets, eq(productListings.supermarketId, supermarkets.supermarketId))
         .limit(limit)
         .offset(offset)
         .orderBy(currentPrices.updatedAt),
-      this.db.select({ count: currentPrices.currentPriceId }).from(currentPrices),
+      this.db.select({ count: sql<number>`count(*)::int` }).from(currentPrices),
     ]);
 
-    return { data, total: countResult.length };
+    return { data, total: countResult[0]?.count ?? 0 };
   }
 
   async delete(currentPriceId: string): Promise<boolean> {

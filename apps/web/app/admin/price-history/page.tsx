@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { ColumnDef } from '@tanstack/react-table';
 import { format } from 'date-fns';
 
@@ -9,7 +9,18 @@ import { DataTable } from '@/components/admin/data-table';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { usePriceHistories } from '@/hooks/use-pricing';
+import { useSupermarkets } from '@/hooks/use-retailers';
+import { useCategories } from '@/hooks/use-categories';
+import { useProducts } from '@/hooks/use-products';
+import { useProductListings } from '@/hooks/use-retailers';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants';
 import { formatPrice } from '@/lib/utils';
 import type { PriceHistory } from '@/types';
@@ -17,24 +28,47 @@ import type { PriceHistory } from '@/types';
 export default function PriceHistoryPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [listingId, setListingId] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+
+  // Cascading dropdown state
+  const [supermarketId, setSupermarketId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [productId, setProductId] = useState('');
+
+  // Fetch dropdown data
+  const { data: supermarketsRes } = useSupermarkets({ limit: 200 });
+  const { data: categoriesRes } = useCategories({ limit: 200 });
+  const { data: productsRes } = useProducts({
+    limit: 200,
+    categoryId: categoryId || undefined,
+  });
+  const { data: listingsRes } = useProductListings({
+    limit: 1,
+    productId: productId || undefined,
+    supermarketId: supermarketId || undefined,
+  });
+
+  const supermarkets = supermarketsRes?.data ?? [];
+  const categories = categoriesRes?.data ?? [];
+  const products = productsRes?.data ?? [];
+
+  // Resolve the product listing ID from selected product + supermarket
+  const resolvedListingId = useMemo(() => {
+    if (!productId || !supermarketId) return undefined;
+    const listing = listingsRes?.data?.[0];
+    return listing?.productListingId;
+  }, [productId, supermarketId, listingsRes]);
 
   const { data, isLoading } = usePriceHistories({
     page,
     limit: pageSize,
-    productListingId: listingId || undefined,
+    productListingId: resolvedListingId,
     startDate: startDate || undefined,
     endDate: endDate || undefined,
   });
 
   const columns: ColumnDef<PriceHistory>[] = [
-    {
-      accessorKey: 'productListingId',
-      header: 'Listing ID',
-      cell: ({ row }) => <code className="text-xs">{row.original.productListingId}</code>,
-    },
     {
       accessorKey: 'price',
       header: 'Price',
@@ -78,17 +112,73 @@ export default function PriceHistoryPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <Label className="text-xs">Product Listing ID</Label>
-          <Input
-            className="w-72"
-            placeholder="Enter listing ID to filter…"
-            value={listingId}
-            onChange={(e) => {
-              setListingId(e.target.value);
+          <Label className="text-xs">Supermarket</Label>
+          <Select
+            value={supermarketId}
+            onValueChange={(v) => {
+              setSupermarketId(v ?? '');
+              setProductId('');
               setPage(1);
             }}
-          />
+          >
+            <SelectTrigger className="w-52">
+              <SelectValue placeholder="Select supermarket" />
+            </SelectTrigger>
+            <SelectContent>
+              {supermarkets.map((s) => (
+                <SelectItem key={s.supermarketId} value={s.supermarketId}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs">Category</Label>
+          <Select
+            value={categoryId}
+            onValueChange={(v) => {
+              setCategoryId(v ?? '');
+              setProductId('');
+              setPage(1);
+            }}
+          >
+            <SelectTrigger className="w-52">
+              <SelectValue placeholder="All categories" />
+            </SelectTrigger>
+            <SelectContent>
+              {categories.map((c) => (
+                <SelectItem key={c.categoryId} value={c.categoryId}>
+                  {c.categoryName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1">
+          <Label className="text-xs">Product</Label>
+          <Select
+            value={productId}
+            onValueChange={(v) => {
+              setProductId(v ?? '');
+              setPage(1);
+            }}
+          >
+            <SelectTrigger className="w-64">
+              <SelectValue placeholder="Select product" />
+            </SelectTrigger>
+            <SelectContent>
+              {products.map((p) => (
+                <SelectItem key={p.productId} value={p.productId}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="space-y-1">
           <Label className="text-xs">Start Date</Label>
           <Input
@@ -115,13 +205,13 @@ export default function PriceHistoryPage() {
         </div>
       </div>
 
-      {!listingId && (
+      {!resolvedListingId && (
         <p className="text-muted-foreground text-sm">
-          Enter a Product Listing ID to view price history.
+          Select a supermarket and product to view price history.
         </p>
       )}
 
-      {listingId && (
+      {resolvedListingId && (
         <DataTable
           columns={columns}
           data={data?.data ?? []}

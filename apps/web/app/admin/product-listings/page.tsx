@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Plus, Pencil, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Plus, Pencil, Trash2, AlertTriangle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -36,12 +36,14 @@ import {
   useUpdateProductListing,
   useDeleteProductListing,
 } from '@/hooks/use-retailers';
-import { useProducts } from '@/hooks/use-products';
+import { useProducts, useCreateProduct } from '@/hooks/use-products';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants';
-import type { ProductListing } from '@/types';
+import type { UseFormReturn } from 'react-hook-form';
+import type { Product, ProductListing } from '@/types';
 
 const listingSchema = z.object({
-  productId: z.string().min(1, 'Product is required'),
+  productId: z.string().optional().or(z.literal('')),
+  productName: z.string().optional().or(z.literal('')),
   supermarketId: z.string().min(1, 'Supermarket is required'),
   retailerSku: z.string().max(255).optional().or(z.literal('')),
   sourceUrl: z.string().url().optional().or(z.literal('')),
@@ -51,6 +53,101 @@ const listingSchema = z.object({
 });
 
 type ListingFormValues = z.infer<typeof listingSchema>;
+
+function ProductNameField({
+  form,
+  products,
+  listings,
+  supermarketId,
+}: {
+  form: UseFormReturn<ListingFormValues>;
+  products: Product[];
+  listings: ProductListing[];
+  supermarketId: string;
+}) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  const filtered = useMemo(() => {
+    if (!query.trim()) return [];
+    const q = query.toLowerCase();
+    return products.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 10);
+  }, [query, products]);
+
+  // Duplicate check: does a listing already exist for this product + supermarket?
+  const selectedName = form.watch('productName') ?? '';
+  const duplicateWarning = useMemo(() => {
+    if (!selectedName.trim() || !supermarketId) return null;
+    const matchedProduct = products.find(
+      (p) => p.name.toLowerCase() === selectedName.toLowerCase(),
+    );
+    if (!matchedProduct) return null;
+    const dup = listings.find(
+      (l) => l.productId === matchedProduct.productId && l.supermarketId === supermarketId,
+    );
+    return dup ? 'A listing for this product and supermarket already exists.' : null;
+  }, [selectedName, supermarketId, products, listings]);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  return (
+    <div className="space-y-2" ref={wrapperRef}>
+      <Label htmlFor="productName">Product Name *</Label>
+      <div className="relative">
+        <Input
+          id="productName"
+          autoComplete="off"
+          placeholder="Search or type new product name"
+          value={query || selectedName}
+          onChange={(e) => {
+            const v = e.target.value;
+            setQuery(v);
+            form.setValue('productName', v);
+            form.setValue('productId', '');
+            setOpen(true);
+          }}
+          onFocus={() => query.trim() && setOpen(true)}
+        />
+        {open && filtered.length > 0 && (
+          <ul className="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-md border bg-popover p-1 shadow-md">
+            {filtered.map((p) => (
+              <li
+                key={p.productId}
+                className="cursor-pointer rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
+                onMouseDown={() => {
+                  form.setValue('productId', p.productId);
+                  form.setValue('productName', p.name);
+                  setQuery('');
+                  setOpen(false);
+                }}
+              >
+                {p.name}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {duplicateWarning && (
+        <p className="flex items-center gap-1 text-xs text-amber-600">
+          <AlertTriangle className="size-3" />
+          {duplicateWarning}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Select an existing product or type a new name to create one
+      </p>
+    </div>
+  );
+}
 
 export default function ProductListingsPage() {
   const [page, setPage] = useState(1);
@@ -65,7 +162,7 @@ export default function ProductListingsPage() {
     supermarketId: filterSupermarket || undefined,
   });
   const { data: supermarketsRes } = useSupermarkets({ limit: 200 });
-  const { data: productsRes } = useProducts({ limit: 200 });
+  const { data: productsRes } = useProducts({ limit: 9999 });
   const supermarkets = supermarketsRes?.data ?? [];
   const products = productsRes?.data ?? [];
   const supermarketMap = useMemo(
@@ -77,11 +174,13 @@ export default function ProductListingsPage() {
   const createMutation = useCreateProductListing();
   const updateMutation = useUpdateProductListing();
   const deleteMutation = useDeleteProductListing();
+  const createProductMutation = useCreateProduct();
 
   const form = useForm<ListingFormValues>({
     resolver: zodResolver(listingSchema),
     defaultValues: {
       productId: '',
+      productName: '',
       supermarketId: '',
       retailerSku: '',
       sourceUrl: '',
@@ -95,6 +194,7 @@ export default function ProductListingsPage() {
     setEditing(null);
     form.reset({
       productId: '',
+      productName: '',
       supermarketId: '',
       retailerSku: '',
       sourceUrl: '',
@@ -133,8 +233,24 @@ export default function ProductListingsPage() {
       });
       toast.success('Listing updated');
     } else {
+      // Resolve product: use existing ID or find/create by name
+      let productId = values.productId;
+      const productName = values.productName?.trim();
+      if (!productId && productName) {
+        const existing = products.find((p) => p.name.toLowerCase() === productName.toLowerCase());
+        if (existing) {
+          productId = existing.productId;
+        } else {
+          const created = await createProductMutation.mutateAsync({ name: productName });
+          productId = created.data.productId;
+        }
+      }
+      if (!productId) {
+        toast.error('Product name is required');
+        return;
+      }
       await createMutation.mutateAsync({
-        productId: values.productId,
+        productId,
         supermarketId: values.supermarketId,
         retailerSku: values.retailerSku || undefined,
         sourceUrl: values.sourceUrl || undefined,
@@ -288,24 +404,12 @@ export default function ProductListingsPage() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {!editing && (
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Product *</Label>
-                  <Select
-                    value={form.watch('productId')}
-                    onValueChange={(v) => form.setValue('productId', v ?? '')}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select product" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {products.map((p) => (
-                        <SelectItem key={p.productId} value={p.productId}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <ProductNameField
+                  form={form}
+                  products={products}
+                  listings={data?.data ?? []}
+                  supermarketId={form.watch('supermarketId')}
+                />
                 <div className="space-y-2">
                   <Label>Supermarket *</Label>
                   <Select

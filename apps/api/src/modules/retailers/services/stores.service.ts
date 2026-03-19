@@ -25,6 +25,7 @@ export class StoresService {
       address: dto.address ?? null,
       lat: dto.lat ?? null,
       lon: dto.lon ?? null,
+      openingHours: dto.openingHours ?? null,
     });
 
     return this.toResponseDto(store);
@@ -79,6 +80,7 @@ export class StoresService {
     if (dto.address !== undefined) updateData.address = dto.address;
     if (dto.lat !== undefined) updateData.lat = dto.lat;
     if (dto.lon !== undefined) updateData.lon = dto.lon;
+    if (dto.openingHours !== undefined) updateData.openingHours = dto.openingHours;
     if (dto.isActive !== undefined) updateData.isActive = dto.isActive;
 
     if (Object.keys(updateData).length === 0) {
@@ -104,6 +106,7 @@ export class StoresService {
       address: store.address,
       lat: store.lat,
       lon: store.lon,
+      openingHours: store.openingHours,
       isActive: store.isActive,
       createdAt: store.createdAt,
       updatedAt: store.updatedAt,

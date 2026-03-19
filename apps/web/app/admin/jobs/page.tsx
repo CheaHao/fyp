@@ -33,12 +33,12 @@ export default function JobsPage() {
 
   const { data, isLoading } = useJobs({
     page,
-    status: statusFilter || undefined,
-    jobType: jobTypeFilter || undefined,
+    status: statusFilter && statusFilter !== 'all' ? statusFilter : undefined,
+    jobType: jobTypeFilter && jobTypeFilter !== 'all' ? jobTypeFilter : undefined,
   });
   const jobs = data?.data ?? [];
 
-  const { data: detailRes, isLoading: detailLoading } = useJob(detailId ?? '');
+  const { data: detailRes, isLoading: detailLoading, error: detailError } = useJob(detailId ?? '');
   const detail = detailRes?.data;
 
   const columns: ColumnDef<JobRun>[] = [
@@ -151,48 +151,60 @@ export default function JobsPage() {
           {detailLoading ? (
             <p className="text-muted-foreground text-sm">Loading…</p>
           ) : detail ? (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">Job Name</dt>
-              <dd className="font-medium">{detail.jobName}</dd>
-              <dt className="text-muted-foreground">Type</dt>
-              <dd>
-                <StatusBadge status={detail.jobType} />
-              </dd>
-              <dt className="text-muted-foreground">Trigger</dt>
-              <dd>
-                <StatusBadge status={detail.triggerType} />
-              </dd>
-              <dt className="text-muted-foreground">Queue</dt>
-              <dd>{detail.queueName}</dd>
-              <dt className="text-muted-foreground">Status</dt>
-              <dd>
-                <StatusBadge status={detail.status} />
-              </dd>
-              <dt className="text-muted-foreground">Attempt</dt>
-              <dd>#{detail.attemptNumber}</dd>
-              <dt className="text-muted-foreground">Duration</dt>
-              <dd>{detail.durationMs != null ? formatDuration(detail.durationMs) : '—'}</dd>
-              <dt className="text-muted-foreground">Started</dt>
-              <dd>
-                {detail.startedAt
-                  ? format(new Date(detail.startedAt), 'MMM dd, yyyy HH:mm:ss')
-                  : '—'}
-              </dd>
-              <dt className="text-muted-foreground">Finished</dt>
-              <dd>
-                {detail.finishedAt
-                  ? format(new Date(detail.finishedAt), 'MMM dd, yyyy HH:mm:ss')
-                  : '—'}
-              </dd>
-              {detail.errorSummary && (
-                <>
-                  <dt className="text-muted-foreground">Error</dt>
-                  <dd className="col-span-1 text-red-600">{detail.errorSummary}</dd>
-                </>
+            <>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <dt className="text-muted-foreground">Job Name</dt>
+                <dd className="font-medium">{detail.jobName}</dd>
+                <dt className="text-muted-foreground">Type</dt>
+                <dd>
+                  <StatusBadge status={detail.jobType} />
+                </dd>
+                <dt className="text-muted-foreground">Trigger</dt>
+                <dd>
+                  <StatusBadge status={detail.triggerType} />
+                </dd>
+                <dt className="text-muted-foreground">Queue</dt>
+                <dd>{detail.queueName}</dd>
+                <dt className="text-muted-foreground">Status</dt>
+                <dd>
+                  <StatusBadge status={detail.status} />
+                </dd>
+                <dt className="text-muted-foreground">Attempt</dt>
+                <dd>#{detail.attemptNumber}</dd>
+                <dt className="text-muted-foreground">Duration</dt>
+                <dd>{detail.durationMs != null ? formatDuration(detail.durationMs) : '—'}</dd>
+                <dt className="text-muted-foreground">Started</dt>
+                <dd>
+                  {detail.startedAt
+                    ? format(new Date(detail.startedAt), 'MMM dd, yyyy HH:mm:ss')
+                    : '—'}
+                </dd>
+                <dt className="text-muted-foreground">Finished</dt>
+                <dd>
+                  {detail.finishedAt
+                    ? format(new Date(detail.finishedAt), 'MMM dd, yyyy HH:mm:ss')
+                    : '—'}
+                </dd>
+                {detail.errorSummary && (
+                  <>
+                    <dt className="text-muted-foreground">Error</dt>
+                    <dd className="col-span-1 text-red-600">{detail.errorSummary}</dd>
+                  </>
+                )}
+              </dl>
+              {detail.errorStack && (
+                <div className="mt-4 space-y-1">
+                  <p className="text-sm font-medium text-muted-foreground">Error Stack</p>
+                  <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all">
+                    {detail.errorStack}
+                  </pre>
+                </div>
               )}
-            </dl>
+            </>
           ) : (
-            <p className="text-muted-foreground text-sm">Not found.</p>
+            <p className="text-muted-foreground text-sm">
+              {detailError ? detailError.message : 'Not found.'}
+            </p>
           )}
         </DialogContent>
       </Dialog>
