@@ -187,6 +187,9 @@ pnpm --filter @valuetrack/api run dev
 
 # Dev mode for web only
 pnpm --filter @valuetrack/web run dev
+
+# Dev mode for mobile (Expo)
+pnpm --filter @valuetrack/mobile run start
 ```
 
 ## Web Admin Dashboard
@@ -221,12 +224,85 @@ pnpm --filter @valuetrack/web run start
 - **UI framework**: shadcn/ui (base-nova style) with Tailwind CSS 4
 - **State management**: TanStack Query for server state, React Hook Form + Zod for forms
 
+## Mobile App (Expo)
+
+The consumer-facing mobile app is an Expo SDK 55 app located in `apps/mobile/`.
+
+### Prerequisites
+
+- **Expo Go** app installed on your iOS or Android device, OR an Android emulator / iOS simulator
+- The API server must be running (see Quick Start above)
+- For physical devices, update the `API_BASE_URL` in `apps/mobile/lib/constants.ts` to point to your machine's local IP instead of `localhost`
+
+### Install dependencies
+
+```bash
+pnpm install --filter @valuetrack/mobile
+```
+
+> **Note (Windows):** If `@shopify/react-native-skia` postinstall fails, run with `--ignore-scripts` flag and the app will still work.
+
+### Start the dev server
+
+```bash
+pnpm --filter @valuetrack/mobile run start
+```
+
+This opens the Expo dev tools. From there:
+
+- Press **a** to open on Android emulator
+- Press **i** to open on iOS simulator
+- Scan the QR code with Expo Go on a physical device
+
+### Platform-specific commands
+
+```bash
+# Start directly on Android
+pnpm --filter @valuetrack/mobile run android
+
+# Start directly on iOS
+pnpm --filter @valuetrack/mobile run ios
+
+# Type-check
+pnpm --filter @valuetrack/mobile run type-check
+```
+
+### Build for production (EAS)
+
+```bash
+# Android
+pnpm --filter @valuetrack/mobile run build:android
+
+# iOS
+pnpm --filter @valuetrack/mobile run build:ios
+```
+
+### Key details
+
+- **Expo SDK**: 54 (React Native 0.81, React 19)
+- **Routing**: Expo Router (file-based) with bottom tabs + stack navigation
+- **API connection**: Configured via `API_BASE_URL` in `apps/mobile/lib/constants.ts` (default: `http://localhost:3000/api/v1`)
+- **State management**: TanStack Query for server state
+- **Auth**: JWT with secure token storage via `expo-secure-store`
+- **Design system**: Green-themed (#2B8A3E), light + dark mode support
+
+## Test Accounts
+
+These accounts are seeded in the local development database for testing.
+
+| Email                     | Password        | Role     |
+| ------------------------- | --------------- | -------- |
+| `consumer@valuetrack.dev` | `Consumer1234!` | consumer |
+
+> **Note:** The admin account (`admin@valuetrack.local`) is used for internal scripts only and is not registered through the public auth endpoint.
+
 ## Project Ports
 
 | Service         | Port | URL                            |
 | --------------- | ---- | ------------------------------ |
 | API             | 3000 | http://localhost:3000          |
 | Web (Next.js)   | 3001 | http://localhost:3001          |
+| Mobile (Expo)   | 8081 | Expo dev server                |
 | PostgreSQL      | 5433 | ← host port (avoids 5432)      |
 | Redis           | 6379 |                                |
 | pgAdmin 4       | 5050 | http://localhost:5050          |

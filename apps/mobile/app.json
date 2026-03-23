@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "ValueTrack",
+    "slug": "valuetrack",
+    "version": "0.1.0",
+    "scheme": "valuetrack",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#2B8A3E"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "dev.valuetrack.mobile",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "ValueTrack uses your location to find nearby stores."
+      }
+    },
+    "android": {
+      "package": "dev.valuetrack.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#2B8A3E",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"],
+      "config": {
+        "googleMaps": {
+          "apiKey": ""
+        }
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-location",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#2B8A3E"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
