@@ -10,20 +10,22 @@ import {
   Dimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight } from 'lucide-react-native';
+import { Bell, ChevronRight, Heart } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme, spacing, radius, shadows } from '@/lib/theme';
 import { useCategories } from '@/hooks/use-categories';
 import { useSpending } from '@/hooks/use-spending';
 import { useFeaturedProducts } from '@/hooks/use-search';
-import { ProductCard, SearchBar, Skeleton } from '@/components/ui';
+import { SearchBar, Skeleton } from '@/components/ui';
+import { formatPrice } from '@/lib/utils';
 import type { Category } from '@/types';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const CARD_WIDTH = SCREEN_WIDTH * 0.6;
-const CARD_GAP = 12;
+const CARD_WIDTH = SCREEN_WIDTH * 0.76;
+const CARD_GAP = 14;
 const CAROUSEL_HORIZONTAL_PADDING = (SCREEN_WIDTH - CARD_WIDTH) / 2;
+const CAROUSEL_REPEAT_COUNT = 3;
 const CATEGORY_GROUP_GAP = spacing.md;
 const CATEGORY_ROW_GAP = spacing.sm;
 // @ts-ignore - local asset
@@ -60,7 +62,7 @@ function CarouselDots({
   color: string;
 }) {
   return (
-    <View className="flex-row justify-center items-center mt-2 gap-1">
+    <View className="flex-row justify-center items-center gap-1">
       {Array.from({ length: count }).map((_, i) => (
         <View
           key={i}
@@ -185,6 +187,141 @@ function getProductEmoji(name: string): string {
   return '📦';
 }
 
+function RecentPurchaseCard({
+  item,
+  isActive,
+  onPress,
+}: {
+  item: RecentItem;
+  isActive: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const priceText = item.price ? formatPrice(item.price) : null;
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${item.name}`}
+      style={[
+        styles.recentCard,
+        {
+          backgroundColor: theme.colors.background,
+          borderColor: isActive ? theme.colors.primary + '35' : theme.colors.border,
+          shadowColor: theme.colors.text,
+          transform: [{ scale: isActive ? 1 : 0.98 }],
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.recentCardAccent,
+          {
+            backgroundColor: theme.colors.primary + '12',
+          },
+        ]}
+      />
+
+      <View style={styles.recentCardHeader}>
+        <View
+          style={[
+            styles.recentCardTag,
+            {
+              backgroundColor: theme.colors.primary + '14',
+            },
+          ]}
+        >
+          <Text style={[styles.recentCardTagText, { color: theme.colors.primary }]}>
+            Recent buy
+          </Text>
+        </View>
+
+        <Text style={[styles.recentCardHint, { color: theme.colors.textSecondary }]}>
+          Tap to reopen
+        </Text>
+      </View>
+
+      <View
+        style={[
+          styles.recentCardVisual,
+          {
+            backgroundColor: theme.colors.primary + '08',
+          },
+        ]}
+      >
+        {item.isAidEligible ? (
+          <View style={styles.recentAidBadge}>
+            <Heart size={10} color="#fff" fill="#fff" />
+            <Text style={styles.recentAidBadgeText}>MyKasih</Text>
+          </View>
+        ) : null}
+
+        {item.imageUrl ? (
+          <Image
+            source={{ uri: item.imageUrl }}
+            resizeMode="contain"
+            style={styles.recentCardImage}
+          />
+        ) : (
+          <Text style={styles.recentCardEmoji}>{item.emoji}</Text>
+        )}
+      </View>
+
+      <View style={styles.recentCardBody}>
+        <View style={styles.recentCardTitleRow}>
+          <Text
+            numberOfLines={2}
+            style={[styles.recentCardTitle, { color: theme.colors.text }]}
+          >
+            {item.name}
+          </Text>
+
+          <View
+            style={[
+              styles.recentCardArrow,
+              {
+                backgroundColor: theme.colors.primary + '14',
+              },
+            ]}
+          >
+            <ChevronRight size={14} color={theme.colors.primary} />
+          </View>
+        </View>
+
+        <View style={styles.recentCardMetaRow}>
+          {item.categoryName ? (
+            <View
+              style={[
+                styles.recentCardCategory,
+                {
+                  backgroundColor: theme.colors.surfaceHover,
+                },
+              ]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[styles.recentCardCategoryText, { color: theme.colors.textSecondary }]}
+              >
+                {item.categoryName}
+              </Text>
+            </View>
+          ) : (
+            <View />
+          )}
+
+          {priceText ? (
+            <Text style={[styles.recentCardPrice, { color: theme.colors.primary }]}>
+              {priceText}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 export default function HomeScreen() {
   const theme = useTheme();
   const router = useRouter();
@@ -269,26 +406,54 @@ export default function HomeScreen() {
     return DEFAULT_RECENT_ITEMS;
   }, [spendingData, featuredData, categories]);
 
+  const carouselItems = useMemo(() => {
+    if (recentItems.length <= 1) return recentItems;
+    return Array.from({ length: CAROUSEL_REPEAT_COUNT }, () => recentItems).flat();
+  }, [recentItems]);
+
+  const carouselInterval = CARD_WIDTH + CARD_GAP;
+  const carouselBaseCount = recentItems.length;
+  const carouselStartIndex = carouselBaseCount > 1 ? carouselBaseCount : 0;
+
   useEffect(() => {
-    const itemCount = recentItems.length;
-    if (itemCount <= 1) return;
+    if (carouselBaseCount <= 1) return;
+
+    const offset = carouselStartIndex * carouselInterval;
+    carouselRef.current?.scrollToOffset({ offset, animated: false });
+    setCarouselIndex(carouselStartIndex);
+  }, [carouselBaseCount, carouselInterval, carouselStartIndex]);
+
+  useEffect(() => {
+    if (carouselBaseCount <= 1 || carouselItems.length <= 1) return;
 
     autoScrollTimer.current = setInterval(() => {
       if (userInteracted.current) {
         userInteracted.current = false;
         return;
       }
-      const nextIndex = (carouselIndex + 1) % itemCount;
+
+      const nextIndex = carouselIndex + 1;
+      if (nextIndex >= carouselItems.length) {
+        const resetIndex = carouselIndex - carouselBaseCount;
+        carouselRef.current?.scrollToOffset({
+          offset: resetIndex * carouselInterval,
+          animated: false,
+        });
+        setCarouselIndex(resetIndex);
+        return;
+      }
+
       carouselRef.current?.scrollToOffset({
-        offset: nextIndex * (CARD_WIDTH + CARD_GAP),
+        offset: nextIndex * carouselInterval,
         animated: true,
       });
+      setCarouselIndex(nextIndex);
     }, AUTO_SCROLL_INTERVAL);
 
     return () => {
       if (autoScrollTimer.current) clearInterval(autoScrollTimer.current);
     };
-  }, [carouselIndex, recentItems.length]);
+  }, [carouselIndex, carouselBaseCount, carouselInterval, carouselItems.length]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -311,26 +476,20 @@ export default function HomeScreen() {
   );
 
   const renderCarouselItem = useCallback(
-    ({ item }: { item: RecentItem }) => (
-      <TouchableOpacity
-        activeOpacity={0.7}
+    ({ item, index }: { item: RecentItem; index: number }) => (
+      <RecentPurchaseCard
+        item={item}
+        isActive={index === carouselIndex}
         onPress={() => {
-          if (item.productId) router.push(`/product/${item.productId}`);
+          if (item.productId) {
+            router.push(`/product/${item.productId}`);
+          } else {
+            router.push('/search');
+          }
         }}
-        style={{ width: CARD_WIDTH }}
-      >
-        <ProductCard
-          cardWidth={CARD_WIDTH}
-          imageUrl={item.imageUrl}
-          emoji={item.emoji}
-          name={item.name}
-          categoryName={item.categoryName}
-          price={item.price || null}
-          isAidEligible={item.isAidEligible}
-        />
-      </TouchableOpacity>
+      />
     ),
-    [router],
+    [carouselBaseCount, carouselIndex, router],
   );
 
   return (
@@ -362,35 +521,106 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        <View className="mt-5">
-          <Text className="text-lg leading-6 font-semibold text-gray-900 dark:text-gray-50 mb-4 px-6">
-            Recently Bought
-          </Text>
-          <FlatList
-            ref={carouselRef}
-            data={recentItems}
-            keyExtractor={(item) => item.id}
-            renderItem={renderCarouselItem}
-            horizontal
-            pagingEnabled={false}
-            snapToInterval={CARD_WIDTH + CARD_GAP}
-            decelerationRate="fast"
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{
-              paddingHorizontal: CAROUSEL_HORIZONTAL_PADDING,
-              gap: CARD_GAP,
-            }}
-            onViewableItemsChanged={onViewableItemsChanged}
-            viewabilityConfig={viewabilityConfig}
-            onScrollBeginDrag={() => {
-              userInteracted.current = true;
-            }}
-          />
-          <CarouselDots
-            count={recentItems.length}
-            activeIndex={carouselIndex}
-            color={theme.colors.primary}
-          />
+        <View className="mt-5 px-6">
+          <View
+            style={[
+              styles.recentSection,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                shadowColor: theme.colors.text,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.recentBackdropOrbTop,
+                { backgroundColor: theme.colors.primary + '10' },
+              ]}
+            />
+            <View
+              style={[
+                styles.recentBackdropOrbBottom,
+                { backgroundColor: theme.colors.primary + '08' },
+              ]}
+            />
+
+            <View style={styles.recentSectionHeader}>
+              <View style={styles.recentSectionHeaderText}>
+                <View
+                  style={[
+                    styles.recentSectionBadge,
+                    { backgroundColor: theme.colors.primary + '14' },
+                  ]}
+                >
+                  <Text style={[styles.recentSectionBadgeText, { color: theme.colors.primary }]}>
+                    Recently bought
+                  </Text>
+                </View>
+                <Text style={[styles.recentSectionTitle, { color: theme.colors.text }]}>
+                  Jump back into your last basket
+                </Text>
+                <Text
+                  style={[
+                    styles.recentSectionDescription,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {recentItems.length} products ready to reopen
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.recentCountPill,
+                  {
+                    backgroundColor: theme.colors.background,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.recentCountValue, { color: theme.colors.text }]}>
+                  {recentItems.length}
+                </Text>
+                <Text style={[styles.recentCountLabel, { color: theme.colors.textSecondary }]}>
+                  items
+                </Text>
+              </View>
+            </View>
+
+            <FlatList
+              ref={carouselRef}
+              data={carouselItems}
+              keyExtractor={(item, index) => `${item.id}-${index}`}
+              renderItem={renderCarouselItem}
+              horizontal
+              pagingEnabled={false}
+              snapToInterval={carouselInterval}
+              decelerationRate="fast"
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{
+                paddingHorizontal: CAROUSEL_HORIZONTAL_PADDING,
+                paddingVertical: 6,
+                gap: CARD_GAP,
+              }}
+              onViewableItemsChanged={onViewableItemsChanged}
+              viewabilityConfig={viewabilityConfig}
+              onScrollBeginDrag={() => {
+                userInteracted.current = true;
+              }}
+            />
+
+            <View style={styles.recentFooter}>
+              <Text style={[styles.recentFooterText, { color: theme.colors.textSecondary }]}>
+                Swipe to browse
+              </Text>
+              <CarouselDots
+                count={recentItems.length}
+                activeIndex={carouselBaseCount > 0 ? carouselIndex % carouselBaseCount : 0}
+                color={theme.colors.primary}
+              />
+            </View>
+          </View>
         </View>
 
         <View className="px-6 mt-8">
@@ -625,5 +855,222 @@ const styles = {
   categoryEmptyDescription: {
     fontSize: 13,
     lineHeight: 18,
+  },
+  recentSection: {
+    position: 'relative' as const,
+    overflow: 'hidden' as const,
+    borderWidth: 1,
+    borderRadius: 30,
+    paddingVertical: spacing.lg,
+    paddingTop: spacing.lg,
+    gap: spacing.md,
+    ...shadows.lg,
+  },
+  recentBackdropOrbTop: {
+    position: 'absolute' as const,
+    top: -28,
+    right: -16,
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+  },
+  recentBackdropOrbBottom: {
+    position: 'absolute' as const,
+    bottom: -34,
+    left: -18,
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+  },
+  recentSectionHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  recentSectionHeaderText: {
+    flex: 1,
+    gap: 6,
+  },
+  recentSectionBadge: {
+    alignSelf: 'flex-start' as const,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+  },
+  recentSectionBadgeText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '700' as const,
+    letterSpacing: 0.3,
+    textTransform: 'uppercase' as const,
+  },
+  recentSectionTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: '800' as const,
+    letterSpacing: -0.2,
+  },
+  recentSectionDescription: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  recentCountPill: {
+    minWidth: 56,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 1,
+  },
+  recentCountValue: {
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '800' as const,
+  },
+  recentCountLabel: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '600' as const,
+    textTransform: 'uppercase' as const,
+    letterSpacing: 0.4,
+  },
+  recentCard: {
+    width: CARD_WIDTH,
+    borderWidth: 1,
+    borderRadius: 26,
+    padding: spacing.md,
+    gap: 10,
+    overflow: 'hidden' as const,
+    ...shadows.md,
+  },
+  recentCardAccent: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4,
+  },
+  recentCardHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.sm,
+    paddingTop: 2,
+  },
+  recentCardTag: {
+    alignSelf: 'flex-start' as const,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+  },
+  recentCardTagText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '700' as const,
+    textTransform: 'uppercase' as const,
+    letterSpacing: 0.4,
+  },
+  recentCardHint: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600' as const,
+  },
+  recentCardVisual: {
+    height: 154,
+    borderRadius: 22,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    overflow: 'hidden' as const,
+    backgroundColor: '#F3F7F2',
+  },
+  recentAidBadge: {
+    position: 'absolute' as const,
+    top: spacing.sm,
+    left: spacing.sm,
+    zIndex: 1,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    backgroundColor: '#E91E63',
+  },
+  recentAidBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '700' as const,
+  },
+  recentCardImage: {
+    width: '74%',
+    height: '74%',
+  },
+  recentCardEmoji: {
+    fontSize: 56,
+    lineHeight: 60,
+  },
+  recentCardBody: {
+    gap: 10,
+  },
+  recentCardTitleRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.sm,
+  },
+  recentCardTitle: {
+    flex: 1,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '700' as const,
+    letterSpacing: -0.1,
+  },
+  recentCardArrow: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  recentCardMetaRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.sm,
+  },
+  recentCardCategory: {
+    maxWidth: '70%',
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+  },
+  recentCardCategoryText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '600' as const,
+  },
+  recentCardPrice: {
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '800' as const,
+    letterSpacing: -0.2,
+  },
+  recentFooter: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
+  },
+  recentFooterText: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600' as const,
   },
 } as const;
