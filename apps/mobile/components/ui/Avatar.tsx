@@ -1,7 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { useTheme } from '@/lib/theme';
-import { typography, spacing } from '@/lib/theme';
+import { View, Text } from 'react-native';
 
 interface AvatarProps {
   name: string;
@@ -9,7 +7,6 @@ interface AvatarProps {
 }
 
 export function Avatar({ name, size = 40 }: AvatarProps) {
-  const theme = useTheme();
   const initials = name
     .split(' ')
     .map((w) => w[0])
@@ -19,34 +16,15 @@ export function Avatar({ name, size = 40 }: AvatarProps) {
 
   return (
     <View
-      style={[
-        styles.container,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: theme.colors.primary + '20',
-        },
-      ]}
+      className="items-center justify-center bg-primary-500/20 dark:bg-primary-400/20"
+      style={{ width: size, height: size, borderRadius: size / 2 }}
     >
       <Text
-        style={[
-          {
-            fontSize: size * 0.4,
-            fontWeight: '600',
-            color: theme.colors.primary,
-          },
-        ]}
+        className="font-semibold text-primary-500 dark:text-primary-400"
+        style={{ fontSize: size * 0.4 }}
       >
         {initials}
       </Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

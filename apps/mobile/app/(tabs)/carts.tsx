@@ -4,14 +4,13 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  StyleSheet,
   Alert,
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Plus, ShoppingCart, Trash2, ArrowRightLeft } from 'lucide-react-native';
-import { useTheme, typography, spacing, radius } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { useCarts, useCreateCart, useDeleteCart } from '@/hooks/use-carts';
 import { Card, Button, EmptyState, Input, IconButton, Badge } from '@/components/ui';
 import { formatDate } from '@/lib/utils';
@@ -32,14 +31,16 @@ function CartCard({
 
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
-      <Card style={styles.card}>
-        <View style={styles.cardTop}>
-          <View style={[styles.icon, { backgroundColor: theme.colors.primary + '10' }]}>
+      <Card style={{ padding: 16 }}>
+        <View className="flex-row items-center">
+          <View className="w-10 h-10 rounded-lg items-center justify-center mr-3 bg-primary-500/10 dark:bg-primary-400/10">
             <ShoppingCart size={20} color={theme.colors.primary} />
           </View>
-          <View style={styles.cardInfo}>
-            <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>{item.name}</Text>
-            <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+          <View className="flex-1 mr-2">
+            <Text className="text-base leading-[22px] font-medium text-gray-900 dark:text-gray-50">
+              {item.name}
+            </Text>
+            <Text className="text-[13px] leading-[18px] text-gray-500 dark:text-gray-400">
               {item.status === 'active' ? 'Items' : 'Completed'} · {formatDate(item.updatedAt)}
             </Text>
           </View>
@@ -48,12 +49,14 @@ function CartCard({
             variant={item.status === 'active' ? 'primary' : 'success'}
           />
         </View>
-        <View style={styles.cardActions}>
-          <TouchableOpacity onPress={onCompare} style={styles.actionBtn}>
+        <View className="flex-row justify-end items-center mt-3 gap-4">
+          <TouchableOpacity onPress={onCompare} className="flex-row items-center gap-1">
             <ArrowRightLeft size={16} color={theme.colors.primary} />
-            <Text style={[typography.captionMedium, { color: theme.colors.primary }]}>Compare</Text>
+            <Text className="text-[13px] leading-[18px] font-medium text-primary-500 dark:text-primary-400">
+              Compare
+            </Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={onDelete} style={styles.actionBtn}>
+          <TouchableOpacity onPress={onDelete} className="flex-row items-center gap-1">
             <Trash2 size={16} color={theme.colors.destructive} />
           </TouchableOpacity>
         </View>
@@ -99,10 +102,10 @@ export default function CartsScreen() {
   };
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
+    <View className="flex-1 bg-white dark:bg-slate-950">
       {/* Create cart input */}
       {showCreate && (
-        <View style={styles.createRow}>
+        <View className="flex-row items-center gap-2 p-4 border-b border-gray-200 dark:border-slate-700">
           <Input
             value={newName}
             onChangeText={setNewName}
@@ -116,7 +119,7 @@ export default function CartsScreen() {
       )}
 
       {isLoading ? (
-        <View style={styles.center}>
+        <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color={theme.colors.primary} />
         </View>
       ) : carts.length === 0 ? (
@@ -130,7 +133,7 @@ export default function CartsScreen() {
         <FlatList
           data={carts}
           keyExtractor={(c) => c.cartId}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={{ padding: 16, gap: 12 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           renderItem={({ item }) => (
             <CartCard
@@ -146,7 +149,7 @@ export default function CartsScreen() {
       {/* FAB */}
       {!showCreate && carts.length > 0 && (
         <TouchableOpacity
-          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
+          className="absolute right-6 bottom-6 w-14 h-14 rounded-[28px] items-center justify-center bg-primary-500 dark:bg-primary-400 shadow-lg"
           onPress={() => setShowCreate(true)}
           activeOpacity={0.8}
         >
@@ -156,65 +159,3 @@ export default function CartsScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  createRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.lg,
-    borderBottomWidth: 1,
-  },
-  list: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  card: {
-    padding: spacing.lg,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  cardInfo: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  cardActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginTop: spacing.md,
-    gap: spacing.lg,
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  fab: {
-    position: 'absolute',
-    right: spacing['2xl'],
-    bottom: spacing['2xl'],
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-  },
-});

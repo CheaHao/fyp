@@ -1,7 +1,6 @@
 import React from 'react';
 import { Text, type TextStyle } from 'react-native';
 import { useTheme } from '@/lib/theme';
-import { typography } from '@/lib/theme';
 import { formatPrice, formatPriceChange } from '@/lib/utils';
 
 interface PriceTextProps {
@@ -10,17 +9,17 @@ interface PriceTextProps {
   style?: TextStyle;
 }
 
-export function PriceText({ amount, size = 'md', style }: PriceTextProps) {
-  const theme = useTheme();
-  const fontStyle =
-    size === 'sm'
-      ? typography.priceSmall
-      : size === 'lg'
-        ? { fontSize: 28, fontWeight: '700' as const, lineHeight: 34 }
-        : typography.price;
+const sizeClasses = {
+  sm: 'text-base leading-[22px] font-bold',
+  md: 'text-[20px] leading-[26px] font-bold',
+  lg: 'text-[28px] leading-[34px] font-bold',
+};
 
+export function PriceText({ amount, size = 'md', style }: PriceTextProps) {
   return (
-    <Text style={[fontStyle, { color: theme.colors.text }, style]}>{formatPrice(amount)}</Text>
+    <Text className={`${sizeClasses[size]} text-gray-900 dark:text-gray-50`} style={style}>
+      {formatPrice(amount)}
+    </Text>
   );
 }
 
@@ -34,5 +33,9 @@ export function PriceChangeText({ change, style }: PriceChangeProps) {
   const { text, isPositive } = formatPriceChange(change);
   const color = isPositive ? theme.colors.priceDown : theme.colors.priceUp;
 
-  return <Text style={[typography.captionMedium, { color }, style]}>{text}</Text>;
+  return (
+    <Text className="text-[13px] leading-[18px] font-medium" style={[{ color }, style]}>
+      {text}
+    </Text>
+  );
 }

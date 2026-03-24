@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { User, Wallet, BarChart3, Heart, MapPin, LogOut, ChevronRight } from 'lucide-react-native';
-import { useTheme, typography, spacing, radius } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { Avatar, Card, Divider } from '@/components/ui';
 
@@ -16,14 +16,15 @@ interface MenuItemProps {
 function MenuItem({ icon, label, onPress, destructive }: MenuItemProps) {
   const theme = useTheme();
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.7} style={styles.menuItem}>
-      <View style={styles.menuLeft}>
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.7}
+      className="flex-row items-center justify-between py-4 px-4"
+    >
+      <View className="flex-row items-center gap-3">
         {icon}
         <Text
-          style={[
-            typography.body,
-            { color: destructive ? theme.colors.destructive : theme.colors.text },
-          ]}
+          className={`text-[15px] leading-5 ${destructive ? 'text-red-500' : 'text-gray-900 dark:text-gray-50'}`}
         >
           {label}
         </Text>
@@ -50,40 +51,42 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView
-      style={[styles.flex, { backgroundColor: theme.colors.background }]}
-      contentContainerStyle={styles.content}
+      className="flex-1 bg-white dark:bg-slate-950"
+      contentContainerStyle={{ padding: 24, gap: 16 }}
     >
       {/* Profile header */}
-      <View style={styles.profileHeader}>
+      <View className="items-center py-5">
         <Avatar name={user?.email || 'User'} size={64} />
-        <Text style={[typography.h2, { color: theme.colors.text, marginTop: spacing.md }]}>
+        <Text className="text-xl font-bold text-gray-900 dark:text-gray-50 mt-3">
           {user?.email?.split('@')[0]}
         </Text>
-        <Text style={[typography.body, { color: theme.colors.textSecondary }]}>{user?.email}</Text>
+        <Text className="text-[15px] leading-5 text-gray-500 dark:text-gray-400">
+          {user?.email}
+        </Text>
       </View>
 
       <Divider />
 
       {/* Menu */}
-      <Card padded={false} style={styles.menuCard}>
+      <Card padded={false} style={{ overflow: 'hidden' }}>
         <MenuItem
           icon={<Wallet size={20} color={theme.colors.primary} />}
           label="Spending History"
           onPress={() => router.push('/spending/add')}
         />
-        <View style={[styles.separator, { backgroundColor: theme.colors.borderLight }]} />
+        <View className="h-px ml-[52px] bg-gray-100 dark:bg-slate-800" />
         <MenuItem
           icon={<BarChart3 size={20} color={theme.colors.primary} />}
           label="Analytics"
           onPress={() => router.push('/spending/analytics')}
         />
-        <View style={[styles.separator, { backgroundColor: theme.colors.borderLight }]} />
+        <View className="h-px ml-[52px] bg-gray-100 dark:bg-slate-800" />
         <MenuItem
           icon={<Heart size={20} color={theme.colors.primary} />}
           label="Aid Programs"
           onPress={() => router.push('/aid/programs')}
         />
-        <View style={[styles.separator, { backgroundColor: theme.colors.borderLight }]} />
+        <View className="h-px ml-[52px] bg-gray-100 dark:bg-slate-800" />
         <MenuItem
           icon={<MapPin size={20} color={theme.colors.primary} />}
           label="Store Locator"
@@ -91,7 +94,7 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      <Card padded={false} style={styles.menuCard}>
+      <Card padded={false} style={{ overflow: 'hidden' }}>
         <MenuItem
           icon={<LogOut size={20} color={theme.colors.destructive} />}
           label="Sign Out"
@@ -102,34 +105,3 @@ export default function ProfileScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: {
-    padding: spacing['2xl'],
-    gap: spacing.lg,
-  },
-  profileHeader: {
-    alignItems: 'center',
-    paddingVertical: spacing.xl,
-  },
-  menuCard: {
-    overflow: 'hidden',
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.lg,
-  },
-  menuLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: spacing.lg + 20 + spacing.md,
-  },
-});

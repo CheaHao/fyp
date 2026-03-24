@@ -1,8 +1,7 @@
 import React from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet, type ViewStyle } from 'react-native';
+import { View, TextInput, TouchableOpacity, type ViewStyle } from 'react-native';
 import { Search, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import { typography, spacing, radius } from '@/lib/theme';
 
 interface SearchBarProps {
   value: string;
@@ -23,14 +22,8 @@ export function SearchBar({
 
   return (
     <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-        },
-        style,
-      ]}
+      className="flex-row items-center h-11 border border-gray-200 dark:border-slate-700 rounded-lg px-3 gap-2 bg-gray-50 dark:bg-slate-800"
+      style={style}
     >
       <Search size={18} color={theme.colors.textTertiary} />
       <TextInput
@@ -42,7 +35,7 @@ export function SearchBar({
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
-        style={[styles.input, typography.body, { color: theme.colors.text }]}
+        className="flex-1 h-full p-0 text-base leading-[22px] text-gray-900 dark:text-gray-50"
       />
       {value.length > 0 && (
         <TouchableOpacity onPress={() => onChangeText('')} hitSlop={8}>
@@ -52,20 +45,3 @@ export function SearchBar({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 44,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    gap: spacing.sm,
-  },
-  input: {
-    flex: 1,
-    height: '100%',
-    padding: 0,
-  },
-});

@@ -3,12 +3,9 @@ import {
   TouchableOpacity,
   Text,
   ActivityIndicator,
-  StyleSheet,
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
-import { useTheme } from '@/lib/theme';
-import { typography, radius, spacing } from '@/lib/theme';
 
 interface ButtonProps {
   title: string;
@@ -22,6 +19,34 @@ interface ButtonProps {
   fullWidth?: boolean;
 }
 
+const variantClasses = {
+  primary: 'bg-primary-500 dark:bg-primary-400',
+  secondary: 'bg-gray-50 dark:bg-slate-800',
+  outline: 'bg-transparent border border-gray-200 dark:border-slate-700',
+  ghost: 'bg-transparent',
+  destructive: 'bg-red-600 dark:bg-red-400',
+};
+
+const textVariantClasses = {
+  primary: 'text-white',
+  secondary: 'text-gray-900 dark:text-gray-50',
+  outline: 'text-primary-500 dark:text-primary-400',
+  ghost: 'text-gray-900 dark:text-gray-50',
+  destructive: 'text-white',
+};
+
+const sizeClasses = {
+  sm: 'h-9 px-3',
+  md: 'h-11 px-4',
+  lg: 'h-[52px] px-5',
+};
+
+const textSizeClasses = {
+  sm: 'text-sm leading-[18px] font-semibold',
+  md: 'text-base leading-[22px] font-semibold',
+  lg: 'text-base leading-[22px] font-semibold',
+};
+
 export function Button({
   title,
   onPress,
@@ -33,57 +58,27 @@ export function Button({
   textStyle,
   fullWidth = false,
 }: ButtonProps) {
-  const theme = useTheme();
-
-  const variantStyles: Record<string, { bg: string; text: string; border?: string }> = {
-    primary: { bg: theme.colors.primary, text: '#FFFFFF' },
-    secondary: { bg: theme.colors.surface, text: theme.colors.text },
-    outline: { bg: 'transparent', text: theme.colors.primary, border: theme.colors.border },
-    ghost: { bg: 'transparent', text: theme.colors.text },
-    destructive: { bg: theme.colors.destructive, text: '#FFFFFF' },
-  };
-
-  const sizeStyles: Record<string, { h: number; px: number; font: TextStyle }> = {
-    sm: { h: 36, px: spacing.md, font: typography.buttonSmall },
-    md: { h: 44, px: spacing.lg, font: typography.button },
-    lg: { h: 52, px: spacing.xl, font: typography.button },
-  };
-
-  const v = variantStyles[variant];
-  const s = sizeStyles[size];
-
   return (
     <TouchableOpacity
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.7}
-      style={[
-        styles.base,
-        {
-          backgroundColor: v.bg,
-          height: s.h,
-          paddingHorizontal: s.px,
-          borderRadius: radius.md,
-          opacity: disabled ? 0.5 : 1,
-          ...(v.border ? { borderWidth: 1, borderColor: v.border } : {}),
-          ...(fullWidth ? { width: '100%' as unknown as number } : {}),
-        },
-        style,
-      ]}
+      className={`flex-row items-center justify-center rounded-lg ${variantClasses[variant]} ${sizeClasses[size]} ${disabled ? 'opacity-50' : ''} ${fullWidth ? 'w-full' : ''}`}
+      style={style}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={v.text} />
+        <ActivityIndicator
+          size="small"
+          color={variant === 'primary' || variant === 'destructive' ? '#fff' : '#6B7280'}
+        />
       ) : (
-        <Text style={[s.font, { color: v.text }, textStyle]}>{title}</Text>
+        <Text
+          className={`${textVariantClasses[variant]} ${textSizeClasses[size]}`}
+          style={textStyle}
+        >
+          {title}
+        </Text>
       )}
     </TouchableOpacity>
   );
 }
-
-const styles = StyleSheet.create({
-  base: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

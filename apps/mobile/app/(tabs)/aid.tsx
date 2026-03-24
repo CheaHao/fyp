@@ -1,15 +1,8 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Heart, ChevronRight } from 'lucide-react-native';
-import { useTheme, typography, spacing, radius } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { useAidPrograms } from '@/hooks/use-aid';
 import { Card, EmptyState } from '@/components/ui';
 import type { AidProgram } from '@/types';
@@ -23,7 +16,7 @@ export default function AidScreen() {
 
   if (isLoading) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
+      <View className="flex-1 items-center justify-center bg-white dark:bg-slate-950">
         <ActivityIndicator size="large" color={theme.colors.primary} />
       </View>
     );
@@ -43,26 +36,26 @@ export default function AidScreen() {
     <FlatList
       data={programs}
       keyExtractor={(p) => p.aidProgramId}
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={styles.list}
+      className="bg-white dark:bg-slate-950"
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       renderItem={({ item }: { item: AidProgram }) => (
         <TouchableOpacity
           onPress={() => router.push(`/aid/${item.aidProgramId}`)}
           activeOpacity={0.7}
         >
-          <Card style={styles.card}>
-            <View style={styles.row}>
-              <View style={[styles.icon, { backgroundColor: theme.colors.primary + '10' }]}>
+          <Card style={{ padding: 16 }}>
+            <View className="flex-row items-center gap-3">
+              <View className="w-11 h-11 rounded-lg items-center justify-center bg-primary-500/10 dark:bg-primary-400/10">
                 <Heart size={24} color={theme.colors.primary} />
               </View>
-              <View style={styles.info}>
-                <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
+              <View className="flex-1 gap-0.5">
+                <Text className="text-base leading-[22px] font-medium text-gray-900 dark:text-gray-50">
                   {item.name}
                 </Text>
                 {item.description && (
                   <Text
                     numberOfLines={2}
-                    style={[typography.caption, { color: theme.colors.textSecondary }]}
+                    className="text-[13px] leading-[18px] text-gray-500 dark:text-gray-400"
                   >
                     {item.description}
                   </Text>
@@ -76,30 +69,3 @@ export default function AidScreen() {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  card: {
-    padding: spacing.lg,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  icon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  info: {
-    flex: 1,
-    gap: 2,
-  },
-});

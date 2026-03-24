@@ -1,7 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { View, StyleSheet, type ViewStyle } from 'react-native';
-import { useTheme } from '@/lib/theme';
-import { radius, spacing, shadows } from '@/lib/theme';
+import { View, type ViewStyle } from 'react-native';
 
 interface CardProps {
   children: ReactNode;
@@ -11,33 +9,12 @@ interface CardProps {
 }
 
 export function Card({ children, style, padded = true, elevated = false }: CardProps) {
-  const theme = useTheme();
-
   return (
     <View
-      style={[
-        styles.base,
-        {
-          backgroundColor: theme.colors.background,
-          borderColor: theme.colors.border,
-        },
-        padded && styles.padded,
-        elevated && shadows.sm,
-        style,
-      ]}
+      className={`border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-xl overflow-hidden ${padded ? 'p-4' : ''} ${elevated ? 'shadow-sm' : ''}`}
+      style={style}
     >
       {children}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  base: {
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-  },
-  padded: {
-    padding: spacing.lg,
-  },
-});

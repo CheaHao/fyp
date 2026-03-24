@@ -5,7 +5,6 @@ import {
   ScrollView,
   FlatList,
   TouchableOpacity,
-  StyleSheet,
   RefreshControl,
   Image,
   Dimensions,
@@ -18,7 +17,7 @@ const CAROUSEL_HORIZONTAL_PADDING = (SCREEN_WIDTH - CARD_WIDTH) / 2;
 import { useRouter } from 'expo-router';
 import { Bell } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme, typography, spacing, radius } from '@/lib/theme';
+import { useTheme, spacing } from '@/lib/theme';
 import { useCategories } from '@/hooks/use-categories';
 import { useSpending } from '@/hooks/use-spending';
 import { useFeaturedProducts } from '@/hooks/use-search';
@@ -61,11 +60,12 @@ function CarouselDots({
   color: string;
 }) {
   return (
-    <View style={styles.dotsContainer}>
+    <View className="flex-row justify-center items-center mt-2 gap-1">
       {Array.from({ length: count }).map((_, i) => (
         <View
           key={i}
-          style={[styles.dot, { backgroundColor: i === activeIndex ? color : color + '30' }]}
+          className="w-[7px] h-[7px] rounded-full"
+          style={{ backgroundColor: i === activeIndex ? color : color + '30' }}
         />
       ))}
     </View>
@@ -73,18 +73,15 @@ function CarouselDots({
 }
 
 function CategoryItem({ item, onPress }: { item: Category; onPress: () => void }) {
-  const theme = useTheme();
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.7} style={styles.categoryItem}>
+    <TouchableOpacity onPress={onPress} activeOpacity={0.7} style={{ width: CATEGORY_CELL_SIZE }}>
       <View
-        style={[
-          styles.categoryCell,
-          { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-        ]}
+        className="rounded-xl border items-center justify-center px-2 bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700"
+        style={{ height: CATEGORY_CELL_SIZE }}
       >
         <Text
           numberOfLines={2}
-          style={[typography.caption, { color: theme.colors.text, textAlign: 'center' }]}
+          className="text-[13px] leading-[18px] text-gray-900 dark:text-gray-50 text-center"
         >
           {item.categoryName}
         </Text>
@@ -127,9 +124,9 @@ function getProductEmoji(name: string): string {
 
 function LoadingCategories() {
   return (
-    <View style={styles.categoryGrid}>
+    <View className="flex-row flex-wrap justify-start gap-2">
       {[1, 2, 3, 4, 5, 6].map((i) => (
-        <View key={i} style={styles.categoryItem}>
+        <View key={i} style={{ width: CATEGORY_CELL_SIZE }}>
           <Skeleton width={CATEGORY_CELL_SIZE} height={CATEGORY_CELL_SIZE} borderRadius={12} />
         </View>
       ))}
@@ -249,7 +246,7 @@ export default function HomeScreen() {
         onPress={() => {
           if (item.productId) router.push(`/product/${item.productId}`);
         }}
-        style={styles.carouselCardOuter}
+        style={{ width: CARD_WIDTH }}
       >
         <ProductCard
           cardWidth={CARD_WIDTH}
@@ -262,39 +259,33 @@ export default function HomeScreen() {
         />
       </TouchableOpacity>
     ),
-    [theme, router],
+    [router],
   );
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
+    <View className="flex-1 bg-white dark:bg-slate-950">
       {/* Top Navigation Bar */}
       <View
-        style={[
-          styles.navBar,
-          {
-            paddingTop: insets.top + spacing.sm,
-            backgroundColor: theme.colors.background,
-            borderBottomColor: theme.colors.border,
-          },
-        ]}
+        className="flex-row items-center justify-between px-6 pb-3 border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+        style={{ paddingTop: insets.top + 8 }}
       >
-        <Image source={logo} style={styles.logo} resizeMode="contain" />
+        <Image source={logo} className="w-[150px] h-[44px]" resizeMode="contain" />
         <TouchableOpacity
           onPress={() => router.push('/notifications')}
           hitSlop={8}
-          style={[styles.notifButton, { backgroundColor: theme.colors.surface }]}
+          className="w-10 h-10 rounded-full items-center justify-center bg-gray-50 dark:bg-slate-800"
         >
           <Bell size={22} color={theme.colors.text} />
         </TouchableOpacity>
       </View>
 
       <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.scrollContent}
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: 48 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Search Bar */}
-        <View style={styles.searchContainer}>
+        <View className="px-6 pt-4 mb-3">
           <TouchableOpacity activeOpacity={0.7} onPress={handleSearch}>
             <View pointerEvents="none">
               <SearchBar value="" onChangeText={() => {}} placeholder="Search products..." />
@@ -303,17 +294,8 @@ export default function HomeScreen() {
         </View>
 
         {/* Recently Bought — Carousel */}
-        <View style={styles.carouselSection}>
-          <Text
-            style={[
-              typography.h3,
-              {
-                color: theme.colors.text,
-                marginBottom: spacing.lg,
-                paddingHorizontal: spacing['2xl'],
-              },
-            ]}
-          >
+        <View className="mt-5">
+          <Text className="text-lg leading-6 font-semibold text-gray-900 dark:text-gray-50 mb-4 px-6">
             Recently Bought
           </Text>
           <FlatList
@@ -326,7 +308,10 @@ export default function HomeScreen() {
             snapToInterval={CARD_WIDTH + CARD_GAP}
             decelerationRate="fast"
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.carouselContent}
+            contentContainerStyle={{
+              paddingHorizontal: CAROUSEL_HORIZONTAL_PADDING,
+              gap: CARD_GAP,
+            }}
             onViewableItemsChanged={onViewableItemsChanged}
             viewabilityConfig={viewabilityConfig}
             onScrollBeginDrag={() => {
@@ -341,14 +326,14 @@ export default function HomeScreen() {
         </View>
 
         {/* Categories */}
-        <View style={styles.categoriesSection}>
-          <Text style={[typography.h3, { color: theme.colors.text, marginBottom: spacing.lg }]}>
+        <View className="px-6 mt-8">
+          <Text className="text-lg leading-6 font-semibold text-gray-900 dark:text-gray-50 mb-4">
             Categories
           </Text>
           {categoriesLoading ? (
             <LoadingCategories />
           ) : (
-            <View style={styles.categoryGrid}>
+            <View className="flex-row flex-wrap justify-start gap-2">
               {categories.map((cat) => (
                 <CategoryItem
                   key={cat.categoryId}
@@ -363,81 +348,3 @@ export default function HomeScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing['2xl'],
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-  },
-  logo: {
-    width: 150,
-    height: 44,
-  },
-  notifButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scrollContent: {
-    paddingBottom: spacing['4xl'],
-  },
-  searchContainer: {
-    paddingHorizontal: spacing['2xl'],
-    paddingTop: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  section: {
-    paddingHorizontal: spacing['2xl'],
-    marginTop: spacing.lg,
-  },
-  categoriesSection: {
-    paddingHorizontal: spacing['2xl'],
-    marginTop: spacing['3xl'],
-  },
-  carouselSection: {
-    marginTop: spacing.xl,
-  },
-  carouselContent: {
-    paddingHorizontal: CAROUSEL_HORIZONTAL_PADDING,
-    gap: CARD_GAP,
-  },
-  carouselCardOuter: {
-    width: CARD_WIDTH,
-  },
-  dotsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    gap: spacing.xs,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-start',
-    gap: spacing.sm,
-  },
-  categoryItem: {
-    width: (SCREEN_WIDTH - spacing['2xl'] * 2 - spacing.sm * 2) / 3,
-  },
-  categoryCell: {
-    height: CATEGORY_CELL_SIZE,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-});

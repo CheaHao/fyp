@@ -1,7 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { useTheme } from '@/lib/theme';
-import { typography, spacing } from '@/lib/theme';
+import { View, Text } from 'react-native';
 
 interface EmptyStateProps {
   icon?: React.ReactNode;
@@ -11,44 +9,18 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
-  const theme = useTheme();
-
   return (
-    <View style={styles.container}>
-      {icon && <View style={styles.icon}>{icon}</View>}
-      <Text style={[typography.h3, { color: theme.colors.text, textAlign: 'center' }]}>
+    <View className="flex-1 items-center justify-center p-8">
+      {icon && <View className="mb-4">{icon}</View>}
+      <Text className="text-lg leading-6 font-semibold text-gray-900 dark:text-gray-50 text-center">
         {title}
       </Text>
       {description && (
-        <Text
-          style={[
-            typography.body,
-            {
-              color: theme.colors.textSecondary,
-              textAlign: 'center',
-              marginTop: spacing.sm,
-            },
-          ]}
-        >
+        <Text className="text-base leading-[22px] text-gray-500 dark:text-gray-400 text-center mt-2">
           {description}
         </Text>
       )}
-      {action && <View style={styles.action}>{action}</View>}
+      {action && <View className="mt-5">{action}</View>}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing['3xl'],
-  },
-  icon: {
-    marginBottom: spacing.lg,
-  },
-  action: {
-    marginTop: spacing.xl,
-  },
-});

@@ -1,7 +1,5 @@
 import React from 'react';
 import { TouchableOpacity, type ViewStyle } from 'react-native';
-import { useTheme } from '@/lib/theme';
-import { radius } from '@/lib/theme';
 
 interface IconButtonProps {
   icon: React.ReactNode;
@@ -11,6 +9,12 @@ interface IconButtonProps {
   style?: ViewStyle;
 }
 
+const variantClasses = {
+  default: 'bg-transparent',
+  surface: 'bg-gray-50 dark:bg-slate-800',
+  primary: 'bg-primary-500/[0.15] dark:bg-primary-400/[0.15]',
+};
+
 export function IconButton({
   icon,
   onPress,
@@ -18,31 +22,13 @@ export function IconButton({
   variant = 'default',
   style,
 }: IconButtonProps) {
-  const theme = useTheme();
-
-  const bg =
-    variant === 'primary'
-      ? theme.colors.primary + '15'
-      : variant === 'surface'
-        ? theme.colors.surface
-        : 'transparent';
-
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.7}
       hitSlop={8}
-      style={[
-        {
-          width: size,
-          height: size,
-          borderRadius: radius.md,
-          backgroundColor: bg,
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        style,
-      ]}
+      className={`rounded-lg items-center justify-center ${variantClasses[variant]}`}
+      style={[{ width: size, height: size }, style]}
     >
       {icon}
     </TouchableOpacity>

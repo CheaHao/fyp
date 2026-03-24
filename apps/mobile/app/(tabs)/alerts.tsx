@@ -4,14 +4,13 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  StyleSheet,
   ActivityIndicator,
   RefreshControl,
   Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Bell, Plus, ChevronRight, BellOff } from 'lucide-react-native';
-import { useTheme, typography, spacing, radius } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { useAlertRules, useUpdateAlertRule, useDeleteAlertRule } from '@/hooks/use-alerts';
 import { Card, Badge, EmptyState, Button } from '@/components/ui';
 import { formatPrice, formatDate } from '@/lib/utils';
@@ -34,16 +33,19 @@ function AlertRuleCard({
 
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
-      <Card style={styles.card}>
-        <View style={styles.cardTop}>
-          <View style={[styles.icon, { backgroundColor: theme.colors.primary + '10' }]}>
+      <Card style={{ padding: 16 }}>
+        <View className="flex-row items-center">
+          <View className="w-9 h-9 rounded-lg items-center justify-center mr-3 bg-primary-500/10 dark:bg-primary-400/10">
             <Bell size={18} color={theme.colors.primary} />
           </View>
-          <View style={styles.cardInfo}>
-            <Text numberOfLines={1} style={[typography.bodyMedium, { color: theme.colors.text }]}>
+          <View className="flex-1 mr-2">
+            <Text
+              numberOfLines={1}
+              className="text-base leading-[22px] font-medium text-gray-900 dark:text-gray-50"
+            >
               {item.product?.name || 'Product Alert'}
             </Text>
-            <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+            <Text className="text-[13px] leading-[18px] text-gray-500 dark:text-gray-400">
               {condLabel}
             </Text>
           </View>
@@ -57,8 +59,8 @@ function AlertRuleCard({
             thumbColor={item.isActive ? theme.colors.primary : theme.colors.textTertiary}
           />
         </View>
-        <View style={styles.cardBottom}>
-          <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
+        <View className="flex-row justify-between items-center mt-3 pt-2 border-t border-gray-200 dark:border-slate-700">
+          <Text className="text-xs leading-4 text-gray-400 dark:text-gray-500">
             Created {formatDate(item.createdAt)}
           </Text>
           <ChevronRight size={14} color={theme.colors.textTertiary} />
@@ -84,9 +86,9 @@ export default function AlertsScreen() {
   };
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
+    <View className="flex-1 bg-white dark:bg-slate-950">
       {isLoading ? (
-        <View style={styles.center}>
+        <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color={theme.colors.primary} />
         </View>
       ) : rules.length === 0 ? (
@@ -100,7 +102,7 @@ export default function AlertsScreen() {
         <FlatList
           data={rules}
           keyExtractor={(r) => r.alertRuleId}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={{ padding: 16, gap: 12 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           renderItem={({ item }) => (
             <AlertRuleCard
@@ -116,7 +118,7 @@ export default function AlertsScreen() {
 
       {rules.length > 0 && (
         <TouchableOpacity
-          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
+          className="absolute right-6 bottom-6 w-14 h-14 rounded-[28px] items-center justify-center bg-primary-500 dark:bg-primary-400 shadow-lg"
           onPress={() => router.push('/alerts/create')}
           activeOpacity={0.8}
         >
@@ -126,54 +128,3 @@ export default function AlertsScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  card: {
-    padding: spacing.lg,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  icon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  cardInfo: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  cardBottom: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.md,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  fab: {
-    position: 'absolute',
-    right: spacing['2xl'],
-    bottom: spacing['2xl'],
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-  },
-});

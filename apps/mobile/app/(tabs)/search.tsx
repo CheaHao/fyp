@@ -5,14 +5,13 @@ import {
   Image,
   FlatList,
   TouchableOpacity,
-  StyleSheet,
   ActivityIndicator,
   ScrollView,
   Dimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
-import { useTheme, typography, spacing, radius } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { useSearchProducts } from '@/hooks/use-search';
 import { useCategories } from '@/hooks/use-categories';
 import { useAidPrograms } from '@/hooks/use-aid';
@@ -21,8 +20,8 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/constants';
 import type { SearchResult } from '@/types';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const GRID_GAP = spacing.sm;
-const GRID_PADDING = spacing.lg;
+const GRID_GAP = 8;
+const GRID_PADDING = 16;
 const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP) / 2;
 
 export default function SearchScreen() {
@@ -64,7 +63,7 @@ export default function SearchScreen() {
       <TouchableOpacity
         onPress={() => router.push(`/product/${item.productId}`)}
         activeOpacity={0.7}
-        style={styles.gridItem}
+        style={{ width: CARD_WIDTH }}
       >
         <ProductCard
           cardWidth={CARD_WIDTH}
@@ -80,21 +79,19 @@ export default function SearchScreen() {
   );
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.searchHeader}>
-        <View style={styles.searchRow}>
-          <View style={styles.searchBarFlex}>
+    <View className="flex-1 bg-white dark:bg-slate-950">
+      <View className="p-4 gap-2">
+        <View className="flex-row items-center gap-2">
+          <View className="flex-1">
             <SearchBar value={query} onChangeText={handleQueryChange} autoFocus />
           </View>
           <TouchableOpacity
             onPress={() => setShowFilters((v) => !v)}
-            style={[
-              styles.filterToggle,
-              {
-                backgroundColor: showFilters ? theme.colors.primary : theme.colors.surface,
-                borderColor: showFilters ? theme.colors.primary : theme.colors.border,
-              },
-            ]}
+            className={`w-11 h-11 rounded-lg border items-center justify-center ${
+              showFilters
+                ? 'bg-primary-500 dark:bg-primary-400 border-primary-500 dark:border-primary-400'
+                : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700'
+            }`}
           >
             <SlidersHorizontal size={18} color={showFilters ? '#fff' : theme.colors.text} />
           </TouchableOpacity>
@@ -102,11 +99,11 @@ export default function SearchScreen() {
         {showFilters && (
           <>
             {/* Category filter */}
-            <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
+            <Text className="text-[13px] leading-[18px] font-medium text-gray-500 dark:text-gray-400">
               Category
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.chips}>
+              <View className="flex-row gap-2">
                 {categories.map((cat) => {
                   const active = selectedCategory === cat.categoryId;
                   return (
@@ -116,19 +113,16 @@ export default function SearchScreen() {
                       activeOpacity={0.7}
                     >
                       <View
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: active ? theme.colors.primary : theme.colors.surface,
-                            borderColor: active ? theme.colors.primary : theme.colors.border,
-                          },
-                        ]}
+                        className={`px-3 py-[6px] rounded-full border ${
+                          active
+                            ? 'bg-primary-500 dark:bg-primary-400 border-primary-500 dark:border-primary-400'
+                            : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700'
+                        }`}
                       >
                         <Text
-                          style={[
-                            typography.captionMedium,
-                            { color: active ? '#fff' : theme.colors.text },
-                          ]}
+                          className={`text-[13px] leading-[18px] font-medium ${
+                            active ? 'text-white' : 'text-gray-900 dark:text-gray-50'
+                          }`}
                         >
                           {cat.categoryName}
                         </Text>
@@ -140,11 +134,11 @@ export default function SearchScreen() {
             </ScrollView>
 
             {/* Aid program filter */}
-            <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
+            <Text className="text-[13px] leading-[18px] font-medium text-gray-500 dark:text-gray-400">
               Aid Program
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.chips}>
+              <View className="flex-row gap-2">
                 {aidPrograms.map((prog) => {
                   const active = selectedAidProgram === prog.aidProgramId;
                   return (
@@ -154,19 +148,16 @@ export default function SearchScreen() {
                       activeOpacity={0.7}
                     >
                       <View
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: active ? theme.colors.primary : theme.colors.surface,
-                            borderColor: active ? theme.colors.primary : theme.colors.border,
-                          },
-                        ]}
+                        className={`px-3 py-[6px] rounded-full border ${
+                          active
+                            ? 'bg-primary-500 dark:bg-primary-400 border-primary-500 dark:border-primary-400'
+                            : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700'
+                        }`}
                       >
                         <Text
-                          style={[
-                            typography.captionMedium,
-                            { color: active ? '#fff' : theme.colors.text },
-                          ]}
+                          className={`text-[13px] leading-[18px] font-medium ${
+                            active ? 'text-white' : 'text-gray-900 dark:text-gray-50'
+                          }`}
                         >
                           {prog.name}
                         </Text>
@@ -184,7 +175,7 @@ export default function SearchScreen() {
       {debouncedQuery.length < 2 && !selectedCategory && !selectedAidProgram ? (
         <EmptyState title="Search Products" description="Type to search or select a filter above" />
       ) : isLoading ? (
-        <View style={styles.center}>
+        <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color={theme.colors.primary} />
         </View>
       ) : results.length === 0 ? (
@@ -195,29 +186,23 @@ export default function SearchScreen() {
           keyExtractor={(item) => item.productId}
           renderItem={renderItem}
           numColumns={2}
-          columnWrapperStyle={styles.gridRow}
-          contentContainerStyle={styles.gridContent}
+          columnWrapperStyle={{ paddingHorizontal: GRID_PADDING, gap: GRID_GAP }}
+          contentContainerStyle={{ paddingBottom: 32, gap: GRID_GAP }}
           onEndReached={() => {
             if (hasNextPage) fetchNextPage();
           }}
           onEndReachedThreshold={0.5}
           ListHeaderComponent={
             <Text
-              style={[
-                typography.caption,
-                {
-                  color: theme.colors.textSecondary,
-                  paddingHorizontal: GRID_PADDING,
-                  paddingBottom: spacing.sm,
-                },
-              ]}
+              className="text-[13px] leading-[18px] text-gray-500 dark:text-gray-400 pb-2"
+              style={{ paddingHorizontal: GRID_PADDING }}
             >
               {data?.pages[0]?.total ?? 0} results
             </Text>
           }
           ListFooterComponent={
             isFetchingNextPage ? (
-              <ActivityIndicator style={{ padding: spacing.lg }} color={theme.colors.primary} />
+              <ActivityIndicator style={{ padding: 16 }} color={theme.colors.primary} />
             ) : null
           }
         />
@@ -225,53 +210,3 @@ export default function SearchScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  searchHeader: {
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  searchBarFlex: {
-    flex: 1,
-  },
-  filterToggle: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chips: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
-  gridRow: {
-    paddingHorizontal: GRID_PADDING,
-    gap: GRID_GAP,
-  },
-  gridContent: {
-    paddingBottom: spacing['3xl'],
-    gap: GRID_GAP,
-  },
-  gridItem: {
-    width: CARD_WIDTH,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

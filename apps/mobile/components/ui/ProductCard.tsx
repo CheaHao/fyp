@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { View, Text, Image } from 'react-native';
 import { Package, Heart } from 'lucide-react-native';
-import { useTheme, typography, spacing, radius, shadows } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { formatPrice } from '@/lib/utils';
 
 interface ProductCardProps {
@@ -27,35 +27,42 @@ export function ProductCard({
   const priceStr = price != null && price !== '' ? formatPrice(price) : null;
 
   return (
-    <View style={[styles.card, { backgroundColor: '#FFFFFF', shadowColor: theme.colors.text }]}>
+    <View className="rounded-2xl overflow-hidden border border-gray-200 bg-white shadow-md">
       {isAidEligible && (
-        <View style={[styles.aidBadge, { backgroundColor: '#E91E63' }]}>
+        <View className="absolute top-2 left-2 z-10 flex-row items-center gap-[3px] px-2 py-[3px] rounded-full bg-[#E91E63]">
           <Heart size={10} color="#fff" fill="#fff" />
-          <Text style={styles.aidBadgeText}>MyKasih</Text>
+          <Text className="text-white text-[10px] font-bold">MyKasih</Text>
         </View>
       )}
-      <View style={[styles.imageArea, { backgroundColor: '#FFFFFF', height: cardWidth * 0.85 }]}>
+      <View
+        className="w-full items-center justify-center bg-white"
+        style={{ height: cardWidth * 0.85 }}
+      >
         {imageUrl ? (
-          <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" />
+          <Image source={{ uri: imageUrl }} className="w-[80%] h-[80%]" resizeMode="contain" />
         ) : emoji ? (
-          <Text style={styles.emoji}>{emoji}</Text>
+          <Text className="text-[56px]">{emoji}</Text>
         ) : (
           <Package size={36} color={theme.colors.primary + '40'} />
         )}
       </View>
-      <View style={styles.cardInfo}>
+      <View className="px-3 py-2 gap-[2px] bg-[#F8F9FA]">
         {categoryName ? (
-          <Text numberOfLines={1} style={[typography.small, { color: theme.colors.textTertiary }]}>
+          <Text
+            numberOfLines={1}
+            className="text-[11px] leading-[14px] text-gray-400 dark:text-gray-500"
+          >
             {categoryName}
           </Text>
         ) : null}
-        <Text numberOfLines={2} style={[typography.caption, { color: theme.colors.text }]}>
+        <Text
+          numberOfLines={2}
+          className="text-[13px] leading-[18px] text-gray-900 dark:text-gray-50"
+        >
           {name}
         </Text>
         {priceStr ? (
-          <Text
-            style={[typography.priceSmall, { color: theme.colors.primary, marginTop: spacing.xs }]}
-          >
+          <Text className="text-base leading-[22px] font-bold text-primary-500 dark:text-primary-400 mt-1">
             {priceStr}
           </Text>
         ) : null}
@@ -63,48 +70,3 @@ export function ProductCard({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.xl,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    ...shadows.md,
-  },
-  aidBadge: {
-    position: 'absolute',
-    top: spacing.sm,
-    left: spacing.sm,
-    zIndex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-  },
-  aidBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  imageArea: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  productImage: {
-    width: '80%',
-    height: '80%',
-  },
-  emoji: {
-    fontSize: 56,
-  },
-  cardInfo: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: 2,
-    backgroundColor: '#F8F9FA',
-  },
-});
