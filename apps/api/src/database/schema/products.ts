@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, boolean, timestamp, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, text, boolean, timestamp, index } from 'drizzle-orm/pg-core';
 import { tsvector } from './custom-types';
 
 // ─── Categories ─────────────────────────────────────────────────────────────//
@@ -33,6 +33,7 @@ export const products = pgTable(
     //   2. SARA eligibility lookup via MyKasih API
     // Partial index idx_products_barcode created in migration 0009.
     barcode: varchar('barcode', { length: 50 }),
+    imageUrl: text('image_url'),
     searchVector: tsvector('search_vector'),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

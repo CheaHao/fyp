@@ -66,6 +66,10 @@ export class CreateProductDto {
   @IsOptional()
   @MaxLength(50)
   unitSize?: string;
+
+  @IsString()
+  @IsOptional()
+  imageUrl?: string;
 }
 
 export class UpdateProductDto {
@@ -92,6 +96,10 @@ export class UpdateProductDto {
   @IsOptional()
   @MaxLength(50)
   unitSize?: string;
+
+  @IsString()
+  @IsOptional()
+  imageUrl?: string;
 
   @IsBoolean()
   @IsOptional()
@@ -122,6 +130,7 @@ export class ProductResponseDto {
   unitSize!: string | null;
   /** Barcode propagated from product_listings; null if never scraped from a retailer with barcodes. */
   barcode!: string | null;
+  imageUrl!: string | null;
   isActive!: boolean;
   createdAt!: Date;
   updatedAt!: Date;

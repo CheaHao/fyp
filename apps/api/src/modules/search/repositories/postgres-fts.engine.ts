@@ -11,37 +11,38 @@ export class PostgresFtsEngine implements ISearchEngine {
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
   async searchProducts(options: SearchOptions): Promise<SearchResult<SearchProductItem>> {
-    const { query, categoryId, supermarketId, minPrice, maxPrice, sortBy, page, limit } = options;
+    const {
+      query,
+      categoryId,
+      supermarketId,
+      aidProgramId,
+      minPrice,
+      maxPrice,
+      sortBy,
+      page,
+      limit,
+    } = options;
     const offset = (page - 1) * limit;
 
-    // Build dynamic WHERE conditions
-    const conditions: string[] = ["p.search_vector @@ plainto_tsquery('english', ${query})"];
-    const params: Record<string, unknown> = { query };
-
-    // We'll build the full query using raw SQL via Drizzle sql template
-    // since FTS requires features not available in Drizzle's query builder
-
-    const orderClause = this.buildOrderClause(sortBy);
-
-    // Build filter fragments
-    let filterSql = '';
-    if (categoryId) {
-      filterSql += ` AND p.category_id = '${categoryId}'`;
-    }
-    if (supermarketId) {
-      filterSql += ` AND pl.supermarket_id = '${supermarketId}'`;
-    }
-    if (minPrice !== undefined) {
-      filterSql += ` AND cp.price >= ${minPrice}`;
-    }
-    if (maxPrice !== undefined) {
-      filterSql += ` AND cp.price <= ${maxPrice}`;
-    }
-
-    // Price/retailer filter requires a HAVING or subquery approach
-    // We use a CTE-based approach for clarity and correctness
-    const hasRetailerFilter = !!supermarketId;
+    const hasQuery = query.length > 0;
     const hasPriceFilter = minPrice !== undefined || maxPrice !== undefined;
+
+    const orderClause = this.buildOrderClause(sortBy, hasQuery);
+
+    // FTS clause: when query is provided, use full-text search; otherwise match all active products
+    const ftsWhereClause = hasQuery
+      ? `p.search_vector @@ plainto_tsquery('english', '${this.escapeString(query)}')`
+      : 'TRUE';
+    const rankExpr = hasQuery
+      ? `ts_rank(p.search_vector, plainto_tsquery('english', '${this.escapeString(query)}'))`
+      : '1';
+
+    // Aid program filter: INNER JOIN to restrict to eligible products
+    const aidJoin = aidProgramId
+      ? `INNER JOIN aid_product_eligibility ape ON ape.product_id = p.product_id
+           AND ape.aid_program_id = '${this.escapeString(aidProgramId)}'
+           AND ape.eligible = true`
+      : '';
 
     const dataRows = await this.db.execute<SearchProductItem>(
       sql.raw(`
@@ -52,13 +53,19 @@ export class PostgresFtsEngine implements ISearchEngine {
           p.brand,
           p.unit_label AS "unitLabel",
           p.unit_size AS "unitSize",
+          p.image_url AS "imageUrl",
           p.category_id AS "categoryId",
           c.category_name AS "categoryName",
           p.is_active AS "isActive",
-          ts_rank(p.search_vector, plainto_tsquery('english', '${this.escapeString(query)}')) AS rank
+          CASE WHEN EXISTS (
+            SELECT 1 FROM aid_product_eligibility ape2
+            WHERE ape2.product_id = p.product_id AND ape2.eligible = true
+          ) THEN true ELSE false END AS "isAidEligible",
+          ${rankExpr} AS rank
         FROM products p
         LEFT JOIN categories c ON c.category_id = p.category_id
-        WHERE p.search_vector @@ plainto_tsquery('english', '${this.escapeString(query)}')
+        ${aidJoin}
+        WHERE ${ftsWhereClause}
           AND p.is_active = true
           ${categoryId ? `AND p.category_id = '${this.escapeString(categoryId)}'` : ''}
       ),
@@ -80,13 +87,13 @@ export class PostgresFtsEngine implements ISearchEngine {
         LEFT JOIN current_prices cp ON cp.product_listing_id = pl.product_listing_id
         ${supermarketId ? `WHERE pl.supermarket_id = '${this.escapeString(supermarketId)}'` : ''}
         GROUP BY mp."productId", mp.name, mp.brand, mp."unitLabel", mp."unitSize",
-                 mp."categoryId", mp."categoryName", mp."isActive", mp.rank
+                 mp."imageUrl", mp."categoryId", mp."categoryName", mp."isActive", mp."isAidEligible", mp.rank
         ${hasPriceFilter ? `HAVING 1=1 ${minPrice !== undefined ? `AND MIN(cp.price::numeric) >= ${Number(minPrice)}` : ''} ${maxPrice !== undefined ? `AND MIN(cp.price::numeric) <= ${Number(maxPrice)}` : ''}` : ''}
       )
       SELECT
-        "productId", name, brand, "unitLabel", "unitSize",
+        "productId", name, brand, "unitLabel", "unitSize", "imageUrl",
         "categoryId", "categoryName",
-        "cheapestPrice", "cheapestRetailer", "retailerCount", "isActive"
+        "cheapestPrice", "cheapestRetailer", "retailerCount", "isAidEligible", "isActive"
       FROM product_prices
       ORDER BY ${orderClause}
       LIMIT ${limit} OFFSET ${offset}
@@ -94,14 +101,21 @@ export class PostgresFtsEngine implements ISearchEngine {
     );
 
     // Count query
+    const aidJoinCount = aidProgramId
+      ? `INNER JOIN aid_product_eligibility ape ON ape.product_id = p.product_id
+           AND ape.aid_program_id = '${this.escapeString(aidProgramId)}'
+           AND ape.eligible = true`
+      : '';
+
     const countRows = await this.db.execute<{ total: string }>(
       sql.raw(`
       WITH matched_products AS (
         SELECT p.product_id
         FROM products p
+        ${aidJoinCount}
         LEFT JOIN product_listings pl ON pl.product_id = p.product_id AND pl.is_active = true
         LEFT JOIN current_prices cp ON cp.product_listing_id = pl.product_listing_id
-        WHERE p.search_vector @@ plainto_tsquery('english', '${this.escapeString(query)}')
+        WHERE ${ftsWhereClause}
           AND p.is_active = true
           ${categoryId ? `AND p.category_id = '${this.escapeString(categoryId)}'` : ''}
           ${supermarketId ? `AND pl.supermarket_id = '${this.escapeString(supermarketId)}'` : ''}
@@ -125,6 +139,7 @@ export class PostgresFtsEngine implements ISearchEngine {
         brand: row.brand ? String(row.brand) : null,
         unitLabel: row.unitLabel ? String(row.unitLabel) : null,
         unitSize: row.unitSize ? String(row.unitSize) : null,
+        imageUrl: row.imageUrl ? String(row.imageUrl) : null,
         categoryId: row.categoryId ? String(row.categoryId) : null,
         categoryName: row.categoryName ? String(row.categoryName) : null,
         cheapestPrice:
@@ -133,6 +148,7 @@ export class PostgresFtsEngine implements ISearchEngine {
             : null,
         cheapestRetailer: row.cheapestRetailer ? String(row.cheapestRetailer) : null,
         retailerCount: Number(row.retailerCount ?? 0),
+        isAidEligible: Boolean(row.isAidEligible),
         isActive: Boolean(row.isActive),
       })),
       total: Number(total),
@@ -149,7 +165,7 @@ export class PostgresFtsEngine implements ISearchEngine {
     // No-op for PostgreSQL FTS — deletion cascades automatically
   }
 
-  private buildOrderClause(sortBy: SearchSortBy): string {
+  private buildOrderClause(sortBy: SearchSortBy, hasQuery = true): string {
     switch (sortBy) {
       case SearchSortBy.PRICE_ASC:
         return '"cheapestPrice" ASC NULLS LAST';
@@ -161,7 +177,7 @@ export class PostgresFtsEngine implements ISearchEngine {
         return 'name DESC';
       case SearchSortBy.RELEVANCE:
       default:
-        return 'rank DESC';
+        return hasQuery ? 'rank DESC' : 'name ASC';
     }
   }
 

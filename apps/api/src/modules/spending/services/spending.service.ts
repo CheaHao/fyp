@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { SpendingTransactionsRepository, SpendingItemsRepository } from '../repositories';
 import {
   CreateSpendingTransactionDto,
@@ -12,6 +7,7 @@ import {
   SpendingItemResponseDto,
 } from '../dto';
 import { SpendingTransaction, SpendingItem } from '../interfaces';
+import { SpendingItemWithProduct } from '../repositories/spending-items.repository';
 
 @Injectable()
 export class SpendingService {
@@ -49,7 +45,10 @@ export class SpendingService {
       `Transaction created: ${transaction.spendingTransactionId} with ${items.length} items`,
     );
 
-    return this.toResponseDto(transaction, items);
+    const itemsWithProducts = await this.itemsRepo.findByTransactionId(
+      transaction.spendingTransactionId,
+    );
+    return this.toResponseDto(transaction, itemsWithProducts);
   }
 
   async findById(
@@ -136,7 +135,7 @@ export class SpendingService {
 
   private toResponseDto(
     transaction: SpendingTransaction,
-    items: SpendingItem[],
+    items: SpendingItemWithProduct[],
   ): SpendingTransactionResponseDto {
     return {
       spendingTransactionId: transaction.spendingTransactionId,
@@ -151,7 +150,7 @@ export class SpendingService {
     };
   }
 
-  private toItemResponseDto(item: SpendingItem): SpendingItemResponseDto {
+  private toItemResponseDto(item: SpendingItemWithProduct): SpendingItemResponseDto {
     return {
       spendingItemId: item.spendingItemId,
       spendingTransactionId: item.spendingTransactionId,
@@ -159,6 +158,7 @@ export class SpendingService {
       quantity: Number(item.quantity),
       unitPrice: Number(item.unitPrice),
       lineTotal: Number(item.lineTotal),
+      product: item.product ?? null,
     };
   }
 }

@@ -22,6 +22,8 @@ describe('SearchController', () => {
         cheapestRetailer: '99 Speedmart',
         retailerCount: 3,
         isActive: true,
+        imageUrl: null,
+        isAidEligible: false,
       },
     ],
     total: 1,

@@ -45,6 +45,12 @@ export class SpendingItemResponseDto {
   quantity!: number;
   unitPrice!: number;
   lineTotal!: number;
+  product!: {
+    name: string;
+    imageUrl: string | null;
+    categoryName: string | null;
+    isAidEligible: boolean;
+  } | null;
 }
 
 // ─── Spending Transaction DTOs ──────────────────────────────────────────────

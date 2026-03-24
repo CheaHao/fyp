@@ -1,13 +1,4 @@
-import {
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  IsUUID,
-  IsNumber,
-  IsEnum,
-  Min,
-  MinLength,
-} from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsNumber, IsEnum, Min, MinLength } from 'class-validator';
 import { Type } from 'class-transformer';
 import { SearchSortBy } from '@valuetrack/shared-types';
 
@@ -15,9 +6,9 @@ import { SearchSortBy } from '@valuetrack/shared-types';
 
 export class SearchQueryDto {
   @IsString()
-  @IsNotEmpty()
   @MinLength(1)
-  q!: string;
+  @IsOptional()
+  q?: string;
 
   @IsUUID()
   @IsOptional()
@@ -26,6 +17,10 @@ export class SearchQueryDto {
   @IsUUID()
   @IsOptional()
   supermarketId?: string;
+
+  @IsUUID()
+  @IsOptional()
+  aidProgramId?: string;
 
   @IsNumber()
   @IsOptional()
@@ -64,11 +59,13 @@ export class SearchProductResponseDto {
   brand!: string | null;
   unitLabel!: string | null;
   unitSize!: string | null;
+  imageUrl!: string | null;
   categoryId!: string | null;
   categoryName!: string | null;
   cheapestPrice!: number | null;
   cheapestRetailer!: string | null;
   retailerCount!: number;
+  isAidEligible!: boolean;
   isActive!: boolean;
 }
 

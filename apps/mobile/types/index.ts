@@ -37,6 +37,7 @@ export interface Product {
   unitLabel: string | null;
   unitSize: string | null;
   barcode: string | null;
+  imageUrl: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -147,13 +148,15 @@ export interface SearchResult {
   productId: string;
   name: string;
   brand: string | null;
+  imageUrl: string | null;
   categoryId: string | null;
   categoryName: string | null;
   unitLabel: string | null;
   unitSize: string | null;
-  cheapestPrice: string | null;
+  cheapestPrice: number | null;
   cheapestRetailer: string | null;
   retailerCount: number;
+  isAidEligible: boolean;
   isActive: boolean;
 }
 
@@ -256,7 +259,12 @@ export interface SpendingItem {
   quantity: number;
   unitPrice: string;
   lineTotal: string;
-  product?: Product;
+  product?: {
+    name: string;
+    imageUrl: string | null;
+    categoryName: string | null;
+    isAidEligible: boolean;
+  };
 }
 
 export interface CreateSpendingInput {

@@ -8,6 +8,7 @@ export interface SearchOptions {
   query: string;
   categoryId?: string;
   supermarketId?: string;
+  aidProgramId?: string;
   minPrice?: number;
   maxPrice?: number;
   sortBy: SearchSortBy;
@@ -22,11 +23,13 @@ export interface SearchProductItem {
   brand: string | null;
   unitLabel: string | null;
   unitSize: string | null;
+  imageUrl: string | null;
   categoryId: string | null;
   categoryName: string | null;
   cheapestPrice: number | null;
   cheapestRetailer: string | null;
   retailerCount: number;
+  isAidEligible: boolean;
   isActive: boolean;
 }
 

@@ -28,9 +28,10 @@ export class SearchService {
 
   async search(dto: SearchQueryDto): Promise<SearchResult<SearchProductItem>> {
     const options: SearchOptions = {
-      query: dto.q.trim(),
+      query: (dto.q ?? '').trim(),
       categoryId: dto.categoryId,
       supermarketId: dto.supermarketId,
+      aidProgramId: dto.aidProgramId,
       minPrice: dto.minPrice,
       maxPrice: dto.maxPrice,
       sortBy: dto.sort ?? SearchSortBy.RELEVANCE,

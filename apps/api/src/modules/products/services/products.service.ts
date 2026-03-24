@@ -177,6 +177,7 @@ export class ProductsService {
       unitLabel: product.unitLabel,
       unitSize: product.unitSize,
       barcode: product.barcode,
+      imageUrl: product.imageUrl,
       isActive: product.isActive,
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,

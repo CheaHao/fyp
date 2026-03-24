@@ -2,32 +2,48 @@ import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
+  Image,
   FlatList,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  ScrollView,
+  Dimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Package, SlidersHorizontal } from 'lucide-react-native';
+import { SlidersHorizontal } from 'lucide-react-native';
 import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import { useSearchProducts } from '@/hooks/use-search';
 import { useCategories } from '@/hooks/use-categories';
-import { SearchBar, Card, Badge, EmptyState } from '@/components/ui';
-import { formatPrice } from '@/lib/utils';
+import { useAidPrograms } from '@/hooks/use-aid';
+import { SearchBar, EmptyState, ProductCard } from '@/components/ui';
 import { SEARCH_DEBOUNCE_MS } from '@/lib/constants';
 import type { SearchResult } from '@/types';
+
+const SCREEN_WIDTH = Dimensions.get('window').width;
+const GRID_GAP = spacing.sm;
+const GRID_PADDING = spacing.lg;
+const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP) / 2;
 
 export default function SearchScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string }>();
+  const params = useLocalSearchParams<{
+    categoryId?: string;
+    categoryName?: string;
+    aidProgramId?: string;
+  }>();
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(params.categoryId || '');
+  const [selectedAidProgram, setSelectedAidProgram] = useState(params.aidProgramId || '');
+  const [showFilters, setShowFilters] = useState(true);
   const debounceRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const { data: categoriesData } = useCategories();
+  const { data: aidData } = useAidPrograms();
   const categories = categoriesData?.data ?? [];
+  const aidPrograms = aidData?.data ?? [];
 
   const handleQueryChange = useCallback((text: string) => {
     setQuery(text);
@@ -38,6 +54,7 @@ export default function SearchScreen() {
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useSearchProducts({
     q: debouncedQuery,
     categoryId: selectedCategory || undefined,
+    aidProgramId: selectedAidProgram || undefined,
   });
 
   const results = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
@@ -47,84 +64,125 @@ export default function SearchScreen() {
       <TouchableOpacity
         onPress={() => router.push(`/product/${item.productId}`)}
         activeOpacity={0.7}
+        style={styles.gridItem}
       >
-        <Card style={styles.resultCard}>
-          <View style={[styles.icon, { backgroundColor: theme.colors.primary + '10' }]}>
-            <Package size={20} color={theme.colors.primary} />
-          </View>
-          <View style={styles.resultInfo}>
-            <Text numberOfLines={2} style={[typography.bodyMedium, { color: theme.colors.text }]}>
-              {item.name}
-            </Text>
-            {item.categoryName && (
-              <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                {item.categoryName}
-              </Text>
-            )}
-          </View>
-          {item.cheapestPrice != null && (
-            <View style={styles.priceCol}>
-              <Text style={[typography.priceSmall, { color: theme.colors.primary }]}>
-                {formatPrice(item.cheapestPrice)}
-              </Text>
-              {item.retailerCount > 1 && (
-                <Text style={[typography.caption, { color: theme.colors.textTertiary }]}>
-                  {item.retailerCount} stores
-                </Text>
-              )}
-            </View>
-          )}
-        </Card>
+        <ProductCard
+          cardWidth={CARD_WIDTH}
+          imageUrl={item.imageUrl}
+          name={item.name}
+          categoryName={item.categoryName}
+          price={item.cheapestPrice}
+          isAidEligible={item.isAidEligible}
+        />
       </TouchableOpacity>
     ),
-    [theme, router],
+    [router],
   );
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
       <View style={styles.searchHeader}>
-        <SearchBar value={query} onChangeText={handleQueryChange} autoFocus />
-        {/* Category chips */}
-        <FlatList
-          data={categories}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-          keyExtractor={(c) => c.categoryId}
-          renderItem={({ item: cat }) => {
-            const active = selectedCategory === cat.categoryId;
-            return (
-              <TouchableOpacity
-                onPress={() => setSelectedCategory(active ? '' : cat.categoryId)}
-                activeOpacity={0.7}
-              >
-                <View
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? theme.colors.primary : theme.colors.surface,
-                      borderColor: active ? theme.colors.primary : theme.colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      typography.captionMedium,
-                      { color: active ? '#fff' : theme.colors.text },
-                    ]}
-                  >
-                    {cat.categoryName}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            );
-          }}
-        />
+        <View style={styles.searchRow}>
+          <View style={styles.searchBarFlex}>
+            <SearchBar value={query} onChangeText={handleQueryChange} autoFocus />
+          </View>
+          <TouchableOpacity
+            onPress={() => setShowFilters((v) => !v)}
+            style={[
+              styles.filterToggle,
+              {
+                backgroundColor: showFilters ? theme.colors.primary : theme.colors.surface,
+                borderColor: showFilters ? theme.colors.primary : theme.colors.border,
+              },
+            ]}
+          >
+            <SlidersHorizontal size={18} color={showFilters ? '#fff' : theme.colors.text} />
+          </TouchableOpacity>
+        </View>
+        {showFilters && (
+          <>
+            {/* Category filter */}
+            <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
+              Category
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.chips}>
+                {categories.map((cat) => {
+                  const active = selectedCategory === cat.categoryId;
+                  return (
+                    <TouchableOpacity
+                      key={cat.categoryId}
+                      onPress={() => setSelectedCategory(active ? '' : cat.categoryId)}
+                      activeOpacity={0.7}
+                    >
+                      <View
+                        style={[
+                          styles.chip,
+                          {
+                            backgroundColor: active ? theme.colors.primary : theme.colors.surface,
+                            borderColor: active ? theme.colors.primary : theme.colors.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            typography.captionMedium,
+                            { color: active ? '#fff' : theme.colors.text },
+                          ]}
+                        >
+                          {cat.categoryName}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+
+            {/* Aid program filter */}
+            <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
+              Aid Program
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.chips}>
+                {aidPrograms.map((prog) => {
+                  const active = selectedAidProgram === prog.aidProgramId;
+                  return (
+                    <TouchableOpacity
+                      key={prog.aidProgramId}
+                      onPress={() => setSelectedAidProgram(active ? '' : prog.aidProgramId)}
+                      activeOpacity={0.7}
+                    >
+                      <View
+                        style={[
+                          styles.chip,
+                          {
+                            backgroundColor: active ? theme.colors.primary : theme.colors.surface,
+                            borderColor: active ? theme.colors.primary : theme.colors.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            typography.captionMedium,
+                            { color: active ? '#fff' : theme.colors.text },
+                          ]}
+                        >
+                          {prog.name}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </>
+        )}
       </View>
 
       {/* Results */}
-      {debouncedQuery.length < 2 ? (
-        <EmptyState title="Search Products" description="Type at least 2 characters to search" />
+      {debouncedQuery.length < 2 && !selectedCategory && !selectedAidProgram ? (
+        <EmptyState title="Search Products" description="Type to search or select a filter above" />
       ) : isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
@@ -136,11 +194,27 @@ export default function SearchScreen() {
           data={results}
           keyExtractor={(item) => item.productId}
           renderItem={renderItem}
-          contentContainerStyle={styles.listContent}
+          numColumns={2}
+          columnWrapperStyle={styles.gridRow}
+          contentContainerStyle={styles.gridContent}
           onEndReached={() => {
             if (hasNextPage) fetchNextPage();
           }}
           onEndReachedThreshold={0.5}
+          ListHeaderComponent={
+            <Text
+              style={[
+                typography.caption,
+                {
+                  color: theme.colors.textSecondary,
+                  paddingHorizontal: GRID_PADDING,
+                  paddingBottom: spacing.sm,
+                },
+              ]}
+            >
+              {data?.pages[0]?.total ?? 0} results
+            </Text>
+          }
           ListFooterComponent={
             isFetchingNextPage ? (
               <ActivityIndicator style={{ padding: spacing.lg }} color={theme.colors.primary} />
@@ -156,9 +230,26 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   searchHeader: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.sm,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  searchBarFlex: {
+    flex: 1,
+  },
+  filterToggle: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chips: {
+    flexDirection: 'row',
     gap: spacing.sm,
   },
   chip: {
@@ -167,30 +258,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     borderWidth: 1,
   },
-  resultCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.sm,
+  gridRow: {
+    paddingHorizontal: GRID_PADDING,
+    gap: GRID_GAP,
   },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  resultInfo: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  priceCol: {
-    alignItems: 'flex-end',
-  },
-  listContent: {
+  gridContent: {
     paddingBottom: spacing['3xl'],
+    gap: GRID_GAP,
+  },
+  gridItem: {
+    width: CARD_WIDTH,
   },
   center: {
     flex: 1,
