@@ -1,17 +1,8 @@
 'use client';
 
-import { cloneElement, ReactElement, ReactNode, useState } from 'react';
+import { cloneElement, ReactElement, ReactNode } from 'react';
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { useConfirmDialog } from '@/components/admin/confirm-dialog-provider';
 
 interface ConfirmDialogProps {
   trigger: ReactNode;
@@ -19,7 +10,7 @@ interface ConfirmDialogProps {
   description: string;
   confirmLabel?: string;
   variant?: 'destructive' | 'default';
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 }
 
 export function ConfirmDialog({
@@ -30,39 +21,24 @@ export function ConfirmDialog({
   variant = 'destructive',
   onConfirm,
 }: ConfirmDialogProps) {
-  const [open, setOpen] = useState(false);
+  const { openConfirm } = useConfirmDialog();
 
-  const triggerWithHandler = cloneElement(trigger as ReactElement, {
+  const triggerElement = trigger as ReactElement<{ onClick?: (e: React.MouseEvent) => void }>;
+
+  const triggerWithHandler = cloneElement(triggerElement, {
     onClick: (e: React.MouseEvent) => {
+      triggerElement.props.onClick?.(e);
+      if (e.defaultPrevented) return;
       e.stopPropagation();
-      setOpen(true);
+      openConfirm({
+        title,
+        description,
+        confirmLabel,
+        variant,
+        onConfirm,
+      });
     },
   });
 
-  return (
-    <>
-      {triggerWithHandler}
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{title}</AlertDialogTitle>
-            <AlertDialogDescription>{description}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={onConfirm}
-              className={
-                variant === 'destructive'
-                  ? 'bg-destructive text-white hover:bg-destructive/90'
-                  : undefined
-              }
-            >
-              {confirmLabel}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
-  );
+  return triggerWithHandler;
 }

@@ -130,7 +130,7 @@ export default function CategoriesPage() {
                 </DropdownMenuItem>
                 <ConfirmDialog
                   trigger={
-                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                    <DropdownMenuItem>
                       <Trash2 className="mr-2 size-4" />
                       Delete
                     </DropdownMenuItem>

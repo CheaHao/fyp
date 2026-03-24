@@ -7,6 +7,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/admin/app-sidebar';
 import { AdminHeader } from '@/components/admin/admin-header';
+import { ConfirmDialogProvider } from '@/components/admin/confirm-dialog-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -36,12 +37,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <AdminHeader />
-        <main className="flex-1 overflow-auto p-6">{children}</main>
-      </SidebarInset>
-    </SidebarProvider>
+    <ConfirmDialogProvider>
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <AdminHeader />
+          <main className="flex-1 overflow-auto p-6">{children}</main>
+        </SidebarInset>
+      </SidebarProvider>
+    </ConfirmDialogProvider>
   );
 }

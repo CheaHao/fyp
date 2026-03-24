@@ -2,20 +2,19 @@ import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
-  Image,
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
-  ScrollView,
   Dimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme';
+import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import { useSearchProducts } from '@/hooks/use-search';
 import { useCategories } from '@/hooks/use-categories';
 import { useAidPrograms } from '@/hooks/use-aid';
 import { SearchBar, EmptyState, ProductCard } from '@/components/ui';
+import { SearchFilterPanel } from '@/components/search/SearchFilterPanel';
 import { SEARCH_DEBOUNCE_MS } from '@/lib/constants';
 import type { SearchResult } from '@/types';
 
@@ -36,13 +35,30 @@ export default function SearchScreen() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(params.categoryId || '');
   const [selectedAidProgram, setSelectedAidProgram] = useState(params.aidProgramId || '');
-  const [showFilters, setShowFilters] = useState(true);
+  const [filterOpen, setFilterOpen] = useState(false);
   const debounceRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const { data: categoriesData } = useCategories();
   const { data: aidData } = useAidPrograms();
   const categories = categoriesData?.data ?? [];
   const aidPrograms = aidData?.data ?? [];
+
+  const categoryMap = useMemo(
+    () => new Map(categories.map((category) => [category.categoryId, category.categoryName])),
+    [categories],
+  );
+  const aidProgramMap = useMemo(
+    () => new Map(aidPrograms.map((program) => [program.aidProgramId, program.name])),
+    [aidPrograms],
+  );
+
+  const activeFilterCount = Number(Boolean(selectedCategory)) + Number(Boolean(selectedAidProgram));
+  const selectedCategoryLabel = selectedCategory
+    ? categoryMap.get(selectedCategory) ?? 'Selected category'
+    : 'All categories';
+  const selectedAidProgramLabel = selectedAidProgram
+    ? aidProgramMap.get(selectedAidProgram) ?? 'Selected program'
+    : 'Any program';
 
   const handleQueryChange = useCallback((text: string) => {
     setQuery(text);
@@ -80,98 +96,52 @@ export default function SearchScreen() {
 
   return (
     <View className="flex-1 bg-white dark:bg-slate-950">
-      <View className="p-4 gap-2">
+      <View className="px-4 pt-4 pb-3 gap-3">
         <View className="flex-row items-center gap-2">
           <View className="flex-1">
             <SearchBar value={query} onChangeText={handleQueryChange} autoFocus />
           </View>
           <TouchableOpacity
-            onPress={() => setShowFilters((v) => !v)}
+            onPress={() => setFilterOpen(true)}
             className={`w-11 h-11 rounded-lg border items-center justify-center ${
-              showFilters
+              filterOpen
                 ? 'bg-primary-500 dark:bg-primary-400 border-primary-500 dark:border-primary-400'
                 : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700'
             }`}
           >
-            <SlidersHorizontal size={18} color={showFilters ? '#fff' : theme.colors.text} />
+            <SlidersHorizontal size={18} color={filterOpen ? '#fff' : theme.colors.text} />
           </TouchableOpacity>
         </View>
-        {showFilters && (
-          <>
-            {/* Category filter */}
-            <Text className="text-[13px] leading-[18px] font-medium text-gray-500 dark:text-gray-400">
-              Category
-            </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View className="flex-row gap-2">
-                {categories.map((cat) => {
-                  const active = selectedCategory === cat.categoryId;
-                  return (
-                    <TouchableOpacity
-                      key={cat.categoryId}
-                      onPress={() => setSelectedCategory(active ? '' : cat.categoryId)}
-                      activeOpacity={0.7}
-                    >
-                      <View
-                        className={`px-3 py-[6px] rounded-full border ${
-                          active
-                            ? 'bg-primary-500 dark:bg-primary-400 border-primary-500 dark:border-primary-400'
-                            : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700'
-                        }`}
-                      >
-                        <Text
-                          className={`text-[13px] leading-[18px] font-medium ${
-                            active ? 'text-white' : 'text-gray-900 dark:text-gray-50'
-                          }`}
-                        >
-                          {cat.categoryName}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
 
-            {/* Aid program filter */}
-            <Text className="text-[13px] leading-[18px] font-medium text-gray-500 dark:text-gray-400">
-              Aid Program
+        <View className="flex-row items-center justify-between">
+          <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+            {activeFilterCount > 0
+              ? `${activeFilterCount} active filter${activeFilterCount > 1 ? 's' : ''} · ${selectedCategoryLabel} · ${selectedAidProgramLabel}`
+              : 'No filters applied'}
+          </Text>
+          <TouchableOpacity onPress={() => setFilterOpen(true)}>
+            <Text style={[typography.small, { color: theme.colors.primary, fontWeight: '600' }]}>
+              Open filters
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View className="flex-row gap-2">
-                {aidPrograms.map((prog) => {
-                  const active = selectedAidProgram === prog.aidProgramId;
-                  return (
-                    <TouchableOpacity
-                      key={prog.aidProgramId}
-                      onPress={() => setSelectedAidProgram(active ? '' : prog.aidProgramId)}
-                      activeOpacity={0.7}
-                    >
-                      <View
-                        className={`px-3 py-[6px] rounded-full border ${
-                          active
-                            ? 'bg-primary-500 dark:bg-primary-400 border-primary-500 dark:border-primary-400'
-                            : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700'
-                        }`}
-                      >
-                        <Text
-                          className={`text-[13px] leading-[18px] font-medium ${
-                            active ? 'text-white' : 'text-gray-900 dark:text-gray-50'
-                          }`}
-                        >
-                          {prog.name}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
-          </>
-        )}
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* Results */}
+      <SearchFilterPanel
+        visible={filterOpen}
+        categories={categories}
+        aidPrograms={aidPrograms}
+        selectedCategory={selectedCategory}
+        selectedAidProgram={selectedAidProgram}
+        onSelectCategory={setSelectedCategory}
+        onSelectAidProgram={setSelectedAidProgram}
+        onClearAll={() => {
+          setSelectedCategory('');
+          setSelectedAidProgram('');
+        }}
+        onClose={() => setFilterOpen(false)}
+      />
+
       {debouncedQuery.length < 2 && !selectedCategory && !selectedAidProgram ? (
         <EmptyState title="Search Products" description="Type to search or select a filter above" />
       ) : isLoading ? (
@@ -210,3 +180,6 @@ export default function SearchScreen() {
     </View>
   );
 }
+
+const styles = {
+} as const;

@@ -91,8 +91,8 @@ export default function StoresPage() {
       supermarketId: store.supermarketId,
       name: store.name,
       address: store.address ?? '',
-      lat: store.lat ?? ('' as any),
-      lon: store.lon ?? ('' as any),
+      lat: store.lat ?? '',
+      lon: store.lon ?? '',
       openingHours: store.openingHours ?? '',
     });
     setDialogOpen(true);
@@ -190,7 +190,7 @@ export default function StoresPage() {
                 </DropdownMenuItem>
                 <ConfirmDialog
                   trigger={
-                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                    <DropdownMenuItem>
                       <Trash2 className="mr-2 size-4" />
                       Delete
                     </DropdownMenuItem>

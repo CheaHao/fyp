@@ -102,7 +102,7 @@ export default function UsersPage() {
             </DropdownMenuItem>
             <ConfirmDialog
               trigger={
-                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-red-600">
+                <DropdownMenuItem className="text-red-600">
                   <Trash2 className="mr-2 size-4" />
                   Delete
                 </DropdownMenuItem>

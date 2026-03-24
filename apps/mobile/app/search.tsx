@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  ScrollView,
   Dimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
@@ -17,6 +16,7 @@ import { useSearchProducts } from '@/hooks/use-search';
 import { useCategories } from '@/hooks/use-categories';
 import { useAidPrograms } from '@/hooks/use-aid';
 import { SearchBar, EmptyState } from '@/components/ui';
+import { SearchFilterPanel } from '@/components/search/SearchFilterPanel';
 import { formatPrice } from '@/lib/utils';
 import { SEARCH_DEBOUNCE_MS } from '@/lib/constants';
 import type { SearchResult } from '@/types';
@@ -38,13 +38,26 @@ export default function SearchScreen() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(params.categoryId || '');
   const [selectedAidProgram, setSelectedAidProgram] = useState(params.aidProgramId || '');
-  const [showFilters, setShowFilters] = useState(true);
+  const [filterOpen, setFilterOpen] = useState(false);
   const debounceRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const { data: categoriesData } = useCategories();
   const { data: aidData } = useAidPrograms();
   const categories = categoriesData?.data ?? [];
   const aidPrograms = aidData?.data ?? [];
+  const categoryMap = useMemo(
+    () => new Map(categories.map((category) => [category.categoryId, category.categoryName])),
+    [categories],
+  );
+  const aidProgramMap = useMemo(
+    () => new Map(aidPrograms.map((program) => [program.aidProgramId, program.name])),
+    [aidPrograms],
+  );
+  const selectedCategoryLabel = selectedCategory ? categoryMap.get(selectedCategory) ?? 'Selected category' : 'All categories';
+  const selectedAidProgramLabel = selectedAidProgram
+    ? aidProgramMap.get(selectedAidProgram) ?? 'Selected program'
+    : 'Any program';
+  const activeFilterCount = Number(Boolean(selectedCategory)) + Number(Boolean(selectedAidProgram));
 
   const handleQueryChange = useCallback((text: string) => {
     setQuery(text);
@@ -68,7 +81,7 @@ export default function SearchScreen() {
         style={styles.gridItem}
       >
         <View style={[styles.card, { backgroundColor: '#FFFFFF', shadowColor: theme.colors.text }]}>
-          {/* MyKasih badge */}FF
+          {/* MyKasih badge */}
           {item.isAidEligible && (
             <View style={[styles.aidBadge, { backgroundColor: '#E91E63' }]}>
               <Heart size={10} color="#fff" fill="#fff" />
@@ -127,98 +140,80 @@ export default function SearchScreen() {
               <SearchBar value={query} onChangeText={handleQueryChange} autoFocus />
             </View>
             <TouchableOpacity
-              onPress={() => setShowFilters((v) => !v)}
+              onPress={() => setFilterOpen(true)}
               style={[
                 styles.filterToggle,
                 {
-                  backgroundColor: showFilters ? theme.colors.primary : theme.colors.surface,
-                  borderColor: showFilters ? theme.colors.primary : theme.colors.border,
+                  backgroundColor: filterOpen ? theme.colors.primary : theme.colors.surface,
+                  borderColor: filterOpen ? theme.colors.primary : theme.colors.border,
                 },
               ]}
             >
-              <SlidersHorizontal size={18} color={showFilters ? '#fff' : theme.colors.text} />
+              <SlidersHorizontal size={18} color={filterOpen ? '#fff' : theme.colors.text} />
             </TouchableOpacity>
           </View>
-          {showFilters && (
-            <>
-              {/* Category filter */}
-              <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
-                Category
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={styles.chips}>
-                  {categories.map((cat) => {
-                    const active = selectedCategory === cat.categoryId;
-                    return (
-                      <TouchableOpacity
-                        key={cat.categoryId}
-                        onPress={() => setSelectedCategory(active ? '' : cat.categoryId)}
-                        activeOpacity={0.7}
-                      >
-                        <View
-                          style={[
-                            styles.chip,
-                            {
-                              backgroundColor: active ? theme.colors.primary : theme.colors.surface,
-                              borderColor: active ? theme.colors.primary : theme.colors.border,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              typography.captionMedium,
-                              { color: active ? '#fff' : theme.colors.text },
-                            ]}
-                          >
-                            {cat.categoryName}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </ScrollView>
+          <View
+            style={[
+              styles.summaryCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View style={styles.summaryTopRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                  Refine results
+                </Text>
+                <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                  {activeFilterCount > 0
+                    ? `${activeFilterCount} active filter${activeFilterCount > 1 ? 's' : ''}`
+                    : 'No filters applied yet'}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setFilterOpen(true)}
+                style={[styles.openButton, { backgroundColor: theme.colors.primary }]}
+              >
+                <Text style={styles.openButtonText}>Open filters</Text>
+              </TouchableOpacity>
+            </View>
 
-              {/* Aid program filter */}
-              <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
-                Aid Program
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={styles.chips}>
-                  {aidPrograms.map((prog) => {
-                    const active = selectedAidProgram === prog.aidProgramId;
-                    return (
-                      <TouchableOpacity
-                        key={prog.aidProgramId}
-                        onPress={() => setSelectedAidProgram(active ? '' : prog.aidProgramId)}
-                        activeOpacity={0.7}
-                      >
-                        <View
-                          style={[
-                            styles.chip,
-                            {
-                              backgroundColor: active ? theme.colors.primary : theme.colors.surface,
-                              borderColor: active ? theme.colors.primary : theme.colors.border,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              typography.captionMedium,
-                              { color: active ? '#fff' : theme.colors.text },
-                            ]}
-                          >
-                            {prog.name}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            </>
-          )}
+            <View style={styles.summaryChips}>
+              <View style={[styles.summaryChip, { backgroundColor: theme.colors.background }]}>
+                <Text style={[styles.summaryChipLabel, { color: theme.colors.textSecondary }]}>
+                  Category
+                </Text>
+                <Text numberOfLines={1} style={[styles.summaryChipValue, { color: theme.colors.text }]}>
+                  {selectedCategoryLabel}
+                </Text>
+              </View>
+              <View style={[styles.summaryChip, { backgroundColor: theme.colors.background }]}>
+                <Text style={[styles.summaryChipLabel, { color: theme.colors.textSecondary }]}>
+                  Aid
+                </Text>
+                <Text numberOfLines={1} style={[styles.summaryChipValue, { color: theme.colors.text }]}>
+                  {selectedAidProgramLabel}
+                </Text>
+              </View>
+            </View>
+          </View>
         </View>
+        <SearchFilterPanel
+          visible={filterOpen}
+          categories={categories}
+          aidPrograms={aidPrograms}
+          selectedCategory={selectedCategory}
+          selectedAidProgram={selectedAidProgram}
+          onSelectCategory={setSelectedCategory}
+          onSelectAidProgram={setSelectedAidProgram}
+          onClearAll={() => {
+            setSelectedCategory('');
+            setSelectedAidProgram('');
+          }}
+          onClose={() => setFilterOpen(false)}
+        />
 
         {/* Results */}
         {debouncedQuery.length < 2 && !selectedCategory && !selectedAidProgram ? (
@@ -292,15 +287,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chips: {
+  summaryCard: {
+    borderWidth: 1,
+    borderRadius: radius.xl,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  summaryTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  openButton: {
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+  },
+  openButtonText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  summaryChips: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  chip: {
+  summaryChip: {
+    flex: 1,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.full,
-    borderWidth: 1,
+    paddingVertical: spacing.sm,
+    gap: 2,
+  },
+  summaryChipLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+    lineHeight: 14,
+  },
+  summaryChipValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
   },
   gridRow: {
     paddingHorizontal: GRID_PADDING,
