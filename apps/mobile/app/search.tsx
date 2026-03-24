@@ -68,14 +68,13 @@ export default function SearchScreen() {
         style={styles.gridItem}
       >
         <View style={[styles.card, { backgroundColor: '#FFFFFF', shadowColor: theme.colors.text }]}>
-          {/* MyKasih badge */}
+          {/* MyKasih badge */}FF
           {item.isAidEligible && (
             <View style={[styles.aidBadge, { backgroundColor: '#E91E63' }]}>
               <Heart size={10} color="#fff" fill="#fff" />
               <Text style={styles.aidBadgeText}>MyKasih</Text>
             </View>
           )}
-
           {/* Product image */}
           <View style={[styles.imageArea, { backgroundColor: '#FFFFFF' }]}>
             {item.imageUrl ? (
@@ -88,7 +87,6 @@ export default function SearchScreen() {
               <Package size={36} color={theme.colors.primary + '40'} />
             )}
           </View>
-
           {/* Info */}
           <View style={styles.cardInfo}>
             {item.categoryName && (

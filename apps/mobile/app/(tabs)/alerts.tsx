@@ -7,11 +7,13 @@ import {
   ActivityIndicator,
   RefreshControl,
   Switch,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Bell, Plus, ChevronRight, BellOff } from 'lucide-react-native';
+import { Plus, ChevronRight, BellOff, Package } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useAlertRules, useUpdateAlertRule, useDeleteAlertRule } from '@/hooks/use-alerts';
+import { useProduct } from '@/hooks/use-products';
 import { Card, Badge, EmptyState, Button } from '@/components/ui';
 import { formatPrice, formatDate } from '@/lib/utils';
 import type { AlertRule } from '@/types';
@@ -26,24 +28,38 @@ function AlertRuleCard({
   onToggle: (value: boolean) => void;
 }) {
   const theme = useTheme();
+  const { data: product } = useProduct(item.productId);
   const condLabel =
     item.direction === 'below'
       ? `Below ${formatPrice(item.targetPrice)}`
       : `Above ${formatPrice(item.targetPrice)}`;
+  const productName = item.product?.name ?? product?.name ?? 'Product';
+  const productImage = item.product?.imageUrl ?? product?.imageUrl;
 
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
       <Card style={{ padding: 16 }}>
         <View className="flex-row items-center">
-          <View className="w-9 h-9 rounded-lg items-center justify-center mr-3 bg-primary-500/10 dark:bg-primary-400/10">
-            <Bell size={18} color={theme.colors.primary} />
+          <View
+            className="w-12 h-12 rounded-xl items-center justify-center mr-3 overflow-hidden"
+            style={{ backgroundColor: theme.colors.surface }}
+          >
+            {productImage ? (
+              <Image
+                source={{ uri: productImage }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
+              />
+            ) : (
+              <Package size={22} color={theme.colors.primary} />
+            )}
           </View>
           <View className="flex-1 mr-2">
             <Text
               numberOfLines={1}
               className="text-base leading-[22px] font-medium text-gray-900 dark:text-gray-50"
             >
-              {item.product?.name || 'Product Alert'}
+              {productName}
             </Text>
             <Text className="text-[13px] leading-[18px] text-gray-500 dark:text-gray-400">
               {condLabel}

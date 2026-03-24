@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,10 +8,12 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import { useTheme, typography, spacing, radius } from '@/lib/theme';
-import { useCreateAlertRule } from '@/hooks/use-alerts';
+import { useTheme, typography, spacing } from '@/lib/theme';
+import { useAlertRule, useCreateAlertRule, useUpdateAlertRule } from '@/hooks/use-alerts';
+import { useProduct } from '@/hooks/use-products';
 import { Button, Input, Card } from '@/components/ui';
 
 const DIRECTIONS = [
@@ -22,14 +24,27 @@ const DIRECTIONS = [
 export default function CreateAlertScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ productId?: string }>();
+  const params = useLocalSearchParams<{ id?: string; productId?: string }>();
+  const editingId = params.id;
   const createAlert = useCreateAlertRule();
+  const updateAlert = useUpdateAlertRule();
+  const { data: existingRule, isLoading: existingRuleLoading } = useAlertRule(editingId ?? '');
+  const resolvedProductId = existingRule?.productId ?? params.productId ?? '';
+  const { data: product } = useProduct(resolvedProductId);
 
   const [productId, setProductId] = useState(params.productId || '');
   const [direction, setDirection] = useState<'above' | 'below'>('below');
   const [targetPrice, setTargetPrice] = useState('');
+  const isEditing = !!editingId;
 
-  const handleCreate = async () => {
+  useEffect(() => {
+    if (!existingRule) return;
+    setProductId(existingRule.productId);
+    setDirection(existingRule.direction);
+    setTargetPrice(String(existingRule.targetPrice));
+  }, [existingRule]);
+
+  const handleSubmit = async () => {
     if (!productId.trim()) {
       Alert.alert('Error', 'Product ID is required');
       return;
@@ -40,32 +55,60 @@ export default function CreateAlertScreen() {
     }
 
     try {
-      await createAlert.mutateAsync({
-        productId: productId.trim(),
-        targetPrice: parseFloat(targetPrice),
-        direction,
-      });
+      if (isEditing && editingId) {
+        await updateAlert.mutateAsync({
+          id: editingId,
+          data: {
+            targetPrice: parseFloat(targetPrice),
+            direction,
+          },
+        });
+      } else {
+        await createAlert.mutateAsync({
+          productId: productId.trim(),
+          targetPrice: parseFloat(targetPrice),
+          direction,
+        });
+      }
       router.back();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to create alert');
+      Alert.alert('Error', err.message || `Failed to ${isEditing ? 'update' : 'create'} alert`);
     }
   };
 
+  if (isEditing && existingRuleLoading && !existingRule) {
+    return (
+      <View style={[styles.flex, styles.center, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+      </View>
+    );
+  }
+
   return (
     <>
-      <Stack.Screen options={{ title: 'Create Price Alert' }} />
+      <Stack.Screen options={{ title: isEditing ? 'Edit Price Alert' : 'Create Price Alert' }} />
       <KeyboardAvoidingView
         style={[styles.flex, { backgroundColor: theme.colors.background }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Input
-            label="Product ID"
-            value={productId}
-            onChangeText={setProductId}
-            placeholder="Enter product ID"
-            editable={!params.productId}
-          />
+          {resolvedProductId ? (
+            <Card style={styles.productCard}>
+              <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
+                Product
+              </Text>
+              <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
+                {product?.name ?? existingRule?.product?.name ?? productId}
+              </Text>
+            </Card>
+          ) : (
+            <Input
+              label="Product ID"
+              value={productId}
+              onChangeText={setProductId}
+              placeholder="Enter product ID"
+            />
+          )}
 
           <Text
             style={[
@@ -124,9 +167,9 @@ export default function CreateAlertScreen() {
           />
 
           <Button
-            title="Create Alert"
-            onPress={handleCreate}
-            loading={createAlert.isPending}
+            title={isEditing ? 'Save Changes' : 'Create Alert'}
+            onPress={handleSubmit}
+            loading={createAlert.isPending || updateAlert.isPending}
             fullWidth
             style={{ marginTop: spacing['2xl'] }}
           />
@@ -138,9 +181,14 @@ export default function CreateAlertScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center' },
   content: {
     padding: spacing['2xl'],
     gap: spacing.sm,
+  },
+  productCard: {
+    padding: spacing.md,
+    gap: spacing.xs,
   },
   conditionCard: {
     padding: spacing.md,
