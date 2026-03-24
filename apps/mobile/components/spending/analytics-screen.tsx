@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Modal,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,23 +13,24 @@ import {
 } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
-import { BarChart3, ChevronRight, Store } from 'lucide-react-native';
+import { BarChart3, ChevronRight } from 'lucide-react-native';
 import { Card, EmptyState } from '@/components/ui';
 import {
-  useCategoryBreakdown,
   useMonthlyAnalytics,
   useSpendingTrends,
-  useStoreBreakdown,
 } from '@/hooks/use-spending-analytics';
+import { useSpending } from '@/hooks/use-spending';
+import { useStores, useSupermarkets } from '@/hooks/use-retailers';
 import { radius, shadows, spacing, typography, useTheme } from '@/lib/theme';
-import { formatPrice } from '@/lib/utils';
-import type { SpendingTrend } from '@/types';
+import { formatDateTime, formatPrice } from '@/lib/utils';
+import type { SpendingTrend, SpendingTransaction } from '@/types';
 
 const PIE_COLORS = ['#3B82F6', '#22C55E', '#F59E0B', '#8B5CF6', '#EC4899'];
 const CHART_HEIGHT = 190;
 const CHART_TOP = 16;
 const CHART_BOTTOM = 30;
-const CHART_PADDING = 20;
+const CHART_LEFT_GUTTER = 62;
+const CHART_RIGHT_GUTTER = 16;
 
 function monthDate(month: string) {
   const [year, monthNumber] = month.split('-').map(Number);
@@ -66,7 +69,7 @@ function pieSlice(cx: number, cy: number, radiusSize: number, start: number, end
 function buildTrendPoints(data: SpendingTrend[], width: number) {
   if (data.length === 0) return { points: [], labels: [] as number[] };
 
-  const usableWidth = Math.max(width - CHART_PADDING * 2, 40);
+  const usableWidth = Math.max(width - CHART_LEFT_GUTTER - CHART_RIGHT_GUTTER, 40);
   const bottomY = CHART_HEIGHT - CHART_BOTTOM;
   const graphHeight = bottomY - CHART_TOP;
   const max = Math.max(...data.map((item) => item.total), 1);
@@ -77,13 +80,146 @@ function buildTrendPoints(data: SpendingTrend[], width: number) {
   const stepX = data.length === 1 ? 0 : usableWidth / (data.length - 1);
 
   const points = data.map((item, index) => {
-    const x = CHART_PADDING + stepX * index;
+    const x = CHART_LEFT_GUTTER + stepX * index;
     const y = CHART_TOP + ((paddedMax - item.total) / spread) * graphHeight;
     return { ...item, x, y };
   });
 
   const labels = Array.from({ length: 4 }, (_, index) => paddedMin + (spread * (3 - index)) / 3);
   return { points, labels };
+}
+
+function buildCategoryBreakdown(transactions: SpendingTransaction[]) {
+  const grouped = new Map<
+    string,
+    { categoryId: string; categoryName: string; total: number; itemCount: number; percentage: number }
+  >();
+
+  for (const transaction of transactions) {
+    for (const item of transaction.items ?? []) {
+      const categoryName = item.product?.categoryName ?? 'Uncategorized';
+      const key = categoryName.toLowerCase();
+      const lineTotal = Number(item.lineTotal ?? 0);
+      const existing = grouped.get(key);
+
+      if (existing) {
+        existing.total += lineTotal;
+        existing.itemCount += 1;
+      } else {
+        grouped.set(key, {
+          categoryId: key,
+          categoryName,
+          total: lineTotal,
+          itemCount: 1,
+          percentage: 0,
+        });
+      }
+    }
+  }
+
+  const rows = Array.from(grouped.values()).sort((a, b) => b.total - a.total);
+  const total = rows.reduce((sum, item) => sum + item.total, 0);
+
+  return rows.map((item) => ({
+    ...item,
+    percentage: total > 0 ? (item.total / total) * 100 : 0,
+  }));
+}
+
+function buildSupermarketBreakdown(
+  transactions: SpendingTransaction[],
+  storeNameById: Map<string, string>,
+  supermarketNameByStoreId: Map<string, string>,
+) {
+  const grouped = new Map<
+    string,
+    {
+      supermarketName: string;
+      total: number;
+      transactionCount: number;
+      transactions: Array<{
+        spendingTransactionId: string;
+        occurredAt: string;
+        totalAmount: number;
+        storeName: string;
+        items: NonNullable<SpendingTransaction['items']>;
+      }>;
+      percentage: number;
+    }
+  >();
+
+  for (const transaction of transactions) {
+    const supermarketName =
+      (transaction.storeId ? supermarketNameByStoreId.get(transaction.storeId) : null) ?? 'Unknown supermarket';
+    const storeName = (transaction.storeId ? storeNameById.get(transaction.storeId) : null) ?? 'Unknown store';
+    const totalAmount = Number(transaction.totalAmount ?? 0);
+    const existing = grouped.get(supermarketName);
+
+    const normalizedTransaction = {
+      spendingTransactionId: transaction.spendingTransactionId,
+      occurredAt: transaction.occurredAt,
+      totalAmount,
+      storeName,
+      items: transaction.items ?? [],
+    };
+
+    if (existing) {
+      existing.total += totalAmount;
+      existing.transactionCount += 1;
+      existing.transactions.push(normalizedTransaction);
+    } else {
+      grouped.set(supermarketName, {
+        supermarketName,
+        total: totalAmount,
+        transactionCount: 1,
+        transactions: [normalizedTransaction],
+        percentage: 0,
+      });
+    }
+  }
+
+  const rows = Array.from(grouped.values())
+    .map((item) => ({
+      ...item,
+      transactions: item.transactions.sort(
+        (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
+      ),
+    }))
+    .sort((a, b) => b.total - a.total);
+
+  const grandTotal = rows.reduce((sum, item) => sum + item.total, 0);
+
+  return rows.map((item) => ({
+    ...item,
+    percentage: grandTotal > 0 ? (item.total / grandTotal) * 100 : 0,
+  }));
+}
+
+function buildCategoryTransactions(
+  transactions: SpendingTransaction[],
+  categoryName: string,
+  storeNameById: Map<string, string>,
+  supermarketNameByStoreId: Map<string, string>,
+) {
+  return transactions
+    .map((transaction) => {
+      const items = (transaction.items ?? []).filter(
+        (item) => (item.product?.categoryName ?? 'Uncategorized') === categoryName,
+      );
+
+      return {
+        spendingTransactionId: transaction.spendingTransactionId,
+        occurredAt: transaction.occurredAt,
+        totalAmount: items.reduce((sum, item) => sum + Number(item.lineTotal ?? 0), 0),
+        storeName: (transaction.storeId ? storeNameById.get(transaction.storeId) : null) ?? 'Unknown store',
+        supermarketName:
+          (transaction.storeId ? supermarketNameByStoreId.get(transaction.storeId) : null) ??
+          'Unknown supermarket',
+        items,
+      };
+    })
+    .filter((transaction) => transaction.items.length > 0)
+    .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
 }
 
 function SectionCard({
@@ -119,6 +255,52 @@ function Note({ text }: { text: string }) {
   );
 }
 
+function BottomSheetModalView({
+  visible,
+  title,
+  subtitle,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  subtitle: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const theme = useTheme();
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalRoot}>
+        <Pressable style={styles.modalBackdrop} onPress={onClose} />
+        <View
+          style={[
+            styles.sheetContainer,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <View style={[styles.sheetHandle, { backgroundColor: theme.colors.textTertiary }]} />
+          {title || subtitle ? (
+            <View style={styles.sheetHeader}>
+              {title ? <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>{title}</Text> : null}
+              {subtitle ? (
+                <Text style={[typography.body, { color: theme.colors.textSecondary }]}>{subtitle}</Text>
+              ) : null}
+            </View>
+          ) : null}
+          <ScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 function TrendChart({
   data,
   selectedIndex,
@@ -142,12 +324,12 @@ function TrendChart({
         const y = CHART_TOP + ((CHART_HEIGHT - CHART_TOP - CHART_BOTTOM) * index) / 3;
         return (
           <React.Fragment key={label}>
-            <SvgText x={0} y={y + 4} fontSize="11" fill={theme.colors.primary}>
+            <SvgText x={4} y={y + 4} fontSize="11" fill={theme.colors.primary}>
               {formatPrice(label)}
             </SvgText>
             <Line
-              x1={CHART_PADDING}
-              x2={width - CHART_PADDING}
+              x1={CHART_LEFT_GUTTER}
+              x2={width - CHART_RIGHT_GUTTER}
               y1={y}
               y2={y}
               stroke={theme.colors.border}
@@ -197,7 +379,9 @@ export default function AnalyticsScreen() {
   const [selectedMonth, setSelectedMonth] = React.useState<string | null>(null);
   const [selectedWeekIndex, setSelectedWeekIndex] = React.useState(0);
   const [selectedCategoryId, setSelectedCategoryId] = React.useState<string | null>(null);
-  const [selectedStoreId, setSelectedStoreId] = React.useState<string | null>(null);
+  const [selectedSupermarketName, setSelectedSupermarketName] = React.useState<string | null>(null);
+  const [categorySheetId, setCategorySheetId] = React.useState<string | null>(null);
+  const [supermarketSheetName, setSupermarketSheetName] = React.useState<string | null>(null);
 
   const monthlyQuery = useMonthlyAnalytics();
   const monthly = monthlyQuery.data ?? [];
@@ -211,8 +395,14 @@ export default function AnalyticsScreen() {
   const activeMonth = selectedMonth ?? monthly[0]?.month;
   const range = activeMonth ? monthRange(activeMonth) : undefined;
 
-  const categoryQuery = useCategoryBreakdown(range);
-  const storeQuery = useStoreBreakdown(range);
+  const spendingQuery = useSpending({
+    page: 1,
+    limit: 100,
+    startDate: range?.startDate,
+    endDate: range?.endDate,
+  });
+  const storesQuery = useStores({ page: 1, limit: 1000 });
+  const supermarketsQuery = useSupermarkets();
   const trendQuery = useSpendingTrends(
     activeMonth
       ? {
@@ -223,8 +413,20 @@ export default function AnalyticsScreen() {
       : { period: 'weekly' },
   );
 
-  const categories = categoryQuery.data ?? [];
-  const stores = storeQuery.data ?? [];
+  const monthTransactions = spendingQuery.data?.data ?? [];
+  const stores = storesQuery.data?.data ?? [];
+  const supermarkets = supermarketsQuery.data?.data ?? [];
+  const storeNameById = new Map(stores.map((item) => [item.storeId, item.name]));
+  const supermarketNameById = new Map(supermarkets.map((item) => [item.supermarketId, item.name]));
+  const supermarketNameByStoreId = new Map(
+    stores.map((item) => [item.storeId, supermarketNameById.get(item.supermarketId) ?? 'Unknown supermarket']),
+  );
+  const categories = buildCategoryBreakdown(monthTransactions);
+  const supermarketGroups = buildSupermarketBreakdown(
+    monthTransactions,
+    storeNameById,
+    supermarketNameByStoreId,
+  );
   const weeklyTrend = [...(trendQuery.data ?? [])].reverse();
 
   React.useEffect(() => {
@@ -238,14 +440,15 @@ export default function AnalyticsScreen() {
   }, [categories, selectedCategoryId]);
 
   React.useEffect(() => {
-    if (stores.length > 0 && !stores.some((item) => item.storeId === selectedStoreId)) {
-      setSelectedStoreId(stores[0].storeId);
+    if (
+      supermarketGroups.length > 0 &&
+      !supermarketGroups.some((item) => item.supermarketName === selectedSupermarketName)
+    ) {
+      setSelectedSupermarketName(supermarketGroups[0].supermarketName);
     }
-  }, [stores, selectedStoreId]);
+  }, [supermarketGroups, selectedSupermarketName]);
 
-  const isLoading =
-    monthlyQuery.isLoading ||
-    (activeMonth != null && categoryQuery.isLoading && storeQuery.isLoading && trendQuery.isLoading);
+  const isLoading = monthlyQuery.isLoading;
 
   if (isLoading) {
     return (
@@ -276,14 +479,21 @@ export default function AnalyticsScreen() {
   const previousMonthLabel = previousMonth ? format(monthDate(previousMonth.month), 'MMM yyyy') : '';
   const chartWidth = width - spacing['2xl'] * 2 - spacing.lg * 2;
   const topCategory = categories[0];
-  const topStore = stores[0];
+  const topSupermarket = supermarketGroups[0];
   const peakWeek = weeklyTrend.reduce<SpendingTrend | null>(
     (best, item) => (!best || item.total > best.total ? item : best),
     null,
   );
   const selectedCategory =
     categories.find((item) => item.categoryId === selectedCategoryId) ?? categories[0];
-  const selectedStore = stores.find((item) => item.storeId === selectedStoreId) ?? stores[0];
+  const selectedSupermarket =
+    supermarketGroups.find((item) => item.supermarketName === selectedSupermarketName) ??
+    supermarketGroups[0];
+  const activeCategorySheet =
+    categories.find((item) => item.categoryId === categorySheetId) ?? selectedCategory;
+  const activeSupermarketSheet =
+    supermarketGroups.find((item) => item.supermarketName === supermarketSheetName) ??
+    selectedSupermarket;
   const pieData = (() => {
     const top = categories.slice(0, 5);
     const remaining = categories.slice(5).reduce((sum, item) => sum + item.total, 0);
@@ -301,12 +511,40 @@ export default function AnalyticsScreen() {
       },
     ];
   })();
+  const categoryLoading = spendingQuery.isLoading || spendingQuery.isFetching;
+  const trendLoading = trendQuery.isLoading || trendQuery.isFetching;
+  const supermarketLoading =
+    spendingQuery.isLoading ||
+    spendingQuery.isFetching ||
+    storesQuery.isLoading ||
+    storesQuery.isFetching ||
+    supermarketsQuery.isLoading ||
+    supermarketsQuery.isFetching;
+  const categorySheetTransactions = activeCategorySheet
+    ? buildCategoryTransactions(
+        monthTransactions,
+        activeCategorySheet.categoryName,
+        storeNameById,
+        supermarketNameByStoreId,
+      )
+    : [];
+
+  function openCategorySheet(categoryId: string) {
+    setSelectedCategoryId(categoryId);
+    setCategorySheetId(categoryId);
+  }
+
+  function openSupermarketSheet(supermarketName: string) {
+    setSelectedSupermarketName(supermarketName);
+    setSupermarketSheetName(supermarketName);
+  }
 
   async function refreshAll() {
     await Promise.all([
       monthlyQuery.refetch(),
-      categoryQuery.refetch(),
-      storeQuery.refetch(),
+      spendingQuery.refetch(),
+      storesQuery.refetch(),
+      supermarketsQuery.refetch(),
       trendQuery.refetch(),
     ]);
   }
@@ -319,8 +557,9 @@ export default function AnalyticsScreen() {
         <RefreshControl
           refreshing={
             monthlyQuery.isRefetching ||
-            categoryQuery.isRefetching ||
-            storeQuery.isRefetching ||
+            spendingQuery.isRefetching ||
+            storesQuery.isRefetching ||
+            supermarketsQuery.isRefetching ||
             trendQuery.isRefetching
           }
           onRefresh={refreshAll}
@@ -378,7 +617,11 @@ export default function AnalyticsScreen() {
       <SectionCard>
         <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending by Category</Text>
 
-        {pieData.length > 0 ? (
+        {categoryLoading ? (
+          <View style={styles.sectionLoading}>
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+          </View>
+        ) : pieData.length > 0 ? (
           <>
             <View style={styles.pieWrap}>
               <Svg width={180} height={180}>
@@ -392,7 +635,7 @@ export default function AnalyticsScreen() {
                         key={item.categoryId}
                         d={pieSlice(90, 90, 72, acc.start, acc.start + angle)}
                         fill={PIE_COLORS[index % PIE_COLORS.length]}
-                        onPress={() => setSelectedCategoryId(item.categoryId)}
+                        onPress={() => openCategorySheet(item.categoryId)}
                       />,
                     );
                     acc.start += angle;
@@ -408,7 +651,7 @@ export default function AnalyticsScreen() {
                 <TouchableOpacity
                   key={item.categoryId}
                   activeOpacity={0.85}
-                  onPress={() => setSelectedCategoryId(item.categoryId)}
+                  onPress={() => openCategorySheet(item.categoryId)}
                   style={[
                     styles.listRow,
                     {
@@ -447,7 +690,11 @@ export default function AnalyticsScreen() {
       <SectionCard>
         <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending Trend Over Time</Text>
 
-        {weeklyTrend.length > 0 ? (
+        {trendLoading ? (
+          <View style={styles.sectionLoading}>
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+          </View>
+        ) : weeklyTrend.length > 0 ? (
           <>
             <TrendChart
               data={weeklyTrend}
@@ -470,34 +717,37 @@ export default function AnalyticsScreen() {
       </SectionCard>
 
       <SectionCard>
-        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending by Store</Text>
+        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending by Supermarket</Text>
 
-        {stores.length > 0 ? (
+        {supermarketLoading ? (
+          <View style={styles.sectionLoading}>
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+          </View>
+        ) : supermarketGroups.length > 0 ? (
           <>
             <View style={styles.list}>
-              {stores.slice(0, 6).map((item) => {
-                const widthPercent = topStore
-                  ? (`${(item.total / topStore.total) * 100}%` as `${number}%`)
+              {supermarketGroups.slice(0, 6).map((item) => {
+                const widthPercent = topSupermarket
+                  ? (`${(item.total / topSupermarket.total) * 100}%` as `${number}%`)
                   : ('0%' as const);
-                const active = selectedStore?.storeId === item.storeId;
+                const isActive = selectedSupermarketName === item.supermarketName;
 
                 return (
                   <TouchableOpacity
-                    key={item.storeId}
+                    key={item.supermarketName}
                     activeOpacity={0.85}
-                    onPress={() => setSelectedStoreId(item.storeId)}
+                    onPress={() => openSupermarketSheet(item.supermarketName)}
                     style={[
                       styles.storeRow,
                       {
-                        backgroundColor: active ? theme.colors.surfaceHover : theme.colors.surface,
+                        backgroundColor: isActive ? theme.colors.surfaceHover : theme.colors.surface,
                       },
                     ]}
                   >
-                    <View style={styles.storeTopRow}>
-                      <View style={styles.storeNameWrap}>
-                        <Store size={16} color={theme.colors.textSecondary} />
-                        <Text style={[typography.body, { color: theme.colors.text }]}>{item.storeName}</Text>
-                      </View>
+                      <View style={styles.storeTopRow}>
+                        <View style={styles.storeNameWrap}>
+                          <Text style={[typography.body, { color: theme.colors.text }]}>{item.supermarketName}</Text>
+                        </View>
                       <View style={styles.listRight}>
                         <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>{formatPrice(item.total)}</Text>
                         <ChevronRight size={16} color={theme.colors.textSecondary} />
@@ -514,16 +764,142 @@ export default function AnalyticsScreen() {
 
             <Note
               text={
-                topStore
-                  ? `You spent the most at ${topStore.storeName} this month. Consider comparing prices across stores for better savings.`
-                  : 'No store data available for this month.'
+                topSupermarket
+                  ? `You spent the most at ${topSupermarket.supermarketName} this month. Consider comparing prices across supermarkets for better savings.`
+                  : 'No supermarket data available for this month.'
               }
             />
           </>
         ) : (
-          <Text style={[typography.body, { color: theme.colors.textSecondary }]}>No store data for this month.</Text>
+          <Text style={[typography.body, { color: theme.colors.textSecondary }]}>No supermarket data for this month.</Text>
         )}
       </SectionCard>
+
+      <BottomSheetModalView
+        visible={Boolean(categorySheetId)}
+        title=""
+        subtitle=""
+        onClose={() => setCategorySheetId(null)}
+      >
+          <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>
+            {activeCategorySheet?.categoryName ?? 'Category'}
+          </Text>
+          <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+            {activeCategorySheet
+              ? `${formatPrice(activeCategorySheet.total)} • ${activeCategorySheet.percentage.toFixed(1)}% of ${monthLabel}`
+              : 'No category details available.'}
+          </Text>
+
+          {categorySheetTransactions.length > 0 ? (
+            <View style={styles.transactionList}>
+              {categorySheetTransactions.map((transaction) => (
+                <View
+                  key={transaction.spendingTransactionId}
+                  style={[styles.transactionCard, { backgroundColor: theme.colors.background }]}
+                >
+                  <View style={styles.transactionHeader}>
+                    <View style={styles.transactionHeaderText}>
+                      <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                        {transaction.supermarketName}
+                      </Text>
+                      <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                        {transaction.storeName} • {formatDateTime(transaction.occurredAt)}
+                      </Text>
+                    </View>
+                    <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                      {formatPrice(transaction.totalAmount)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.transactionItems}>
+                    {transaction.items.map((spentItem) => (
+                      <View key={spentItem.spendingItemId} style={styles.transactionItemRow}>
+                        <View style={styles.transactionItemText}>
+                          <Text style={[typography.body, { color: theme.colors.text }]}>
+                            {spentItem.product?.name ?? 'Item'}
+                          </Text>
+                          <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                            Qty {Number(spentItem.quantity)} x {formatPrice(spentItem.unitPrice)}
+                          </Text>
+                        </View>
+                        <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                          {formatPrice(spentItem.lineTotal)}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+              No purchases in this category for {monthLabel}.
+            </Text>
+          )}
+      </BottomSheetModalView>
+
+      <BottomSheetModalView
+        visible={Boolean(supermarketSheetName)}
+        title=""
+        subtitle=""
+        onClose={() => setSupermarketSheetName(null)}
+      >
+          <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>
+            {activeSupermarketSheet?.supermarketName ?? 'Supermarket'}
+          </Text>
+          <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+            {activeSupermarketSheet
+              ? `${formatPrice(activeSupermarketSheet.total)} • ${activeSupermarketSheet.transactionCount} transactions in ${monthLabel}`
+              : 'No supermarket details available.'}
+          </Text>
+
+          {activeSupermarketSheet?.transactions?.length ? (
+            <View style={styles.transactionList}>
+              {activeSupermarketSheet.transactions.map((transaction) => (
+                <View
+                  key={transaction.spendingTransactionId}
+                  style={[styles.transactionCard, { backgroundColor: theme.colors.background }]}
+                >
+                  <View style={styles.transactionHeader}>
+                    <View style={styles.transactionHeaderText}>
+                      <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                        {transaction.storeName}
+                      </Text>
+                      <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                        {formatDateTime(transaction.occurredAt)}
+                      </Text>
+                    </View>
+                    <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                      {formatPrice(transaction.totalAmount)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.transactionItems}>
+                    {transaction.items.map((spentItem) => (
+                      <View key={spentItem.spendingItemId} style={styles.transactionItemRow}>
+                        <View style={styles.transactionItemText}>
+                          <Text style={[typography.body, { color: theme.colors.text }]}>
+                            {spentItem.product?.name ?? 'Item'}
+                          </Text>
+                          <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                            Qty {Number(spentItem.quantity)} x {formatPrice(spentItem.unitPrice)}
+                          </Text>
+                        </View>
+                        <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                          {formatPrice(spentItem.lineTotal)}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+              No purchases at this supermarket for {monthLabel}.
+            </Text>
+          )}
+      </BottomSheetModalView>
     </ScrollView>
   );
 }
@@ -569,9 +945,38 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   noteAccent: { width: 4, borderRadius: radius.full, alignSelf: 'stretch' },
+  sectionLoading: { paddingVertical: spacing.xl, alignItems: 'center', justifyContent: 'center' },
   storeRow: { borderRadius: 16, padding: spacing.sm, gap: spacing.sm },
   storeTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   storeNameWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
   track: { height: 6, borderRadius: radius.full, overflow: 'hidden' },
   trackFill: { height: '100%', borderRadius: radius.full },
+  transactionList: { gap: spacing.sm, marginTop: spacing.sm },
+  transactionCard: { borderRadius: 14, padding: spacing.sm, gap: spacing.sm },
+  transactionHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  transactionHeaderText: { flex: 1, gap: 2 },
+  transactionItems: { gap: spacing.xs },
+  transactionItemRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  transactionItemText: { flex: 1, gap: 2 },
+  modalRoot: { flex: 1, justifyContent: 'flex-end' },
+  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(15, 23, 42, 0.35)' },
+  sheetContainer: {
+    maxHeight: '86%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    overflow: 'hidden',
+  },
+  sheetHandle: {
+    width: 44,
+    height: 5,
+    borderRadius: radius.full,
+    alignSelf: 'center',
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  sheetHeader: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.xs },
+  sheetContent: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing['4xl'] },
+  sheetTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
 });
