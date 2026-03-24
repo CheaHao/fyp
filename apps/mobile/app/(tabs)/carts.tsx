@@ -4,64 +4,226 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Plus, ShoppingCart, Trash2, ArrowRightLeft } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme';
-import { useCarts, useCreateCart, useDeleteCart } from '@/hooks/use-carts';
-import { Card, Button, EmptyState, Input, IconButton, Badge } from '@/components/ui';
+import {
+  Plus,
+  ChevronDown,
+  ChevronUp,
+  Package,
+  PencilLine,
+  Check,
+  Trash2,
+} from 'lucide-react-native';
+import { useTheme, typography, spacing } from '@/lib/theme';
+import { useCarts, useCreateCart, useCart, useUpdateCart, useDeleteCart } from '@/hooks/use-carts';
+import { Card, Button, EmptyState, Input } from '@/components/ui';
 import { formatDate } from '@/lib/utils';
+import { CartItemRow } from '@/components/cart/cart-item-row';
+import { Swipeable } from 'react-native-gesture-handler';
 import type { Cart } from '@/types';
+
+function CartItemsDropdown({ cartId }: { cartId: string }) {
+  const theme = useTheme();
+  const { data: cart, isLoading } = useCart(cartId);
+
+  if (isLoading) {
+    return (
+      <View style={{ paddingTop: spacing.md, alignItems: 'center' }}>
+        <ActivityIndicator size="small" color={theme.colors.primary} />
+      </View>
+    );
+  }
+
+  const items = cart?.items ?? [];
+
+  if (items.length === 0) {
+    return (
+      <View style={{ paddingTop: spacing.md }}>
+        <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+          No products in this cart yet.
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ paddingTop: spacing.md, gap: spacing.sm }}>
+      {items.map((item) => (
+        <CartItemRow key={item.cartItemId} cartId={cartId} item={item} />
+      ))}
+    </View>
+  );
+}
 
 function CartCard({
   item,
-  onPress,
-  onCompare,
+  expanded,
+  selected,
+  onToggle,
+  onSelect,
+  onEdit,
   onDelete,
+  editing,
+  editName,
+  setEditName,
+  editPlaceholder,
+  onSaveEdit,
+  isSaving,
+  isDeleting,
 }: {
   item: Cart;
-  onPress: () => void;
-  onCompare: () => void;
+  expanded: boolean;
+  selected: boolean;
+  onToggle: () => void;
+  onSelect: () => void;
+  onEdit: () => void;
   onDelete: () => void;
+  editing: boolean;
+  editName: string;
+  setEditName: (value: string) => void;
+  editPlaceholder: string;
+  onSaveEdit: () => void;
+  isSaving: boolean;
+  isDeleting: boolean;
 }) {
   const theme = useTheme();
+  const renderRightActions = () => (
+    <TouchableOpacity
+      onPress={onDelete}
+      activeOpacity={0.85}
+      disabled={isDeleting}
+      style={{
+        width: 92,
+        marginVertical: 6,
+        marginLeft: spacing.sm,
+        borderRadius: 18,
+        backgroundColor: theme.colors.destructive,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: isDeleting ? 0.7 : 1,
+      }}
+    >
+      <Trash2 size={18} color="#fff" />
+      <Text style={[typography.captionMedium, { color: '#fff', marginTop: 2 }]}>Delete</Text>
+    </TouchableOpacity>
+  );
 
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
-      <Card style={{ padding: 16 }}>
-        <View className="flex-row items-center">
-          <View className="w-10 h-10 rounded-lg items-center justify-center mr-3 bg-primary-500/10 dark:bg-primary-400/10">
-            <ShoppingCart size={20} color={theme.colors.primary} />
-          </View>
-          <View className="flex-1 mr-2">
-            <Text className="text-base leading-[22px] font-medium text-gray-900 dark:text-gray-50">
-              {item.name}
-            </Text>
-            <Text className="text-[13px] leading-[18px] text-gray-500 dark:text-gray-400">
-              {item.status === 'active' ? 'Items' : 'Completed'} · {formatDate(item.updatedAt)}
-            </Text>
-          </View>
-          <Badge
-            label={item.status === 'active' ? 'Active' : 'Completed'}
-            variant={item.status === 'active' ? 'primary' : 'success'}
-          />
-        </View>
-        <View className="flex-row justify-end items-center mt-3 gap-4">
-          <TouchableOpacity onPress={onCompare} className="flex-row items-center gap-1">
-            <ArrowRightLeft size={16} color={theme.colors.primary} />
-            <Text className="text-[13px] leading-[18px] font-medium text-primary-500 dark:text-primary-400">
-              Compare
-            </Text>
+    <Swipeable renderRightActions={renderRightActions} overshootRight={false}>
+      <Card style={{ padding: 16, borderRadius: 20 }} elevated>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
+          <TouchableOpacity
+            onPress={onSelect}
+            activeOpacity={0.75}
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'transparent',
+              borderWidth: 1.5,
+              borderColor: selected ? theme.colors.primary : theme.colors.border,
+            }}
+          >
+            {selected ? (
+              <View
+                style={{
+                  width: 14,
+                  height: 14,
+                  borderRadius: 7,
+                  backgroundColor: theme.colors.primary,
+                }}
+              />
+            ) : null}
           </TouchableOpacity>
-          <TouchableOpacity onPress={onDelete} className="flex-row items-center gap-1">
-            <Trash2 size={16} color={theme.colors.destructive} />
+
+          <View style={{ flex: 1, gap: 4 }}>
+            {editing ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <Input
+                  value={editName}
+                  onChangeText={setEditName}
+                  placeholder={editPlaceholder}
+                  containerStyle={{ flex: 1 }}
+                  autoFocus
+                  onSubmitEditing={onSaveEdit}
+                />
+                <TouchableOpacity
+                  onPress={onSaveEdit}
+                  activeOpacity={0.75}
+                  disabled={isSaving}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 999,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: theme.colors.primary + '10',
+                    borderWidth: 1,
+                    borderColor: theme.colors.primary + '20',
+                    opacity: isSaving ? 0.7 : 1,
+                  }}
+                >
+                  <Check size={15} color={theme.colors.primary} />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <Text style={[typography.bodyMedium, { color: theme.colors.text, flex: 1 }]}>
+                  {item.name}
+                </Text>
+                <TouchableOpacity
+                  onPress={onEdit}
+                  activeOpacity={0.75}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 999,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: theme.colors.surface,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  }}
+                >
+                  <PencilLine size={15} color={theme.colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            )}
+            <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+              Updated {formatDate(item.updatedAt)}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={onToggle}
+            activeOpacity={0.75}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 999,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: theme.colors.primary + '10',
+              borderWidth: 1,
+              borderColor: theme.colors.primary + '20',
+            }}
+          >
+            {expanded ? (
+              <ChevronUp size={16} color={theme.colors.primary} />
+            ) : (
+              <ChevronDown size={16} color={theme.colors.primary} />
+            )}
           </TouchableOpacity>
         </View>
+        {expanded && <CartItemsDropdown cartId={item.cartId} />}
       </Card>
-    </TouchableOpacity>
+    </Swipeable>
   );
 }
 
@@ -70,10 +232,16 @@ export default function CartsScreen() {
   const router = useRouter();
   const { data, isLoading, refetch } = useCarts();
   const createCart = useCreateCart();
+  const updateCart = useUpdateCart();
   const deleteCart = useDeleteCart();
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [expandedCartId, setExpandedCartId] = useState<string | null>(null);
+  const [editingCartId, setEditingCartId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [deletingCartId, setDeletingCartId] = useState<string | null>(null);
+  const [selectedCartId, setSelectedCartId] = useState<string | null>(null);
 
   const carts = data?.data ?? [];
 
@@ -84,13 +252,41 @@ export default function CartsScreen() {
     setShowCreate(false);
   };
 
-  const handleDelete = (id: string, name: string) => {
-    Alert.alert('Delete Cart', `Delete "${name}"?`, [
+  const handleEdit = (cart: Cart) => {
+    setEditingCartId(cart.cartId);
+    setEditName('');
+    setExpandedCartId(cart.cartId);
+  };
+
+  const handleSaveEdit = async (cart: Cart) => {
+    const trimmed = editName.trim();
+    const nextName = trimmed || cart.name;
+
+    await updateCart.mutateAsync({ id: cart.cartId, data: { name: nextName } });
+    setEditingCartId(null);
+    setEditName('');
+  };
+
+  const handleDelete = (cart: Cart) => {
+    Alert.alert('Delete Cart', `Delete "${cart.name}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => deleteCart.mutate(id),
+        onPress: async () => {
+          try {
+            setDeletingCartId(cart.cartId);
+            await deleteCart.mutateAsync(cart.cartId);
+            if (expandedCartId === cart.cartId) setExpandedCartId(null);
+            if (editingCartId === cart.cartId) {
+              setEditingCartId(null);
+              setEditName('');
+            }
+            if (selectedCartId === cart.cartId) setSelectedCartId(null);
+          } finally {
+            setDeletingCartId(null);
+          }
+        },
       },
     ]);
   };
@@ -103,7 +299,6 @@ export default function CartsScreen() {
 
   return (
     <View className="flex-1 bg-white dark:bg-slate-950">
-      {/* Create cart input */}
       {showCreate && (
         <View className="flex-row items-center gap-2 p-4 border-b border-gray-200 dark:border-slate-700">
           <Input
@@ -124,38 +319,83 @@ export default function CartsScreen() {
         </View>
       ) : carts.length === 0 ? (
         <EmptyState
-          icon={<ShoppingCart size={48} color={theme.colors.textTertiary} />}
+          icon={<Package size={48} color={theme.colors.textTertiary} />}
           title="No Carts Yet"
-          description="Create a shopping cart to compare prices across stores"
+          description="Create a shopping cart to organize products"
           action={<Button title="Create Cart" onPress={() => setShowCreate(true)} />}
         />
       ) : (
         <FlatList
           data={carts}
           keyExtractor={(c) => c.cartId}
-          contentContainerStyle={{ padding: 16, gap: 12 }}
+          contentContainerStyle={{
+            padding: 16,
+            gap: 12,
+            paddingBottom: 180,
+          }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           renderItem={({ item }) => (
             <CartCard
               item={item}
-              onPress={() => router.push(`/cart/${item.cartId}`)}
-              onCompare={() => router.push(`/cart/compare/${item.cartId}`)}
-              onDelete={() => handleDelete(item.cartId, item.name)}
+              expanded={expandedCartId === item.cartId}
+              selected={selectedCartId === item.cartId}
+              onToggle={() =>
+                setExpandedCartId((current) => (current === item.cartId ? null : item.cartId))
+              }
+              onSelect={() =>
+                setSelectedCartId((current) => (current === item.cartId ? null : item.cartId))
+              }
+              onEdit={() => handleEdit(item)}
+              onDelete={() => handleDelete(item)}
+              editing={editingCartId === item.cartId}
+              editName={editName}
+              setEditName={setEditName}
+              editPlaceholder={item.name}
+              onSaveEdit={() => handleSaveEdit(item)}
+              isSaving={updateCart.isPending}
+              isDeleting={deleteCart.isPending && deletingCartId === item.cartId}
             />
           )}
         />
       )}
 
-      {/* FAB */}
-      {!showCreate && carts.length > 0 && (
-        <TouchableOpacity
-          className="absolute right-6 bottom-6 w-14 h-14 rounded-[28px] items-center justify-center bg-primary-500 dark:bg-primary-400 shadow-lg"
-          onPress={() => setShowCreate(true)}
-          activeOpacity={0.8}
-        >
-          <Plus size={24} color="#fff" />
-        </TouchableOpacity>
-      )}
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          padding: spacing.lg,
+          paddingBottom: spacing['2xl'],
+          backgroundColor: theme.colors.background,
+          borderTopWidth: 1,
+          borderTopColor: theme.colors.border,
+        }}
+      >
+        <Button
+          title={selectedCartId ? 'Compare Prices' : 'Select a cart to compare'}
+          onPress={() => selectedCartId && router.push(`/cart/compare/${selectedCartId}`)}
+          fullWidth
+          variant="primary"
+          style={{
+            height: 50,
+            backgroundColor: selectedCartId ? theme.colors.primary : theme.colors.primary + '08',
+            borderWidth: 1,
+            borderColor: selectedCartId ? theme.colors.primary : theme.colors.primary + '18',
+          }}
+          textStyle={{
+            color: selectedCartId ? '#fff' : theme.colors.primary,
+          }}
+        />
+      </View>
+
+      <TouchableOpacity
+        className="absolute right-6 bottom-32 w-14 h-14 rounded-[28px] items-center justify-center bg-primary-500 dark:bg-primary-400 shadow-lg"
+        onPress={() => setShowCreate(true)}
+        activeOpacity={0.8}
+      >
+        <Plus size={24} color="#fff" />
+      </TouchableOpacity>
     </View>
   );
 }

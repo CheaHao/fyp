@@ -450,7 +450,7 @@ export default function ProductDetailScreen() {
           <Button
             title="Add to Cart"
             variant="primary"
-            onPress={() => router.push({ pathname: '/(tabs)/carts' })}
+            onPress={() => router.push({ pathname: '/cart/add', params: { productId: id } })}
             style={styles.bottomBtn}
           />
         </View>
