@@ -58,6 +58,7 @@ export default function AddSpendingScreen() {
         productId: it.productId.trim(),
         quantity: parseInt(it.quantity, 10) || 1,
         unitPrice: parseFloat(it.unitPrice),
+        lineTotal: (parseInt(it.quantity, 10) || 1) * parseFloat(it.unitPrice),
       })),
     };
 

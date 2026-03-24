@@ -206,6 +206,12 @@ export interface CartComparisonItem {
   available: boolean;
 }
 
+export interface CartComparisonResponse {
+  cartId: string;
+  cartName: string;
+  retailers: CartComparisonRetailer[];
+}
+
 // ─── Alerts ─────────────────────────────────────────────────────────────────
 
 export interface AlertRule {
@@ -280,6 +286,7 @@ export interface CreateSpendingItemInput {
   productId: string;
   quantity: number;
   unitPrice: number;
+  lineTotal: number;
 }
 
 export interface MonthlyAnalytics {
@@ -292,6 +299,7 @@ export interface CategoryBreakdown {
   categoryId: string;
   categoryName: string;
   total: number;
+  itemCount: number;
   percentage: number;
 }
 
@@ -300,12 +308,15 @@ export interface StoreBreakdown {
   storeName: string;
   supermarketName: string;
   total: number;
+  transactionCount: number;
   percentage: number;
 }
 
 export interface SpendingTrend {
   period: string;
   total: number;
+  transactionCount: number;
+  averagePerTransaction: number;
 }
 
 // ─── Aid Programs ───────────────────────────────────────────────────────────

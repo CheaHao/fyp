@@ -3,6 +3,36 @@ import { apiClient } from '@/lib/api-client';
 import { STALE_TIME_DETAIL } from '@/lib/constants';
 import type { MonthlyAnalytics, CategoryBreakdown, StoreBreakdown, SpendingTrend } from '@/types';
 
+interface MonthlyAnalyticsResponse {
+  month: string;
+  totalAmount: number;
+  transactionCount: number;
+}
+
+interface CategoryBreakdownResponse {
+  categoryId: string | null;
+  categoryName: string | null;
+  totalAmount: number;
+  itemCount: number;
+  percentage: number;
+}
+
+interface StoreBreakdownResponse {
+  storeId: string | null;
+  storeName: string | null;
+  supermarketName: string | null;
+  totalAmount: number;
+  transactionCount: number;
+  percentage: number;
+}
+
+interface SpendingTrendResponse {
+  period: string;
+  totalAmount: number;
+  transactionCount: number;
+  averagePerTransaction: number;
+}
+
 const keys = {
   all: ['spending-analytics'] as const,
   monthly: () => [...keys.all, 'monthly'] as const,
@@ -14,7 +44,13 @@ const keys = {
 export function useMonthlyAnalytics() {
   return useQuery({
     queryKey: keys.monthly(),
-    queryFn: () => apiClient.get<MonthlyAnalytics[]>('/spending/analytics/monthly'),
+    queryFn: () => apiClient.get<MonthlyAnalyticsResponse[]>('/spending/analytics/monthly'),
+    select: (data): MonthlyAnalytics[] =>
+      data.map((item) => ({
+        month: item.month,
+        total: Number(item.totalAmount ?? 0),
+        transactionCount: Number(item.transactionCount ?? 0),
+      })),
     staleTime: STALE_TIME_DETAIL,
   });
 }
@@ -27,10 +63,18 @@ export function useCategoryBreakdown(params?: { startDate?: string; endDate?: st
       if (params?.startDate) qs.set('startDate', params.startDate);
       if (params?.endDate) qs.set('endDate', params.endDate);
       const q = qs.toString();
-      return apiClient.get<CategoryBreakdown[]>(
+      return apiClient.get<CategoryBreakdownResponse[]>(
         `/spending/analytics/by-category${q ? `?${q}` : ''}`,
       );
     },
+    select: (data): CategoryBreakdown[] =>
+      data.map((item) => ({
+        categoryId: item.categoryId ?? 'uncategorized',
+        categoryName: item.categoryName ?? 'Uncategorized',
+        total: Number(item.totalAmount ?? 0),
+        itemCount: Number(item.itemCount ?? 0),
+        percentage: Number(item.percentage ?? 0),
+      })),
     staleTime: STALE_TIME_DETAIL,
   });
 }
@@ -43,14 +87,23 @@ export function useStoreBreakdown(params?: { startDate?: string; endDate?: strin
       if (params?.startDate) qs.set('startDate', params.startDate);
       if (params?.endDate) qs.set('endDate', params.endDate);
       const q = qs.toString();
-      return apiClient.get<StoreBreakdown[]>(`/spending/analytics/by-store${q ? `?${q}` : ''}`);
+      return apiClient.get<StoreBreakdownResponse[]>(`/spending/analytics/by-store${q ? `?${q}` : ''}`);
     },
+    select: (data): StoreBreakdown[] =>
+      data.map((item) => ({
+        storeId: item.storeId ?? 'unknown-store',
+        storeName: item.storeName ?? 'Unknown store',
+        supermarketName: item.supermarketName ?? 'Unknown supermarket',
+        total: Number(item.totalAmount ?? 0),
+        transactionCount: Number(item.transactionCount ?? 0),
+        percentage: Number(item.percentage ?? 0),
+      })),
     staleTime: STALE_TIME_DETAIL,
   });
 }
 
 export function useSpendingTrends(params: {
-  period: 'daily' | 'monthly' | 'yearly';
+  period: 'monthly' | 'weekly';
   startDate?: string;
   endDate?: string;
 }) {
@@ -60,8 +113,15 @@ export function useSpendingTrends(params: {
       const qs = new URLSearchParams({ period: params.period });
       if (params.startDate) qs.set('startDate', params.startDate);
       if (params.endDate) qs.set('endDate', params.endDate);
-      return apiClient.get<SpendingTrend[]>(`/spending/analytics/trends?${qs}`);
+      return apiClient.get<SpendingTrendResponse[]>(`/spending/analytics/trends?${qs}`);
     },
+    select: (data): SpendingTrend[] =>
+      data.map((item) => ({
+        period: item.period,
+        total: Number(item.totalAmount ?? 0),
+        transactionCount: Number(item.transactionCount ?? 0),
+        averagePerTransaction: Number(item.averagePerTransaction ?? 0),
+      })),
     staleTime: STALE_TIME_DETAIL,
   });
 }

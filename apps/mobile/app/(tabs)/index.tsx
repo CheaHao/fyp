@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme, spacing, radius, shadows } from '@/lib/theme';
 import { useCategories } from '@/hooks/use-categories';
+import { useCarts } from '@/hooks/use-carts';
 import { useSpending } from '@/hooks/use-spending';
 import { useFeaturedProducts } from '@/hooks/use-search';
 import { SearchBar, Skeleton } from '@/components/ui';
@@ -22,7 +23,7 @@ import { formatPrice } from '@/lib/utils';
 import type { Category } from '@/types';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const CARD_WIDTH = SCREEN_WIDTH * 0.76;
+const CARD_WIDTH = SCREEN_WIDTH * 0.68;
 const CARD_GAP = 14;
 const CAROUSEL_HORIZONTAL_PADDING = (SCREEN_WIDTH - CARD_WIDTH) / 2;
 const CAROUSEL_REPEAT_COUNT = 3;
@@ -143,9 +144,14 @@ function CategoryItem({ item, onPress }: { item: Category; onPress: () => void }
         <Text numberOfLines={1} style={[styles.categoryTitle, { color: theme.colors.text }]}>
           {item.categoryName}
         </Text>
-        <Text numberOfLines={1} style={[styles.categorySubtitle, { color: theme.colors.textSecondary }]}>
-          {item.parentName ?? 'Tap to explore'}
-        </Text>
+        {item.parentName ? (
+          <Text
+            numberOfLines={1}
+            style={[styles.categorySubtitle, { color: theme.colors.textSecondary }]}
+          >
+            {item.parentName}
+          </Text>
+        ) : null}
       </View>
 
       <View style={[styles.categoryRowArrow, { backgroundColor: theme.colors.primary + '12' }]}>
@@ -224,30 +230,12 @@ function RecentPurchaseCard({
         ]}
       />
 
-      <View style={styles.recentCardHeader}>
-        <View
-          style={[
-            styles.recentCardTag,
-            {
-              backgroundColor: theme.colors.primary + '14',
-            },
-          ]}
-        >
-          <Text style={[styles.recentCardTagText, { color: theme.colors.primary }]}>
-            Recent buy
-          </Text>
-        </View>
-
-        <Text style={[styles.recentCardHint, { color: theme.colors.textSecondary }]}>
-          Tap to reopen
-        </Text>
-      </View>
-
       <View
         style={[
           styles.recentCardVisual,
           {
-            backgroundColor: theme.colors.primary + '08',
+            backgroundColor: '#FFFFFF',
+            borderColor: theme.colors.primary + '16',
           },
         ]}
       >
@@ -277,17 +265,6 @@ function RecentPurchaseCard({
           >
             {item.name}
           </Text>
-
-          <View
-            style={[
-              styles.recentCardArrow,
-              {
-                backgroundColor: theme.colors.primary + '14',
-              },
-            ]}
-          >
-            <ChevronRight size={14} color={theme.colors.primary} />
-          </View>
         </View>
 
         <View style={styles.recentCardMetaRow}>
@@ -331,6 +308,7 @@ export default function HomeScreen() {
     isLoading: categoriesLoading,
     refetch: refetchCategories,
   } = useCategories();
+  const { data: cartsData } = useCarts({ page: 1, limit: 1 });
   const { data: spendingData, refetch: refetchSpending } = useSpending({ limit: 5 });
   const { data: featuredData, refetch: refetchFeatured } = useFeaturedProducts(10);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -414,6 +392,7 @@ export default function HomeScreen() {
   const carouselInterval = CARD_WIDTH + CARD_GAP;
   const carouselBaseCount = recentItems.length;
   const carouselStartIndex = carouselBaseCount > 1 ? carouselBaseCount : 0;
+  const cartCount = cartsData?.total ?? 0;
 
   useEffect(() => {
     if (carouselBaseCount <= 1) return;
@@ -506,8 +485,24 @@ export default function HomeScreen() {
             className="w-10 h-10 rounded-full items-center justify-center bg-gray-50 dark:bg-slate-800"
             accessibilityRole="button"
             accessibilityLabel="Open carts"
+            style={styles.headerIconButton}
           >
             <ShoppingCart size={20} color={theme.colors.text} />
+            {cartCount > 0 ? (
+              <View
+                style={[
+                  styles.headerCartBadge,
+                  {
+                    backgroundColor: theme.colors.primary,
+                    borderColor: theme.colors.background,
+                  },
+                ]}
+              >
+                <Text style={styles.headerCartBadgeText}>
+                  {cartCount > 99 ? '99+' : String(cartCount)}
+                </Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push('/notifications')}
@@ -583,22 +578,6 @@ export default function HomeScreen() {
                 </Text>
               </View>
 
-              <View
-                style={[
-                  styles.recentCountPill,
-                  {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.recentCountValue, { color: theme.colors.text }]}>
-                  {recentItems.length}
-                </Text>
-                <Text style={[styles.recentCountLabel, { color: theme.colors.textSecondary }]}>
-                  items
-                </Text>
-              </View>
             </View>
 
             <FlatList
@@ -929,34 +908,12 @@ const styles = {
     fontSize: 13,
     lineHeight: 18,
   },
-  recentCountPill: {
-    minWidth: 56,
-    borderWidth: 1,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    gap: 1,
-  },
-  recentCountValue: {
-    fontSize: 18,
-    lineHeight: 22,
-    fontWeight: '800' as const,
-  },
-  recentCountLabel: {
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '600' as const,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 0.4,
-  },
   recentCard: {
     width: CARD_WIDTH,
     borderWidth: 1,
     borderRadius: 26,
     padding: spacing.md,
-    gap: 10,
+    gap: 12,
     overflow: 'hidden' as const,
     ...shadows.md,
   },
@@ -967,34 +924,10 @@ const styles = {
     right: 0,
     height: 4,
   },
-  recentCardHeader: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'space-between' as const,
-    gap: spacing.sm,
-    paddingTop: 2,
-  },
-  recentCardTag: {
-    alignSelf: 'flex-start' as const,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-  },
-  recentCardTagText: {
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '700' as const,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 0.4,
-  },
-  recentCardHint: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600' as const,
-  },
   recentCardVisual: {
-    height: 154,
+    height: 188,
     borderRadius: 22,
+    borderWidth: 1,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     overflow: 'hidden' as const,
@@ -1020,12 +953,12 @@ const styles = {
     fontWeight: '700' as const,
   },
   recentCardImage: {
-    width: '74%',
-    height: '74%',
+    width: '90%',
+    height: '90%',
   },
   recentCardEmoji: {
-    fontSize: 56,
-    lineHeight: 60,
+    fontSize: 72,
+    lineHeight: 76,
   },
   recentCardBody: {
     gap: 10,
@@ -1042,13 +975,6 @@ const styles = {
     lineHeight: 22,
     fontWeight: '700' as const,
     letterSpacing: -0.1,
-  },
-  recentCardArrow: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
   },
   recentCardMetaRow: {
     flexDirection: 'row' as const,
@@ -1085,5 +1011,26 @@ const styles = {
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '600' as const,
+  },
+  headerIconButton: {
+    position: 'relative' as const,
+  },
+  headerCartBadge: {
+    position: 'absolute' as const,
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    borderWidth: 2,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  headerCartBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    lineHeight: 10,
+    fontWeight: '800' as const,
   },
 } as const;

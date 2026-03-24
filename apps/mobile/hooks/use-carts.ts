@@ -5,7 +5,7 @@ import type {
   PaginatedResponse,
   Cart,
   CartDetail,
-  CartComparisonRetailer,
+  CartComparisonResponse,
   PaginatedParams,
 } from '@/types';
 
@@ -38,7 +38,7 @@ export function useCart(id: string) {
 export function useCartComparison(id: string) {
   return useQuery({
     queryKey: keys.compare(id),
-    queryFn: () => apiClient.get<CartComparisonRetailer[]>(`/carts/${id}/compare`),
+    queryFn: () => apiClient.get<CartComparisonResponse>(`/carts/${id}/compare`),
     staleTime: STALE_TIME_LIST,
     enabled: !!id,
   });
