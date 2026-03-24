@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -26,6 +26,11 @@ const GRID_GAP = spacing.sm;
 const GRID_PADDING = spacing.lg;
 const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP) / 2;
 
+function firstParam(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return value[0] ?? '';
+  return value ?? '';
+}
+
 export default function SearchScreen() {
   const theme = useTheme();
   const router = useRouter();
@@ -36,10 +41,20 @@ export default function SearchScreen() {
   }>();
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(params.categoryId || '');
-  const [selectedAidProgram, setSelectedAidProgram] = useState(params.aidProgramId || '');
+  const [selectedCategory, setSelectedCategory] = useState(firstParam(params.categoryId));
+  const [selectedAidProgram, setSelectedAidProgram] = useState(firstParam(params.aidProgramId));
   const [filterOpen, setFilterOpen] = useState(false);
   const debounceRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    setSelectedCategory(firstParam(params.categoryId));
+    setSelectedAidProgram(firstParam(params.aidProgramId));
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = undefined;
+    setQuery('');
+    setDebouncedQuery('');
+    setFilterOpen(false);
+  }, [params.categoryId, params.aidProgramId]);
 
   const { data: categoriesData } = useCategories();
   const { data: aidData } = useAidPrograms();

@@ -9,24 +9,24 @@ import {
   Image,
   Dimensions,
 } from 'react-native';
-
-const SCREEN_WIDTH = Dimensions.get('window').width;
-const CARD_WIDTH = SCREEN_WIDTH * 0.6;
-const CARD_GAP = 12;
-const CAROUSEL_HORIZONTAL_PADDING = (SCREEN_WIDTH - CARD_WIDTH) / 2;
 import { useRouter } from 'expo-router';
-import { Bell } from 'lucide-react-native';
+import { Bell, ChevronRight } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme, spacing } from '@/lib/theme';
+
+import { useTheme, spacing, radius, shadows } from '@/lib/theme';
 import { useCategories } from '@/hooks/use-categories';
 import { useSpending } from '@/hooks/use-spending';
 import { useFeaturedProducts } from '@/hooks/use-search';
 import { ProductCard, SearchBar, Skeleton } from '@/components/ui';
 import type { Category } from '@/types';
 
-const CATEGORY_CELL_SIZE = (SCREEN_WIDTH - spacing['2xl'] * 2 - spacing.sm * 2) / 3;
-
-// @ts-ignore – local asset
+const SCREEN_WIDTH = Dimensions.get('window').width;
+const CARD_WIDTH = SCREEN_WIDTH * 0.6;
+const CARD_GAP = 12;
+const CAROUSEL_HORIZONTAL_PADDING = (SCREEN_WIDTH - CARD_WIDTH) / 2;
+const CATEGORY_GROUP_GAP = spacing.md;
+const CATEGORY_ROW_GAP = spacing.sm;
+// @ts-ignore - local asset
 const logo = require('@/assets/valuetrack.jpg');
 
 interface RecentItem {
@@ -72,19 +72,82 @@ function CarouselDots({
   );
 }
 
-function CategoryItem({ item, onPress }: { item: Category; onPress: () => void }) {
+function LoadingCategories() {
+  const theme = useTheme();
+
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.7} style={{ width: CATEGORY_CELL_SIZE }}>
-      <View
-        className="rounded-xl border items-center justify-center px-2 bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700"
-        style={{ height: CATEGORY_CELL_SIZE }}
-      >
-        <Text
-          numberOfLines={2}
-          className="text-[13px] leading-[18px] text-gray-900 dark:text-gray-50 text-center"
+    <View style={styles.categoryGroups}>
+      {Array.from({ length: 3 }).map((_, i) => (
+        <View
+          key={i}
+          style={[
+            styles.categoryGroup,
+            {
+              backgroundColor: theme.colors.background,
+              borderColor: theme.colors.border,
+            },
+          ]}
         >
+          <View style={styles.categoryGroupHeader}>
+            <View
+              style={[
+                styles.categoryGroupBadge,
+                { backgroundColor: theme.colors.primary + '12' },
+              ]}
+            >
+              <Skeleton width={16} height={16} borderRadius={999} />
+            </View>
+            <View style={styles.categoryGroupHeaderText}>
+              <Skeleton width={92} height={12} />
+            </View>
+          </View>
+
+          <View style={styles.categoryGroupList}>
+            {Array.from({ length: 2 }).map((__, index) => (
+              <View key={index} style={styles.categoryCard}>
+                <View style={styles.categoryRowBody}>
+                  <Skeleton width="74%" height={15} />
+                  <Skeleton width="52%" height={11} />
+                </View>
+                <Skeleton width={16} height={16} borderRadius={999} />
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function CategoryItem({ item, onPress }: { item: Category; onPress: () => void }) {
+  const theme = useTheme();
+
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.78}
+      accessibilityLabel={`Open ${item.categoryName}`}
+      accessibilityRole="button"
+      style={[
+        styles.categoryCard,
+        {
+          backgroundColor: theme.colors.background,
+          borderColor: theme.colors.border,
+          shadowColor: theme.colors.text,
+        },
+      ]}
+    >
+      <View style={styles.categoryRowBody}>
+        <Text numberOfLines={1} style={[styles.categoryTitle, { color: theme.colors.text }]}>
           {item.categoryName}
         </Text>
+        <Text numberOfLines={1} style={[styles.categorySubtitle, { color: theme.colors.textSecondary }]}>
+          {item.parentName ?? 'Tap to explore'}
+        </Text>
+      </View>
+
+      <View style={[styles.categoryRowArrow, { backgroundColor: theme.colors.primary + '12' }]}>
+        <ChevronRight size={14} color={theme.colors.primary} />
       </View>
     </TouchableOpacity>
   );
@@ -122,18 +185,6 @@ function getProductEmoji(name: string): string {
   return '📦';
 }
 
-function LoadingCategories() {
-  return (
-    <View className="flex-row flex-wrap justify-start gap-2">
-      {[1, 2, 3, 4, 5, 6].map((i) => (
-        <View key={i} style={{ width: CATEGORY_CELL_SIZE }}>
-          <Skeleton width={CATEGORY_CELL_SIZE} height={CATEGORY_CELL_SIZE} borderRadius={12} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
 export default function HomeScreen() {
   const theme = useTheme();
   const router = useRouter();
@@ -156,8 +207,27 @@ export default function HomeScreen() {
   const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
 
   const categories = categoriesData?.data ?? [];
+  const categoryGroups = useMemo(() => {
+    const sorted = [...categories].sort((a, b) => a.categoryName.localeCompare(b.categoryName));
+    const grouped = new Map<string, Category[]>();
 
-  // Extract product items from recent spending, fallback to featured products
+    for (const category of sorted) {
+      const rawLetter = category.categoryName.trim().charAt(0).toUpperCase();
+      const letter = rawLetter >= 'A' && rawLetter <= 'Z' ? rawLetter : '#';
+      const existing = grouped.get(letter);
+      if (existing) {
+        existing.push(category);
+      } else {
+        grouped.set(letter, [category]);
+      }
+    }
+
+    const orderKey = (letter: string) => (letter === '#' ? 'ZZ' : letter);
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => orderKey(a).localeCompare(orderKey(b)))
+      .map(([letter, items]) => ({ letter, items }));
+  }, [categories]);
+
   const recentItems: RecentItem[] = useMemo(() => {
     const transactions = spendingData?.data ?? [];
     const items: RecentItem[] = [];
@@ -180,7 +250,6 @@ export default function HomeScreen() {
     }
     if (items.length > 0) return items;
 
-    // Fallback: use real products with images and prices from the search API
     const categoryMap = new Map(categories.map((c) => [c.categoryId, c.categoryName]));
     const featured = (featuredData?.data ?? []).filter((p) => p.imageUrl);
     if (featured.length > 0) {
@@ -200,7 +269,6 @@ export default function HomeScreen() {
     return DEFAULT_RECENT_ITEMS;
   }, [spendingData, featuredData, categories]);
 
-  // Auto-scroll carousel
   useEffect(() => {
     const itemCount = recentItems.length;
     if (itemCount <= 1) return;
@@ -228,16 +296,19 @@ export default function HomeScreen() {
     setRefreshing(false);
   };
 
-  const handleSearch = () => {
+  const handleSearch = useCallback(() => {
     router.push('/search');
-  };
+  }, [router]);
 
-  const handleCategoryPress = (cat: Category) => {
-    router.push({
-      pathname: '/search',
-      params: { categoryId: cat.categoryId, categoryName: cat.categoryName },
-    });
-  };
+  const handleCategoryPress = useCallback(
+    (cat: Category) => {
+      router.push({
+        pathname: '/search',
+        params: { categoryId: cat.categoryId, categoryName: cat.categoryName },
+      });
+    },
+    [router],
+  );
 
   const renderCarouselItem = useCallback(
     ({ item }: { item: RecentItem }) => (
@@ -264,7 +335,6 @@ export default function HomeScreen() {
 
   return (
     <View className="flex-1 bg-white dark:bg-slate-950">
-      {/* Top Navigation Bar */}
       <View
         className="flex-row items-center justify-between px-6 pb-3 border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950"
         style={{ paddingTop: insets.top + 8 }}
@@ -284,7 +354,6 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: 48 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {/* Search Bar */}
         <View className="px-6 pt-4 mb-3">
           <TouchableOpacity activeOpacity={0.7} onPress={handleSearch}>
             <View pointerEvents="none">
@@ -293,7 +362,6 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Recently Bought — Carousel */}
         <View className="mt-5">
           <Text className="text-lg leading-6 font-semibold text-gray-900 dark:text-gray-50 mb-4 px-6">
             Recently Bought
@@ -325,26 +393,237 @@ export default function HomeScreen() {
           />
         </View>
 
-        {/* Categories */}
         <View className="px-6 mt-8">
-          <Text className="text-lg leading-6 font-semibold text-gray-900 dark:text-gray-50 mb-4">
-            Categories
-          </Text>
-          {categoriesLoading ? (
-            <LoadingCategories />
-          ) : (
-            <View className="flex-row flex-wrap justify-start gap-2">
-              {categories.map((cat) => (
-                <CategoryItem
-                  key={cat.categoryId}
-                  item={cat}
-                  onPress={() => handleCategoryPress(cat)}
-                />
-              ))}
+          <View
+            style={[
+              styles.categorySection,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                shadowColor: theme.colors.text,
+              },
+            ]}
+          >
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionHeaderText}>
+                <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Categories</Text>
+                <Text style={[styles.sectionDescription, { color: theme.colors.textSecondary }]}>
+                  {categoryGroups.length > 0
+                    ? `${categories.length} categories grouped by letter`
+                    : 'Browse by category'}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={handleSearch}
+                activeOpacity={0.8}
+                style={[
+                  styles.sectionAction,
+                  {
+                    backgroundColor: theme.colors.primary + '12',
+                    borderColor: theme.colors.primary + '20',
+                  },
+                ]}
+              >
+                <Text style={[styles.sectionActionLabel, { color: theme.colors.primary }]}>View all</Text>
+                <ChevronRight size={14} color={theme.colors.primary} />
+              </TouchableOpacity>
             </View>
-          )}
+
+            {categoriesLoading ? (
+              <LoadingCategories />
+            ) : categoryGroups.length > 0 ? (
+              <View style={styles.categoryGroups}>
+                {categoryGroups.map((group) => (
+                  <View
+                    key={group.letter}
+                    style={[
+                      styles.categoryGroup,
+                      {
+                        backgroundColor: theme.colors.background,
+                        borderColor: theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.categoryGroupHeader}>
+                      <View
+                        style={[
+                          styles.categoryGroupBadge,
+                          { backgroundColor: theme.colors.primary + '12' },
+                        ]}
+                      >
+                        <Text style={[styles.categoryGroupBadgeText, { color: theme.colors.primary }]}>
+                          {group.letter}
+                        </Text>
+                      </View>
+                      <View style={styles.categoryGroupHeaderText}>
+                        <Text
+                          style={[
+                            styles.categoryGroupSubtitle,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
+                          {group.items.length} categories
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.categoryGroupList}>
+                      {group.items.map((cat) => (
+                        <CategoryItem
+                          key={cat.categoryId}
+                          item={cat}
+                          onPress={() => handleCategoryPress(cat)}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View style={styles.categoryEmptyState}>
+                <Text style={[styles.categoryEmptyTitle, { color: theme.colors.text }]}>
+                  No categories available yet
+                </Text>
+                <Text
+                  style={[styles.categoryEmptyDescription, { color: theme.colors.textSecondary }]}
+                >
+                  Pull to refresh or check back after the next sync.
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
       </ScrollView>
     </View>
   );
 }
+
+const styles = {
+  categorySection: {
+    position: 'relative' as const,
+    overflow: 'hidden' as const,
+    borderWidth: 1,
+    borderRadius: 28,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...shadows.lg,
+  },
+  categoryGroups: {
+    gap: CATEGORY_GROUP_GAP,
+  },
+  sectionHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'space-between' as const,
+    gap: spacing.md,
+  },
+  sectionHeaderText: {
+    gap: 4,
+    flex: 1,
+  },
+  sectionTitle: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700' as const,
+  },
+  sectionDescription: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  sectionAction: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    alignSelf: 'flex-start' as const,
+  },
+  sectionActionLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600' as const,
+  },
+  categoryGroup: {
+    borderWidth: 1,
+    borderRadius: 24,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  categoryGroupHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+  },
+  categoryGroupBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  categoryGroupBadgeText: {
+    fontSize: 15,
+    lineHeight: 18,
+    fontWeight: '800' as const,
+  },
+  categoryGroupHeaderText: {
+    flex: 1,
+    gap: 2,
+  },
+  categoryGroupSubtitle: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  categoryGroupList: {
+    gap: CATEGORY_ROW_GAP,
+  },
+  categoryCard: {
+    width: '100%',
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+    overflow: 'hidden' as const,
+    ...shadows.sm,
+  },
+  categoryRowBody: {
+    flex: 1,
+    gap: 2,
+  },
+  categoryRowArrow: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  categoryTitle: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '700' as const,
+  },
+  categorySubtitle: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  categoryEmptyState: {
+    paddingVertical: spacing.lg,
+    gap: 6,
+    alignItems: 'center' as const,
+  },
+  categoryEmptyTitle: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '700' as const,
+  },
+  categoryEmptyDescription: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+} as const;
