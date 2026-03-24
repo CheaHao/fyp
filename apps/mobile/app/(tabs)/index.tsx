@@ -10,7 +10,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight, Heart } from 'lucide-react-native';
+import { Bell, ChevronRight, Heart, ShoppingCart } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme, spacing, radius, shadows } from '@/lib/theme';
@@ -499,13 +499,26 @@ export default function HomeScreen() {
         style={{ paddingTop: insets.top + 8 }}
       >
         <Image source={logo} className="w-[150px] h-[44px]" resizeMode="contain" />
-        <TouchableOpacity
-          onPress={() => router.push('/notifications')}
-          hitSlop={8}
-          className="w-10 h-10 rounded-full items-center justify-center bg-gray-50 dark:bg-slate-800"
-        >
-          <Bell size={22} color={theme.colors.text} />
-        </TouchableOpacity>
+        <View className="flex-row items-center gap-2">
+          <TouchableOpacity
+            onPress={() => router.push('/carts')}
+            hitSlop={8}
+            className="w-10 h-10 rounded-full items-center justify-center bg-gray-50 dark:bg-slate-800"
+            accessibilityRole="button"
+            accessibilityLabel="Open carts"
+          >
+            <ShoppingCart size={20} color={theme.colors.text} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => router.push('/notifications')}
+            hitSlop={8}
+            className="w-10 h-10 rounded-full items-center justify-center bg-gray-50 dark:bg-slate-800"
+            accessibilityRole="button"
+            accessibilityLabel="Open notifications"
+          >
+            <Bell size={22} color={theme.colors.text} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView

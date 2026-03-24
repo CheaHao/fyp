@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, Heart, ShoppingCart, Bell, User } from 'lucide-react-native';
+import { Home, Heart, BarChart3, Bell, User } from 'lucide-react-native';
 import { useTheme, typography } from '@/lib/theme';
 
 export default function TabLayout() {
@@ -39,10 +39,10 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="carts"
+        name="analytics"
         options={{
-          title: 'Carts',
-          tabBarIcon: ({ color, size }) => <ShoppingCart size={size} color={color} />,
+          title: 'Analytics',
+          tabBarIcon: ({ color, size }) => <BarChart3 size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -57,6 +57,12 @@ export default function TabLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="carts"
+        options={{
+          href: null,
         }}
       />
       <Tabs.Screen

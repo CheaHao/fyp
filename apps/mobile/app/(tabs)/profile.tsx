@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { User, Wallet, BarChart3, Heart, MapPin, LogOut, ChevronRight } from 'lucide-react-native';
+import { User, Wallet, Heart, MapPin, LogOut, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { Avatar, Card, Divider } from '@/components/ui';
@@ -73,12 +73,6 @@ export default function ProfileScreen() {
           icon={<Wallet size={20} color={theme.colors.primary} />}
           label="Spending History"
           onPress={() => router.push('/spending/add')}
-        />
-        <View className="h-px ml-[52px] bg-gray-100 dark:bg-slate-800" />
-        <MenuItem
-          icon={<BarChart3 size={20} color={theme.colors.primary} />}
-          label="Analytics"
-          onPress={() => router.push('/spending/analytics')}
         />
         <View className="h-px ml-[52px] bg-gray-100 dark:bg-slate-800" />
         <MenuItem
