@@ -4,6 +4,7 @@ import { SpendingService } from '../services/spending.service';
 import { SpendingTransactionsRepository } from '../repositories/spending-transactions.repository';
 import { SpendingItemsRepository } from '../repositories/spending-items.repository';
 import { TransactionSource } from '@valuetrack/shared-types';
+import { DRIZZLE } from '@database/database.providers';
 
 describe('SpendingService', () => {
   let service: SpendingService;
@@ -16,6 +17,7 @@ describe('SpendingService', () => {
   const storeId = '550e8400-e29b-41d4-a716-446655440030';
   const itemId = '550e8400-e29b-41d4-a716-446655440020';
   const productId = '550e8400-e29b-41d4-a716-446655440040';
+  const tx = {} as any;
 
   const mockTransaction = {
     spendingTransactionId: transactionId,
@@ -59,6 +61,12 @@ describe('SpendingService', () => {
             deleteByTransactionId: jest.fn(),
           },
         },
+        {
+          provide: DRIZZLE,
+          useValue: {
+            transaction: jest.fn(async (callback: any) => callback(tx)),
+          },
+        },
       ],
     }).compile();
 
@@ -75,6 +83,7 @@ describe('SpendingService', () => {
     it('should create a transaction with items', async () => {
       transactionsRepo.create.mockResolvedValue(mockTransaction as any);
       itemsRepo.createBatch.mockResolvedValue([mockItem] as any);
+      itemsRepo.findByTransactionId.mockResolvedValue([mockItem] as any);
 
       const result = await service.create(userId, {
         storeId,
@@ -104,6 +113,7 @@ describe('SpendingService', () => {
     it('should default currency to MYR', async () => {
       transactionsRepo.create.mockResolvedValue(mockTransaction as any);
       itemsRepo.createBatch.mockResolvedValue([mockItem] as any);
+      itemsRepo.findByTransactionId.mockResolvedValue([mockItem] as any);
 
       await service.create(userId, {
         occurredAt: '2026-03-15T10:00:00Z',
@@ -198,6 +208,45 @@ describe('SpendingService', () => {
       expect(transactionsRepo.update).toHaveBeenCalledWith(
         transactionId,
         expect.objectContaining({ totalAmount: '60' }),
+        tx,
+      );
+    });
+
+    it('should replace items when provided', async () => {
+      transactionsRepo.findById.mockResolvedValue(mockTransaction as any);
+      transactionsRepo.update.mockResolvedValue(mockTransaction as any);
+      itemsRepo.deleteByTransactionId.mockResolvedValue(1);
+      itemsRepo.createBatch.mockResolvedValue([mockItem] as any);
+      itemsRepo.findByTransactionId.mockResolvedValue([mockItem] as any);
+
+      await service.update(transactionId, userId, false, {
+        items: [
+          {
+            productId,
+            quantity: 3,
+            unitPrice: 5,
+            lineTotal: 15,
+          },
+        ],
+      });
+
+      expect(itemsRepo.deleteByTransactionId).toHaveBeenCalledWith(transactionId, tx);
+      expect(itemsRepo.createBatch).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            spendingTransactionId: transactionId,
+            productId,
+            quantity: '3',
+            unitPrice: '5',
+            lineTotal: '15',
+          }),
+        ],
+        tx,
+      );
+      expect(transactionsRepo.update).toHaveBeenCalledWith(
+        transactionId,
+        expect.objectContaining({ totalAmount: '15' }),
+        tx,
       );
     });
 

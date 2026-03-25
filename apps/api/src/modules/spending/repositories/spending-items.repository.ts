@@ -19,15 +19,18 @@ export class SpendingItemsRepository {
 
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
-  async createBatch(items: NewSpendingItem[]): Promise<SpendingItem[]> {
+  async createBatch(items: NewSpendingItem[], db: DrizzleDB = this.db): Promise<SpendingItem[]> {
     if (items.length === 0) return [];
-    const result = await this.db.insert(spendingItems).values(items).returning();
+    const result = await db.insert(spendingItems).values(items).returning();
     this.logger.log(`Created ${result.length} spending items`);
     return result;
   }
 
-  async findByTransactionId(transactionId: string): Promise<SpendingItemWithProduct[]> {
-    const rows = await this.db
+  async findByTransactionId(
+    transactionId: string,
+    db: DrizzleDB = this.db,
+  ): Promise<SpendingItemWithProduct[]> {
+    const rows = await db
       .select({
         spendingItemId: spendingItems.spendingItemId,
         spendingTransactionId: spendingItems.spendingTransactionId,
@@ -66,8 +69,8 @@ export class SpendingItemsRepository {
     }));
   }
 
-  async deleteByTransactionId(transactionId: string): Promise<number> {
-    const result = await this.db
+  async deleteByTransactionId(transactionId: string, db: DrizzleDB = this.db): Promise<number> {
+    const result = await db
       .delete(spendingItems)
       .where(eq(spendingItems.spendingTransactionId, transactionId))
       .returning();

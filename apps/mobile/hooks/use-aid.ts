@@ -54,10 +54,7 @@ export function useAidEligibleProducts(programId: string, params: PaginatedParam
 export function useAidEligibleSupermarkets(programId: string) {
   return useQuery({
     queryKey: keys.supermarkets(programId),
-    queryFn: () =>
-      apiClient.get<PaginatedResponse<AidSupermarketEligibility>>(
-        `/aid/programs/${programId}/supermarkets?limit=100`,
-      ),
+    queryFn: () => apiClient.get<AidSupermarketEligibility[]>(`/aid/programs/${programId}/supermarkets`),
     staleTime: STALE_TIME_DETAIL,
     enabled: !!programId,
   });

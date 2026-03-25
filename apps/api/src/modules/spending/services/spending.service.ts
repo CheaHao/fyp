@@ -1,4 +1,5 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { SpendingTransactionsRepository, SpendingItemsRepository } from '../repositories';
 import {
   CreateSpendingTransactionDto,
@@ -16,6 +17,7 @@ export class SpendingService {
   constructor(
     private readonly transactionsRepo: SpendingTransactionsRepository,
     private readonly itemsRepo: SpendingItemsRepository,
+    @Inject(DRIZZLE) private readonly db: DrizzleDB,
   ) {}
 
   async create(
@@ -90,17 +92,49 @@ export class SpendingService {
   ): Promise<SpendingTransactionResponseDto> {
     await this.validateOwnership(id, userId, isAdmin);
 
-    const updateData: Record<string, unknown> = {};
-    if (dto.storeId !== undefined) updateData.storeId = dto.storeId;
-    if (dto.occurredAt !== undefined) updateData.occurredAt = new Date(dto.occurredAt);
-    if (dto.totalAmount !== undefined) updateData.totalAmount = String(dto.totalAmount);
-    if (dto.currency !== undefined) updateData.currency = dto.currency;
-    if (dto.source !== undefined) updateData.source = dto.source;
+    return this.db.transaction(async (tx) => {
+      const updateData: Record<string, unknown> = {};
+      if (dto.storeId !== undefined) updateData.storeId = dto.storeId;
+      if (dto.occurredAt !== undefined) updateData.occurredAt = new Date(dto.occurredAt);
+      if (dto.currency !== undefined) updateData.currency = dto.currency;
+      if (dto.source !== undefined) updateData.source = dto.source;
 
-    const updated = await this.transactionsRepo.update(id, updateData);
-    const items = await this.itemsRepo.findByTransactionId(id);
+      if (dto.items) {
+        const normalizedItems = dto.items.map((item) => {
+          const quantity = Number(item.quantity);
+          const unitPrice = Number(item.unitPrice);
+          const lineTotal = Math.round(quantity * unitPrice * 100) / 100;
 
-    return this.toResponseDto(updated!, items);
+          return {
+            spendingTransactionId: id,
+            productId: item.productId ?? null,
+            quantity: String(quantity),
+            unitPrice: String(unitPrice),
+            lineTotal: String(lineTotal),
+          };
+        });
+
+        updateData.totalAmount =
+          dto.totalAmount !== undefined
+            ? String(dto.totalAmount)
+            : String(
+                normalizedItems.reduce(
+                  (sum, item) => sum + Number(item.lineTotal ?? 0),
+                  0,
+                ),
+              );
+
+        await this.itemsRepo.deleteByTransactionId(id, tx);
+        await this.itemsRepo.createBatch(normalizedItems, tx);
+      } else if (dto.totalAmount !== undefined) {
+        updateData.totalAmount = String(dto.totalAmount);
+      }
+
+      const updated = await this.transactionsRepo.update(id, updateData, tx);
+      const items = await this.itemsRepo.findByTransactionId(id, tx);
+
+      return this.toResponseDto(updated!, items);
+    });
   }
 
   async delete(id: string, userId: string, isAdmin: boolean): Promise<void> {

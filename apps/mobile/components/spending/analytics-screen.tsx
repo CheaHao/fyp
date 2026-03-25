@@ -1,9 +1,12 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   RefreshControl,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,16 +17,16 @@ import {
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
 import { BarChart3, ChevronRight } from 'lucide-react-native';
-import { Card, EmptyState } from '@/components/ui';
+import { Button, Card, EmptyState, Input } from '@/components/ui';
 import {
   useMonthlyAnalytics,
   useSpendingTrends,
 } from '@/hooks/use-spending-analytics';
-import { useSpending } from '@/hooks/use-spending';
+import { useSpending, useUpdateSpending } from '@/hooks/use-spending';
 import { useStores, useSupermarkets } from '@/hooks/use-retailers';
 import { radius, shadows, spacing, typography, useTheme } from '@/lib/theme';
 import { formatDateTime, formatPrice } from '@/lib/utils';
-import type { SpendingTrend, SpendingTransaction } from '@/types';
+import type { CreateSpendingItemInput, SpendingTrend, SpendingTransaction } from '@/types';
 
 const PIE_COLORS = ['#3B82F6', '#22C55E', '#F59E0B', '#8B5CF6', '#EC4899'];
 const CHART_HEIGHT = 190;
@@ -31,6 +34,28 @@ const CHART_TOP = 16;
 const CHART_BOTTOM = 30;
 const CHART_LEFT_GUTTER = 62;
 const CHART_RIGHT_GUTTER = 16;
+const TAB_OPTIONS = ['analytics', 'history'] as const;
+const SOURCE_OPTIONS: Array<{ value: SpendingTransaction['source']; label: string }> = [
+  { value: 'manual', label: 'Manual' },
+  { value: 'automated', label: 'Automated' },
+  { value: 'receipt_scan', label: 'Receipt scan' },
+];
+
+type SpendingTab = (typeof TAB_OPTIONS)[number];
+
+type SpendingEditDraft = {
+  storeId: string;
+  occurredAt: string;
+  currency: string;
+  source: SpendingTransaction['source'];
+  items: Array<{
+    spendingItemId: string;
+    productId: string | null;
+    productName: string;
+    quantity: string;
+    unitPrice: string;
+  }>;
+};
 
 function monthDate(month: string) {
   const [year, monthNumber] = month.split('-').map(Number);
@@ -64,6 +89,48 @@ function pieSlice(cx: number, cy: number, radiusSize: number, start: number, end
   const largeArcFlag = end - start > 180 ? 1 : 0;
 
   return `M ${cx} ${cy} L ${x1} ${y1} A ${radiusSize} ${radiusSize} 0 ${largeArcFlag} 1 ${x2} ${y2} Z`;
+}
+
+function formatTransactionSource(source: SpendingTransaction['source']) {
+  switch (source) {
+    case 'manual':
+      return 'Manual';
+    case 'automated':
+      return 'Automated';
+    case 'receipt_scan':
+      return 'Receipt scan';
+    default:
+      return source;
+  }
+}
+
+function buildTransactionDraft(transaction: SpendingTransaction): SpendingEditDraft {
+  return {
+    storeId: transaction.storeId ?? '',
+    occurredAt: format(new Date(transaction.occurredAt), 'yyyy-MM-dd'),
+    currency: transaction.currency ?? 'MYR',
+    source: transaction.source,
+    items: (transaction.items ?? []).map((item) => ({
+      spendingItemId: item.spendingItemId,
+      productId: item.productId ?? null,
+      productName: item.product?.name ?? 'Item',
+      quantity: String(Number(item.quantity ?? 0)),
+      unitPrice: String(Number(item.unitPrice ?? 0)),
+    })),
+  };
+}
+
+function roundMoney(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
+function calculateDraftItemTotal(quantityText: string, unitPriceText: string) {
+  const quantity = Number.parseFloat(quantityText);
+  const unitPrice = Number.parseFloat(unitPriceText);
+  if (!Number.isFinite(quantity) || !Number.isFinite(unitPrice) || quantity <= 0 || unitPrice <= 0) {
+    return 0;
+  }
+  return roundMoney(quantity * unitPrice);
 }
 
 function buildTrendPoints(data: SpendingTrend[], width: number) {
@@ -376,14 +443,18 @@ function TrendChart({
 export default function AnalyticsScreen() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
+  const [activeTab, setActiveTab] = React.useState<SpendingTab>('analytics');
   const [selectedMonth, setSelectedMonth] = React.useState<string | null>(null);
   const [selectedWeekIndex, setSelectedWeekIndex] = React.useState(0);
   const [selectedCategoryId, setSelectedCategoryId] = React.useState<string | null>(null);
   const [selectedSupermarketName, setSelectedSupermarketName] = React.useState<string | null>(null);
   const [categorySheetId, setCategorySheetId] = React.useState<string | null>(null);
   const [supermarketSheetName, setSupermarketSheetName] = React.useState<string | null>(null);
+  const [editingTransaction, setEditingTransaction] = React.useState<SpendingTransaction | null>(null);
+  const [editDraft, setEditDraft] = React.useState<SpendingEditDraft | null>(null);
 
   const monthlyQuery = useMonthlyAnalytics();
+  const updateSpending = useUpdateSpending();
   const monthly = monthlyQuery.data ?? [];
 
   React.useEffect(() => {
@@ -427,6 +498,13 @@ export default function AnalyticsScreen() {
     storeNameById,
     supermarketNameByStoreId,
   );
+  const historyTransactions = React.useMemo(
+    () =>
+      [...monthTransactions].sort(
+        (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
+      ),
+    [monthTransactions],
+  );
   const weeklyTrend = [...(trendQuery.data ?? [])].reverse();
 
   React.useEffect(() => {
@@ -447,6 +525,13 @@ export default function AnalyticsScreen() {
       setSelectedSupermarketName(supermarketGroups[0].supermarketName);
     }
   }, [supermarketGroups, selectedSupermarketName]);
+
+  React.useEffect(() => {
+    if (activeTab === 'history') {
+      setCategorySheetId(null);
+      setSupermarketSheetName(null);
+    }
+  }, [activeTab]);
 
   const isLoading = monthlyQuery.isLoading;
 
@@ -528,6 +613,7 @@ export default function AnalyticsScreen() {
         supermarketNameByStoreId,
       )
     : [];
+  const editItems = editDraft?.items ?? [];
 
   function openCategorySheet(categoryId: string) {
     setSelectedCategoryId(categoryId);
@@ -537,6 +623,97 @@ export default function AnalyticsScreen() {
   function openSupermarketSheet(supermarketName: string) {
     setSelectedSupermarketName(supermarketName);
     setSupermarketSheetName(supermarketName);
+  }
+
+  function openTransactionEditor(transaction: SpendingTransaction) {
+    setEditingTransaction(transaction);
+    setEditDraft(buildTransactionDraft(transaction));
+  }
+
+  function closeTransactionEditor() {
+    setEditingTransaction(null);
+    setEditDraft(null);
+  }
+
+  function updateDraftItem(index: number, field: 'quantity' | 'unitPrice', value: string) {
+    setEditDraft((current) => {
+      if (!current) return current;
+      const items = [...current.items];
+      items[index] = { ...items[index], [field]: value };
+      return { ...current, items };
+    });
+  }
+
+  function removeDraftItem(index: number) {
+    setEditDraft((current) => {
+      if (!current) return current;
+      if (current.items.length <= 1) {
+        Alert.alert('Need one item', 'A transaction must keep at least one item.');
+        return current;
+      }
+      return {
+        ...current,
+        items: current.items.filter((_, itemIndex) => itemIndex !== index),
+      };
+    });
+  }
+
+  async function saveTransactionEditor() {
+    if (!editingTransaction || !editDraft) return;
+
+    if (!editDraft.occurredAt.trim()) {
+      Alert.alert('Missing date', 'Enter a transaction date before saving.');
+      return;
+    }
+
+    const normalizedItems: CreateSpendingItemInput[] = editDraft.items
+      .map((item) => {
+        const quantity = Number.parseFloat(item.quantity);
+        const unitPrice = Number.parseFloat(item.unitPrice);
+
+        if (!Number.isFinite(quantity) || !Number.isFinite(unitPrice) || quantity <= 0 || unitPrice <= 0) {
+          return null;
+        }
+
+        const lineTotal = roundMoney(quantity * unitPrice);
+
+        const payload: CreateSpendingItemInput = {
+          quantity,
+          unitPrice,
+          lineTotal,
+        };
+        if (item.productId) {
+          payload.productId = item.productId;
+        }
+        return payload;
+      })
+      .filter((item): item is CreateSpendingItemInput => item !== null);
+
+    if (normalizedItems.length === 0) {
+      Alert.alert('Missing items', 'Keep at least one valid item before saving.');
+      return;
+    }
+
+    const totalAmount = roundMoney(
+      normalizedItems.reduce((sum, item) => sum + item.lineTotal, 0),
+    );
+
+    try {
+      await updateSpending.mutateAsync({
+        id: editingTransaction.spendingTransactionId,
+        data: {
+          storeId: editDraft.storeId.trim() || undefined,
+          occurredAt: editDraft.occurredAt,
+          totalAmount,
+          currency: editDraft.currency.trim().toUpperCase() || 'MYR',
+          source: editDraft.source,
+          items: normalizedItems,
+        },
+      });
+      closeTransactionEditor();
+    } catch (error: any) {
+      Alert.alert('Save failed', error?.message ?? 'Unable to update this transaction.');
+    }
   }
 
   async function refreshAll() {
@@ -597,6 +774,47 @@ export default function AnalyticsScreen() {
         })}
       </ScrollView>
 
+      <View
+        style={[
+          styles.tabToggleRow,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      >
+        {TAB_OPTIONS.map((tab) => {
+          const active = tab === activeTab;
+
+          return (
+            <TouchableOpacity
+              key={tab}
+              activeOpacity={0.85}
+              onPress={() => setActiveTab(tab)}
+              style={[
+                styles.tabToggleButton,
+                {
+                  backgroundColor: active ? theme.colors.primary : 'transparent',
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  typography.bodyMedium,
+                  {
+                    color: active ? theme.colors.background : theme.colors.textSecondary,
+                  },
+                ]}
+              >
+                {tab === 'analytics' ? 'Analytics' : 'History'}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {activeTab === 'analytics' ? (
+        <>
       <SectionCard>
         <Text style={[typography.body, { color: theme.colors.textSecondary }]}>Total Spent</Text>
         <View style={styles.totalRow}>
@@ -900,6 +1118,287 @@ export default function AnalyticsScreen() {
             </Text>
           )}
       </BottomSheetModalView>
+        </>
+      ) : (
+        <>
+          <SectionCard>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending History</Text>
+            <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+              Tap any record to edit the transaction details for {monthLabel}.
+            </Text>
+
+            {historyTransactions.length > 0 ? (
+              <View style={styles.historyList}>
+                {historyTransactions.map((transaction) => (
+                  <Card
+                    key={transaction.spendingTransactionId}
+                    style={StyleSheet.flatten([
+                      styles.historyCard,
+                      {
+                        backgroundColor: theme.colors.background,
+                        borderColor: theme.colors.border,
+                      },
+                    ])}
+                  >
+                    <View style={styles.transactionHeader}>
+                      <View style={styles.transactionHeaderText}>
+                        <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                          {transaction.storeId ? storeNameById.get(transaction.storeId) ?? 'Unknown store' : 'No store'}
+                        </Text>
+                        <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                          {transaction.storeId
+                            ? supermarketNameByStoreId.get(transaction.storeId) ?? 'Unknown supermarket'
+                            : 'Unknown supermarket'}{' '}
+                          • {formatDateTime(transaction.occurredAt)}
+                        </Text>
+                      </View>
+                      <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                        {formatPrice(transaction.totalAmount)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.historyMetaRow}>
+                      <View style={[styles.historyPill, { backgroundColor: theme.colors.surface }]}>
+                        <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                          {formatTransactionSource(transaction.source)}
+                        </Text>
+                      </View>
+                      <View style={[styles.historyPill, { backgroundColor: theme.colors.surface }]}>
+                        <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                          {transaction.items?.length ?? 0} item{(transaction.items?.length ?? 0) === 1 ? '' : 's'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {transaction.items?.length ? (
+                      <View style={styles.historyItems}>
+                        {transaction.items.slice(0, 3).map((spentItem) => (
+                          <View key={spentItem.spendingItemId} style={styles.historyItemRow}>
+                            <View style={styles.transactionItemText}>
+                              <Text style={[typography.body, { color: theme.colors.text }]}>
+                                {spentItem.product?.name ?? 'Item'}
+                              </Text>
+                              <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                                Qty {Number(spentItem.quantity)} x {formatPrice(spentItem.unitPrice)}
+                              </Text>
+                            </View>
+                            <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                              {formatPrice(spentItem.lineTotal)}
+                            </Text>
+                          </View>
+                        ))}
+                        {transaction.items.length > 3 ? (
+                          <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                            +{transaction.items.length - 3} more item
+                            {transaction.items.length - 3 === 1 ? '' : 's'}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
+
+                    <Button
+                      title="Edit record"
+                      variant="outline"
+                      size="sm"
+                      onPress={() => openTransactionEditor(transaction)}
+                      fullWidth
+                    />
+                  </Card>
+                ))}
+              </View>
+            ) : (
+              <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                No spending history for this month yet.
+              </Text>
+            )}
+          </SectionCard>
+
+          <Modal visible={Boolean(editingTransaction)} transparent animationType="slide" onRequestClose={closeTransactionEditor}>
+            <View style={styles.modalRoot}>
+              <Pressable style={styles.modalBackdrop} onPress={closeTransactionEditor} />
+              <KeyboardAvoidingView
+                style={styles.editorKeyboard}
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              >
+                <View
+                  style={[
+                    styles.editorSheet,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <View style={[styles.sheetHandle, { backgroundColor: theme.colors.textTertiary }]} />
+                  <ScrollView contentContainerStyle={styles.editorContent} showsVerticalScrollIndicator={false}>
+                    <View style={styles.editorHeader}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>Edit record</Text>
+                        <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                          Update the transaction metadata. Items are shown below for reference.
+                        </Text>
+                      </View>
+                      <Button title="Close" variant="ghost" size="sm" onPress={closeTransactionEditor} />
+                    </View>
+
+                    <Input
+                      label="Store ID"
+                      value={editDraft?.storeId ?? ''}
+                      onChangeText={(value) =>
+                        setEditDraft((current) => (current ? { ...current, storeId: value } : current))
+                      }
+                      placeholder="Optional"
+                    />
+                    <Input
+                      label="Date"
+                      value={editDraft?.occurredAt ?? ''}
+                      onChangeText={(value) =>
+                        setEditDraft((current) => (current ? { ...current, occurredAt: value } : current))
+                      }
+                      placeholder="YYYY-MM-DD"
+                    />
+                    <View style={styles.editorSourceSection}>
+                      <Text style={[styles.editorLabel, { color: theme.colors.textSecondary }]}>Source</Text>
+                      <View style={[styles.editorSourceRow, { backgroundColor: theme.colors.background }]}>
+                        {SOURCE_OPTIONS.map((option) => {
+                          const active = editDraft?.source === option.value;
+                          return (
+                            <TouchableOpacity
+                              key={option.value}
+                              activeOpacity={0.85}
+                              onPress={() =>
+                                setEditDraft((current) =>
+                                  current ? { ...current, source: option.value } : current,
+                                )
+                              }
+                              style={[
+                                styles.editorSourceChip,
+                                {
+                                  backgroundColor: active ? theme.colors.primary : 'transparent',
+                                  borderColor: active ? theme.colors.primary : theme.colors.border,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  typography.small,
+                                  {
+                                    color: active ? theme.colors.background : theme.colors.textSecondary,
+                                    fontWeight: '600',
+                                  },
+                                ]}
+                              >
+                                {option.label}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+
+                    <View style={styles.editorFieldRow}>
+                      <Input
+                        label="Currency"
+                        value={editDraft?.currency ?? ''}
+                        onChangeText={(value) =>
+                          setEditDraft((current) => (current ? { ...current, currency: value } : current))
+                        }
+                        placeholder="MYR"
+                        autoCapitalize="characters"
+                        containerStyle={{ width: 104 }}
+                      />
+                    </View>
+
+                    {editItems.length ? (
+                      <View style={styles.editorItemsSection}>
+                        <Text style={[styles.editorLabel, { color: theme.colors.textSecondary }]}>Items</Text>
+                        <View style={styles.editorItemsList}>
+                          {editItems.map((item, index) => {
+                            const lineTotal = calculateDraftItemTotal(item.quantity, item.unitPrice);
+
+                            return (
+                              <View
+                                key={item.spendingItemId}
+                                style={[
+                                  styles.editorItemRow,
+                                  {
+                                    backgroundColor: theme.colors.background,
+                                    borderColor: theme.colors.border,
+                                  },
+                                ]}
+                              >
+                                <View style={styles.editorItemBody}>
+                                  <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
+                                    {item.productName}
+                                  </Text>
+                                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                                    Product ID: {item.productId ?? 'Unknown'}
+                                  </Text>
+                                  <View style={styles.editorItemFieldRow}>
+                                    <Input
+                                      label="Qty"
+                                      value={item.quantity}
+                                      onChangeText={(value) => updateDraftItem(index, 'quantity', value)}
+                                      keyboardType="numeric"
+                                      containerStyle={{ flex: 1 }}
+                                    />
+                                    <Input
+                                      label="Unit price"
+                                      value={item.unitPrice}
+                                      onChangeText={(value) => updateDraftItem(index, 'unitPrice', value)}
+                                      keyboardType="decimal-pad"
+                                      containerStyle={{ flex: 1 }}
+                                    />
+                                  </View>
+                                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                                    Line total: {formatPrice(lineTotal)}
+                                  </Text>
+                                </View>
+                                <Button
+                                  title="Remove"
+                                  variant="ghost"
+                                  size="sm"
+                                  onPress={() => removeDraftItem(index)}
+                                  textStyle={{ color: theme.colors.destructive }}
+                                />
+                              </View>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    ) : null}
+
+                    <View style={styles.editorFooter}>
+                      <View style={[styles.editorTotalRow, { borderTopColor: theme.colors.border }]}>
+                        <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                          Calculated total
+                        </Text>
+                        <Text style={[typography.h3, { color: theme.colors.text }]}>
+                          {formatPrice(
+                            editItems.reduce(
+                              (sum, item) => sum + calculateDraftItemTotal(item.quantity, item.unitPrice),
+                              0,
+                            ),
+                          )}
+                        </Text>
+                      </View>
+                      <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                        Save the edited item quantities and prices back into the transaction.
+                      </Text>
+                      <Button
+                        title="Update transaction"
+                        onPress={saveTransactionEditor}
+                        loading={updateSpending.isPending}
+                        fullWidth
+                      />
+                    </View>
+                  </ScrollView>
+                </View>
+              </KeyboardAvoidingView>
+            </View>
+          </Modal>
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -913,6 +1412,21 @@ const styles = StyleSheet.create({
   monthName: { fontSize: 22, lineHeight: 26, fontWeight: '700' },
   monthYear: { fontSize: 14, lineHeight: 18, fontWeight: '500' },
   monthUnderline: { width: 34, height: 3, borderRadius: radius.full, marginTop: spacing.xs },
+  tabToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    padding: spacing.xs,
+    borderWidth: 1,
+    borderRadius: radius.full,
+  },
+  tabToggleButton: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sectionCard: {
     borderWidth: 1,
     borderRadius: 24,
@@ -958,8 +1472,35 @@ const styles = StyleSheet.create({
   transactionItems: { gap: spacing.xs },
   transactionItemRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
   transactionItemText: { flex: 1, gap: 2 },
+  historyList: { gap: spacing.sm, marginTop: spacing.sm },
+  historyCard: { borderRadius: 16, padding: spacing.sm, gap: spacing.sm, borderWidth: 1 },
+  historyMetaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  historyPill: {
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  historyItems: { gap: spacing.xs },
+  historyItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: spacing.sm,
+  },
+  editorKeyboard: { flex: 1, justifyContent: 'flex-end' },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(15, 23, 42, 0.35)' },
+  editorSheet: {
+    maxHeight: '88%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    overflow: 'hidden',
+  },
   sheetContainer: {
     maxHeight: '86%',
     borderTopLeftRadius: 28,
@@ -976,6 +1517,50 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.sm,
   },
+  editorContent: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing['4xl'] },
+  editorHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  editorFieldRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  editorSourceSection: { gap: spacing.sm },
+  editorLabel: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
+  editorSourceRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    padding: spacing.xs,
+    borderRadius: 18,
+  },
+  editorSourceChip: {
+    flexGrow: 1,
+    minWidth: 96,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.full,
+    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  editorItemsSection: { gap: spacing.sm },
+  editorItemsList: { gap: spacing.xs },
+  editorItemBody: { flex: 1, gap: spacing.sm },
+  editorItemFieldRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+  editorItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: spacing.sm,
+  },
+  editorTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.md,
+  },
+  editorFooter: { gap: spacing.sm },
   sheetHeader: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.xs },
   sheetContent: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing['4xl'] },
   sheetTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },

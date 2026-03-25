@@ -64,8 +64,9 @@ export class SpendingTransactionsRepository {
   async update(
     id: string,
     data: Partial<NewSpendingTransaction>,
+    db: DrizzleDB = this.db,
   ): Promise<SpendingTransaction | undefined> {
-    const [transaction] = await this.db
+    const [transaction] = await db
       .update(spendingTransactions)
       .set(data)
       .where(eq(spendingTransactions.spendingTransactionId, id))

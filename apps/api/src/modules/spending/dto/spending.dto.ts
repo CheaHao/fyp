@@ -107,6 +107,13 @@ export class UpdateSpendingTransactionDto {
   @IsEnum(TransactionSource)
   @IsOptional()
   source?: TransactionSource;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @ArrayMinSize(1)
+  @Type(() => CreateSpendingItemDto)
+  @IsOptional()
+  items?: CreateSpendingItemDto[];
 }
 
 export class SpendingTransactionResponseDto {

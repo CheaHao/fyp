@@ -5,6 +5,7 @@ import type {
   PaginatedResponse,
   SpendingTransaction,
   CreateSpendingInput,
+  UpdateSpendingInput,
   PaginatedParams,
 } from '@/types';
 
@@ -58,6 +59,19 @@ export function useDeleteSpending() {
     mutationFn: (id: string) => apiClient.delete(`/spending/${id}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.lists() });
+      qc.invalidateQueries({ queryKey: ['spending-analytics'] });
+    },
+  });
+}
+
+export function useUpdateSpending() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateSpendingInput }) =>
+      apiClient.patch<SpendingTransaction>(`/spending/${id}`, data),
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: keys.lists() });
+      qc.invalidateQueries({ queryKey: keys.detail(variables.id) });
       qc.invalidateQueries({ queryKey: ['spending-analytics'] });
     },
   });

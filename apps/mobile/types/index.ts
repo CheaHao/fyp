@@ -283,10 +283,19 @@ export interface CreateSpendingInput {
 }
 
 export interface CreateSpendingItemInput {
-  productId: string;
+  productId?: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+}
+
+export interface UpdateSpendingInput {
+  storeId?: string;
+  occurredAt?: string;
+  totalAmount?: number;
+  currency?: string;
+  source?: SpendingTransaction['source'];
+  items?: CreateSpendingItemInput[];
 }
 
 export interface MonthlyAnalytics {
@@ -325,6 +334,7 @@ export interface AidProgram {
   aidProgramId: string;
   name: string;
   description: string | null;
+  balance?: string | number | null;
   createdAt: string;
 }
 
