@@ -25,6 +25,11 @@ import { RecommendationCard } from '@/components/spending/recommendation-card';
 import { useStores, useSupermarkets } from '@/hooks/use-retailers';
 import { radius, shadows, spacing, typography, useTheme } from '@/lib/theme';
 import { formatDateTime, formatPrice } from '@/lib/utils';
+import {
+  generateCategoryInsights,
+  generateTrendInsights,
+  generateSupermarketInsights,
+} from '@/lib/spending-insights';
 import type { CreateSpendingItemInput, SpendingTrend, SpendingTransaction } from '@/types';
 
 const PIE_COLORS = ['#3B82F6', '#22C55E', '#F59E0B', '#8B5CF6', '#EC4899'];
@@ -320,13 +325,20 @@ function SectionCard({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Note({ text }: { text: string }) {
+function Note({ text }: { text: string | string[] }) {
   const theme = useTheme();
+  const lines = Array.isArray(text) ? text : [text];
 
   return (
     <View style={[styles.note, { backgroundColor: theme.colors.background }]}>
       <View style={[styles.noteAccent, { backgroundColor: theme.colors.primary }]} />
-      <Text style={[typography.body, { color: theme.colors.textSecondary, flex: 1 }]}>{text}</Text>
+      <View style={{ flex: 1, gap: spacing.xs }}>
+        {lines.map((line, i) => (
+          <Text key={i} style={[typography.body, { color: theme.colors.textSecondary }]}>
+            {line}
+          </Text>
+        ))}
+      </View>
     </View>
   );
 }
@@ -565,6 +577,20 @@ export default function AnalyticsScreen() {
   }, [activeTab]);
 
   const isLoading = monthlyQuery.isLoading;
+  const monthLabel = activeMonth ? format(monthDate(activeMonth), 'MMM yyyy') : '';
+
+  const categoryInsights = React.useMemo(
+    () => generateCategoryInsights(categories, monthLabel),
+    [categories, monthLabel],
+  );
+  const supermarketInsights = React.useMemo(
+    () => generateSupermarketInsights(supermarketGroups, monthLabel),
+    [supermarketGroups, monthLabel],
+  );
+  const trendInsights = React.useMemo(
+    () => generateTrendInsights(weeklyTrend, monthLabel),
+    [weeklyTrend, monthLabel],
+  );
 
   if (isLoading) {
     return (
@@ -591,7 +617,6 @@ export default function AnalyticsScreen() {
   const currentMonth = activeMonthIndex >= 0 ? monthly[activeMonthIndex] : monthly[0];
   const previousMonth = activeMonthIndex >= 0 ? monthly[activeMonthIndex + 1] : monthly[1];
   const monthCompare = compareMonth(currentMonth?.total, previousMonth?.total);
-  const monthLabel = activeMonth ? format(monthDate(activeMonth), 'MMM yyyy') : '';
   const previousMonthLabel = previousMonth
     ? format(monthDate(previousMonth.month), 'MMM yyyy')
     : '';
@@ -962,13 +987,7 @@ export default function AnalyticsScreen() {
                   ))}
                 </View>
 
-                <Note
-                  text={
-                    topCategory
-                      ? `You spent the most on ${topCategory.categoryName} in ${monthLabel}.`
-                      : `No category breakdown available for ${monthLabel}.`
-                  }
-                />
+                <Note text={categoryInsights} />
               </>
             ) : (
               <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
@@ -995,13 +1014,7 @@ export default function AnalyticsScreen() {
                   width={chartWidth}
                 />
 
-                <Note
-                  text={
-                    peakWeek
-                      ? `Your spending peaked at Week ${weeklyTrend.findIndex((item) => item.period === peakWeek.period) + 1} with ${formatPrice(peakWeek.total)}. Consider reviewing purchases during this period.`
-                      : 'No weekly trend available for this month.'
-                  }
-                />
+                <Note text={trendInsights} />
               </>
             ) : (
               <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
@@ -1069,13 +1082,7 @@ export default function AnalyticsScreen() {
                   })}
                 </View>
 
-                <Note
-                  text={
-                    topSupermarket
-                      ? `You spent the most at ${topSupermarket.supermarketName} this month. Consider comparing prices across supermarkets for better savings.`
-                      : 'No supermarket data available for this month.'
-                  }
-                />
+                <Note text={supermarketInsights} />
               </>
             ) : (
               <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
