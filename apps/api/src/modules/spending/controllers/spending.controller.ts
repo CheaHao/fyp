@@ -12,7 +12,7 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
-import { SpendingService, SpendingAnalyticsService } from '../services';
+import { SpendingService, SpendingAnalyticsService, RecommendationsService } from '../services';
 import { CreateSpendingTransactionDto, UpdateSpendingTransactionDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
@@ -25,13 +25,11 @@ export class SpendingController {
   constructor(
     private readonly spendingService: SpendingService,
     private readonly analyticsService: SpendingAnalyticsService,
+    private readonly recommendationsService: RecommendationsService,
   ) {}
 
   @Post()
-  async create(
-    @CurrentUser('userId') userId: string,
-    @Body() dto: CreateSpendingTransactionDto,
-  ) {
+  async create(@CurrentUser('userId') userId: string, @Body() dto: CreateSpendingTransactionDto) {
     return this.spendingService.create(userId, dto);
   }
 
@@ -73,6 +71,7 @@ export class SpendingController {
     );
     // Invalidate analytics cache on write
     await this.analyticsService.invalidateCache(user.userId);
+    await this.recommendationsService.invalidateCache(user.userId);
     return result;
   }
 
@@ -85,5 +84,6 @@ export class SpendingController {
     await this.spendingService.delete(id, user.userId, user.role === UserRole.ADMIN);
     // Invalidate analytics cache on write
     await this.analyticsService.invalidateCache(user.userId);
+    await this.recommendationsService.invalidateCache(user.userId);
   }
 }

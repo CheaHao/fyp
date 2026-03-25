@@ -30,7 +30,14 @@ function RootLayoutNav() {
   return (
     <>
       <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          headerBackTitleVisible: false,
+          headerBackButtonDisplayMode: 'minimal',
+          headerBackTitle: '',
+        }}
+      >
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen

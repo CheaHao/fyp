@@ -1,86 +1,27 @@
 import React from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, Alert } from 'react-native';
-import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { useLocalSearchParams, Stack } from 'expo-router';
 import { Bell } from 'lucide-react-native';
 import { useTheme, typography, spacing } from '@/lib/theme';
-import { useAlertRule, useAlertEvents, useDeleteAlertRule } from '@/hooks/use-alerts';
-import { useProduct } from '@/hooks/use-products';
-import { Card, Badge, EmptyState, Button } from '@/components/ui';
-import { formatPrice, formatDate } from '@/lib/utils';
+import { useAlertRule, useAlertEvents } from '@/hooks/use-alerts';
+import { Card, EmptyState } from '@/components/ui';
+import { formatDate, formatPrice } from '@/lib/utils';
 import type { AlertEvent } from '@/types';
 
 export default function AlertEventsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
   const theme = useTheme();
   const { data: ruleData } = useAlertRule(id);
-  const { data: productData } = useProduct(ruleData?.productId ?? '');
   const { data: eventsData, isLoading } = useAlertEvents(id);
-  const deleteRule = useDeleteAlertRule();
 
   const rule = ruleData;
   const events = eventsData?.data ?? [];
-  const productName = rule?.product?.name ?? productData?.name ?? 'Product Alert';
-
-  const handleDelete = () => {
-    if (!rule) return;
-
-    Alert.alert('Remove Alert', 'This alert set will be deleted permanently.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteRule.mutateAsync(rule.alertRuleId);
-            router.replace('/(tabs)/alerts');
-          } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Failed to remove alert');
-          }
-        },
-      },
-    ]);
-  };
+  const productName = rule?.product?.name ?? 'Alert Events';
 
   return (
     <>
       <Stack.Screen options={{ title: productName }} />
       <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
-        {/* Rule summary */}
-        {rule && (
-          <Card style={styles.summaryCard}>
-            <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
-              {productName}
-            </Text>
-            <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-              {rule.direction === 'below'
-                ? `Notify when below ${formatPrice(rule.targetPrice)}`
-                : `Notify when above ${formatPrice(rule.targetPrice)}`}
-            </Text>
-            <Badge
-              label={rule.isActive ? 'Active' : 'Paused'}
-              variant={rule.isActive ? 'success' : 'default'}
-            />
-            <View style={styles.actionRow}>
-              <Button
-                title="Edit Alert"
-                variant="outline"
-                onPress={() =>
-                  router.push({ pathname: '/alerts/create', params: { id: rule.alertRuleId } })
-                }
-                style={styles.actionButton}
-              />
-              <Button
-                title="Remove Alert"
-                variant="destructive"
-                onPress={handleDelete}
-                loading={deleteRule.isPending}
-                style={styles.actionButton}
-              />
-            </View>
-          </Card>
-        )}
-
         {isLoading ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
@@ -118,19 +59,6 @@ export default function AlertEventsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  summaryCard: {
-    margin: spacing.lg,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  actionButton: {
-    flex: 1,
-  },
   list: {
     padding: spacing.lg,
     gap: spacing.sm,

@@ -147,7 +147,7 @@ export default function SearchScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Search', headerBackTitle: 'Home' }} />
+      <Stack.Screen options={{ title: 'Search' }} />
       <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
         <View style={styles.searchHeader}>
           <View style={styles.searchRow}>

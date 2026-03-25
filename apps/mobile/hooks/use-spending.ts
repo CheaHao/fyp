@@ -49,6 +49,7 @@ export function useCreateSpending() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.lists() });
       qc.invalidateQueries({ queryKey: ['spending-analytics'] });
+      qc.invalidateQueries({ queryKey: ['spending', 'recommendations'] });
     },
   });
 }
@@ -60,6 +61,7 @@ export function useDeleteSpending() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.lists() });
       qc.invalidateQueries({ queryKey: ['spending-analytics'] });
+      qc.invalidateQueries({ queryKey: ['spending', 'recommendations'] });
     },
   });
 }
@@ -73,6 +75,7 @@ export function useUpdateSpending() {
       qc.invalidateQueries({ queryKey: keys.lists() });
       qc.invalidateQueries({ queryKey: keys.detail(variables.id) });
       qc.invalidateQueries({ queryKey: ['spending-analytics'] });
+      qc.invalidateQueries({ queryKey: ['spending', 'recommendations'] });
     },
   });
 }

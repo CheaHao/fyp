@@ -1,12 +1,13 @@
 import React from 'react';
-import { TouchableOpacity, type ViewStyle } from 'react-native';
+import { TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 
 interface IconButtonProps {
   icon: React.ReactNode;
   onPress: () => void;
   size?: number;
   variant?: 'default' | 'surface' | 'primary';
-  style?: ViewStyle;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
 const variantClasses = {
@@ -20,14 +21,16 @@ export function IconButton({
   onPress,
   size = 40,
   variant = 'default',
+  disabled = false,
   style,
 }: IconButtonProps) {
   return (
     <TouchableOpacity
       onPress={onPress}
+      disabled={disabled}
       activeOpacity={0.7}
       hitSlop={8}
-      className={`rounded-lg items-center justify-center ${variantClasses[variant]}`}
+      className={`rounded-lg items-center justify-center ${variantClasses[variant]} ${disabled ? 'opacity-50' : ''}`}
       style={[{ width: size, height: size }, style]}
     >
       {icon}

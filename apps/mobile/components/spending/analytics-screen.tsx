@@ -16,13 +16,12 @@ import {
 } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
-import { BarChart3, ChevronRight } from 'lucide-react-native';
+import { BarChart3, ChevronRight, Lightbulb } from 'lucide-react-native';
 import { Button, Card, EmptyState, Input } from '@/components/ui';
-import {
-  useMonthlyAnalytics,
-  useSpendingTrends,
-} from '@/hooks/use-spending-analytics';
+import { useMonthlyAnalytics, useSpendingTrends } from '@/hooks/use-spending-analytics';
 import { useSpending, useUpdateSpending } from '@/hooks/use-spending';
+import { useRecommendations } from '@/hooks/use-recommendations';
+import { RecommendationCard } from '@/components/spending/recommendation-card';
 import { useStores, useSupermarkets } from '@/hooks/use-retailers';
 import { radius, shadows, spacing, typography, useTheme } from '@/lib/theme';
 import { formatDateTime, formatPrice } from '@/lib/utils';
@@ -34,7 +33,7 @@ const CHART_TOP = 16;
 const CHART_BOTTOM = 30;
 const CHART_LEFT_GUTTER = 62;
 const CHART_RIGHT_GUTTER = 16;
-const TAB_OPTIONS = ['analytics', 'history'] as const;
+const TAB_OPTIONS = ['analytics', 'history', 'tips'] as const;
 const SOURCE_OPTIONS: Array<{ value: SpendingTransaction['source']; label: string }> = [
   { value: 'manual', label: 'Manual' },
   { value: 'automated', label: 'Automated' },
@@ -127,7 +126,12 @@ function roundMoney(value: number) {
 function calculateDraftItemTotal(quantityText: string, unitPriceText: string) {
   const quantity = Number.parseFloat(quantityText);
   const unitPrice = Number.parseFloat(unitPriceText);
-  if (!Number.isFinite(quantity) || !Number.isFinite(unitPrice) || quantity <= 0 || unitPrice <= 0) {
+  if (
+    !Number.isFinite(quantity) ||
+    !Number.isFinite(unitPrice) ||
+    quantity <= 0 ||
+    unitPrice <= 0
+  ) {
     return 0;
   }
   return roundMoney(quantity * unitPrice);
@@ -159,7 +163,13 @@ function buildTrendPoints(data: SpendingTrend[], width: number) {
 function buildCategoryBreakdown(transactions: SpendingTransaction[]) {
   const grouped = new Map<
     string,
-    { categoryId: string; categoryName: string; total: number; itemCount: number; percentage: number }
+    {
+      categoryId: string;
+      categoryName: string;
+      total: number;
+      itemCount: number;
+      percentage: number;
+    }
   >();
 
   for (const transaction of transactions) {
@@ -217,8 +227,10 @@ function buildSupermarketBreakdown(
 
   for (const transaction of transactions) {
     const supermarketName =
-      (transaction.storeId ? supermarketNameByStoreId.get(transaction.storeId) : null) ?? 'Unknown supermarket';
-    const storeName = (transaction.storeId ? storeNameById.get(transaction.storeId) : null) ?? 'Unknown store';
+      (transaction.storeId ? supermarketNameByStoreId.get(transaction.storeId) : null) ??
+      'Unknown supermarket';
+    const storeName =
+      (transaction.storeId ? storeNameById.get(transaction.storeId) : null) ?? 'Unknown store';
     const totalAmount = Number(transaction.totalAmount ?? 0);
     const existing = grouped.get(supermarketName);
 
@@ -278,7 +290,8 @@ function buildCategoryTransactions(
         spendingTransactionId: transaction.spendingTransactionId,
         occurredAt: transaction.occurredAt,
         totalAmount: items.reduce((sum, item) => sum + Number(item.lineTotal ?? 0), 0),
-        storeName: (transaction.storeId ? storeNameById.get(transaction.storeId) : null) ?? 'Unknown store',
+        storeName:
+          (transaction.storeId ? storeNameById.get(transaction.storeId) : null) ?? 'Unknown store',
         supermarketName:
           (transaction.storeId ? supermarketNameByStoreId.get(transaction.storeId) : null) ??
           'Unknown supermarket',
@@ -289,11 +302,7 @@ function buildCategoryTransactions(
     .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
 }
 
-function SectionCard({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+function SectionCard({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
 
   return (
@@ -353,13 +362,20 @@ function BottomSheetModalView({
           <View style={[styles.sheetHandle, { backgroundColor: theme.colors.textTertiary }]} />
           {title || subtitle ? (
             <View style={styles.sheetHeader}>
-              {title ? <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>{title}</Text> : null}
+              {title ? (
+                <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>{title}</Text>
+              ) : null}
               {subtitle ? (
-                <Text style={[typography.body, { color: theme.colors.textSecondary }]}>{subtitle}</Text>
+                <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                  {subtitle}
+                </Text>
               ) : null}
             </View>
           ) : null}
-          <ScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={styles.sheetContent}
+            showsVerticalScrollIndicator={false}
+          >
             {children}
           </ScrollView>
         </View>
@@ -407,7 +423,13 @@ function TrendChart({
       })}
 
       {chart.points.length > 1 ? (
-        <Path d={path} fill="none" stroke={theme.colors.primaryLight} strokeWidth={3} strokeLinecap="round" />
+        <Path
+          d={path}
+          fill="none"
+          stroke={theme.colors.primaryLight}
+          strokeWidth={3}
+          strokeLinecap="round"
+        />
       ) : null}
 
       {chart.points.map((point, index) => {
@@ -450,11 +472,14 @@ export default function AnalyticsScreen() {
   const [selectedSupermarketName, setSelectedSupermarketName] = React.useState<string | null>(null);
   const [categorySheetId, setCategorySheetId] = React.useState<string | null>(null);
   const [supermarketSheetName, setSupermarketSheetName] = React.useState<string | null>(null);
-  const [editingTransaction, setEditingTransaction] = React.useState<SpendingTransaction | null>(null);
+  const [editingTransaction, setEditingTransaction] = React.useState<SpendingTransaction | null>(
+    null,
+  );
   const [editDraft, setEditDraft] = React.useState<SpendingEditDraft | null>(null);
 
   const monthlyQuery = useMonthlyAnalytics();
   const updateSpending = useUpdateSpending();
+  const recommendationsQuery = useRecommendations();
   const monthly = monthlyQuery.data ?? [];
 
   React.useEffect(() => {
@@ -490,7 +515,10 @@ export default function AnalyticsScreen() {
   const storeNameById = new Map(stores.map((item) => [item.storeId, item.name]));
   const supermarketNameById = new Map(supermarkets.map((item) => [item.supermarketId, item.name]));
   const supermarketNameByStoreId = new Map(
-    stores.map((item) => [item.storeId, supermarketNameById.get(item.supermarketId) ?? 'Unknown supermarket']),
+    stores.map((item) => [
+      item.storeId,
+      supermarketNameById.get(item.supermarketId) ?? 'Unknown supermarket',
+    ]),
   );
   const categories = buildCategoryBreakdown(monthTransactions);
   const supermarketGroups = buildSupermarketBreakdown(
@@ -512,7 +540,10 @@ export default function AnalyticsScreen() {
   }, [trendQuery.data, activeMonth]);
 
   React.useEffect(() => {
-    if (categories.length > 0 && !categories.some((item) => item.categoryId === selectedCategoryId)) {
+    if (
+      categories.length > 0 &&
+      !categories.some((item) => item.categoryId === selectedCategoryId)
+    ) {
       setSelectedCategoryId(categories[0].categoryId);
     }
   }, [categories, selectedCategoryId]);
@@ -527,7 +558,7 @@ export default function AnalyticsScreen() {
   }, [supermarketGroups, selectedSupermarketName]);
 
   React.useEffect(() => {
-    if (activeTab === 'history') {
+    if (activeTab !== 'analytics') {
       setCategorySheetId(null);
       setSupermarketSheetName(null);
     }
@@ -561,7 +592,9 @@ export default function AnalyticsScreen() {
   const previousMonth = activeMonthIndex >= 0 ? monthly[activeMonthIndex + 1] : monthly[1];
   const monthCompare = compareMonth(currentMonth?.total, previousMonth?.total);
   const monthLabel = activeMonth ? format(monthDate(activeMonth), 'MMM yyyy') : '';
-  const previousMonthLabel = previousMonth ? format(monthDate(previousMonth.month), 'MMM yyyy') : '';
+  const previousMonthLabel = previousMonth
+    ? format(monthDate(previousMonth.month), 'MMM yyyy')
+    : '';
   const chartWidth = width - spacing['2xl'] * 2 - spacing.lg * 2;
   const topCategory = categories[0];
   const topSupermarket = supermarketGroups[0];
@@ -592,7 +625,10 @@ export default function AnalyticsScreen() {
         categoryName: 'Others',
         total: remaining,
         itemCount: 0,
-        percentage: Math.max(0, 100 - top.slice(0, 4).reduce((sum, item) => sum + item.percentage, 0)),
+        percentage: Math.max(
+          0,
+          100 - top.slice(0, 4).reduce((sum, item) => sum + item.percentage, 0),
+        ),
       },
     ];
   })();
@@ -671,7 +707,12 @@ export default function AnalyticsScreen() {
         const quantity = Number.parseFloat(item.quantity);
         const unitPrice = Number.parseFloat(item.unitPrice);
 
-        if (!Number.isFinite(quantity) || !Number.isFinite(unitPrice) || quantity <= 0 || unitPrice <= 0) {
+        if (
+          !Number.isFinite(quantity) ||
+          !Number.isFinite(unitPrice) ||
+          quantity <= 0 ||
+          unitPrice <= 0
+        ) {
           return null;
         }
 
@@ -694,9 +735,7 @@ export default function AnalyticsScreen() {
       return;
     }
 
-    const totalAmount = roundMoney(
-      normalizedItems.reduce((sum, item) => sum + item.lineTotal, 0),
-    );
+    const totalAmount = roundMoney(normalizedItems.reduce((sum, item) => sum + item.lineTotal, 0));
 
     try {
       await updateSpending.mutateAsync({
@@ -744,7 +783,11 @@ export default function AnalyticsScreen() {
         />
       }
     >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.monthTabs}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.monthTabs}
+      >
         {visibleMonths.map((item) => {
           const active = item.month === activeMonth;
 
@@ -755,10 +798,20 @@ export default function AnalyticsScreen() {
               onPress={() => setSelectedMonth(item.month)}
               style={styles.monthTab}
             >
-              <Text style={[styles.monthName, { color: active ? theme.colors.primary : theme.colors.textSecondary }]}>
+              <Text
+                style={[
+                  styles.monthName,
+                  { color: active ? theme.colors.primary : theme.colors.textSecondary },
+                ]}
+              >
                 {format(monthDate(item.month), 'MMM').toUpperCase()}
               </Text>
-              <Text style={[styles.monthYear, { color: active ? theme.colors.primary : theme.colors.textSecondary }]}>
+              <Text
+                style={[
+                  styles.monthYear,
+                  { color: active ? theme.colors.primary : theme.colors.textSecondary },
+                ]}
+              >
                 {format(monthDate(item.month), 'yyyy')}
               </Text>
               <View
@@ -806,7 +859,7 @@ export default function AnalyticsScreen() {
                   },
                 ]}
               >
-                {tab === 'analytics' ? 'Analytics' : 'History'}
+                {tab === 'analytics' ? 'Analytics' : tab === 'history' ? 'History' : 'Tips'}
               </Text>
             </TouchableOpacity>
           );
@@ -815,314 +868,358 @@ export default function AnalyticsScreen() {
 
       {activeTab === 'analytics' ? (
         <>
-      <SectionCard>
-        <Text style={[typography.body, { color: theme.colors.textSecondary }]}>Total Spent</Text>
-        <View style={styles.totalRow}>
-          <Text style={[styles.totalValue, { color: theme.colors.text }]}>{formatPrice(currentMonth?.total ?? 0)}</Text>
-          {monthCompare ? (
-            <Text style={[styles.deltaText, { color: theme.colors.primary }]}>
-              {`${monthCompare.down ? '↘' : '↗'} ${Math.abs(monthCompare.change).toFixed(1)}%`}
+          <SectionCard>
+            <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+              Total Spent
             </Text>
-          ) : null}
-        </View>
-        <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
-          {monthCompare
-            ? `${monthCompare.down ? 'less' : 'more'} than ${previousMonthLabel}`
-            : `Spending summary for ${monthLabel}`}
-        </Text>
-      </SectionCard>
-
-      <SectionCard>
-        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending by Category</Text>
-
-        {categoryLoading ? (
-          <View style={styles.sectionLoading}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
-          </View>
-        ) : pieData.length > 0 ? (
-          <>
-            <View style={styles.pieWrap}>
-              <Svg width={180} height={180}>
-                {pieData.reduce(
-                  (acc, item, index) => {
-                    const angle = (item.percentage / 100) * 360;
-                    if (angle <= 0) return acc;
-
-                    acc.paths.push(
-                      <Path
-                        key={item.categoryId}
-                        d={pieSlice(90, 90, 72, acc.start, acc.start + angle)}
-                        fill={PIE_COLORS[index % PIE_COLORS.length]}
-                        onPress={() => openCategorySheet(item.categoryId)}
-                      />,
-                    );
-                    acc.start += angle;
-                    return acc;
-                  },
-                  { start: 0, paths: [] as React.ReactNode[] },
-                ).paths}
-              </Svg>
+            <View style={styles.totalRow}>
+              <Text style={[styles.totalValue, { color: theme.colors.text }]}>
+                {formatPrice(currentMonth?.total ?? 0)}
+              </Text>
+              {monthCompare ? (
+                <Text style={[styles.deltaText, { color: theme.colors.primary }]}>
+                  {`${monthCompare.down ? '↘' : '↗'} ${Math.abs(monthCompare.change).toFixed(1)}%`}
+                </Text>
+              ) : null}
             </View>
+            <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+              {monthCompare
+                ? `${monthCompare.down ? 'less' : 'more'} than ${previousMonthLabel}`
+                : `Spending summary for ${monthLabel}`}
+            </Text>
+          </SectionCard>
 
-            <View style={styles.list}>
-              {pieData.map((item, index) => (
-                <TouchableOpacity
-                  key={item.categoryId}
-                  activeOpacity={0.85}
-                  onPress={() => openCategorySheet(item.categoryId)}
-                  style={[
-                    styles.listRow,
+          <SectionCard>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Spending by Category
+            </Text>
+
+            {categoryLoading ? (
+              <View style={styles.sectionLoading}>
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              </View>
+            ) : pieData.length > 0 ? (
+              <>
+                <View style={styles.pieWrap}>
+                  <Svg width={180} height={180}>
                     {
-                      backgroundColor:
-                        selectedCategory?.categoryId === item.categoryId
-                          ? theme.colors.surfaceHover
-                          : theme.colors.surface,
-                    },
-                  ]}
-                >
-                  <View style={styles.listLeft}>
-                    <View style={[styles.dot, { backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }]} />
-                    <Text style={[typography.body, { color: theme.colors.text }]}>{item.categoryName}</Text>
-                  </View>
-                  <View style={styles.listRight}>
-                    <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>{formatPrice(item.total)}</Text>
-                    <ChevronRight size={16} color={theme.colors.textSecondary} />
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </View>
+                      pieData.reduce(
+                        (acc, item, index) => {
+                          const angle = (item.percentage / 100) * 360;
+                          if (angle <= 0) return acc;
 
-            <Note
-              text={
-                topCategory
-                  ? `You spent the most on ${topCategory.categoryName} in ${monthLabel}.`
-                  : `No category breakdown available for ${monthLabel}.`
-              }
-            />
-          </>
-        ) : (
-          <Text style={[typography.body, { color: theme.colors.textSecondary }]}>No category data for this month.</Text>
-        )}
-      </SectionCard>
+                          acc.paths.push(
+                            <Path
+                              key={item.categoryId}
+                              d={pieSlice(90, 90, 72, acc.start, acc.start + angle)}
+                              fill={PIE_COLORS[index % PIE_COLORS.length]}
+                              onPress={() => openCategorySheet(item.categoryId)}
+                            />,
+                          );
+                          acc.start += angle;
+                          return acc;
+                        },
+                        { start: 0, paths: [] as React.ReactNode[] },
+                      ).paths
+                    }
+                  </Svg>
+                </View>
 
-      <SectionCard>
-        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending Trend Over Time</Text>
-
-        {trendLoading ? (
-          <View style={styles.sectionLoading}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
-          </View>
-        ) : weeklyTrend.length > 0 ? (
-          <>
-            <TrendChart
-              data={weeklyTrend}
-              selectedIndex={selectedWeekIndex}
-              onSelect={setSelectedWeekIndex}
-              width={chartWidth}
-            />
-
-            <Note
-              text={
-                peakWeek
-                  ? `Your spending peaked at Week ${weeklyTrend.findIndex((item) => item.period === peakWeek.period) + 1} with ${formatPrice(peakWeek.total)}. Consider reviewing purchases during this period.`
-                  : 'No weekly trend available for this month.'
-              }
-            />
-          </>
-        ) : (
-          <Text style={[typography.body, { color: theme.colors.textSecondary }]}>No weekly trend available for this month.</Text>
-        )}
-      </SectionCard>
-
-      <SectionCard>
-        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending by Supermarket</Text>
-
-        {supermarketLoading ? (
-          <View style={styles.sectionLoading}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
-          </View>
-        ) : supermarketGroups.length > 0 ? (
-          <>
-            <View style={styles.list}>
-              {supermarketGroups.slice(0, 6).map((item) => {
-                const widthPercent = topSupermarket
-                  ? (`${(item.total / topSupermarket.total) * 100}%` as `${number}%`)
-                  : ('0%' as const);
-                const isActive = selectedSupermarketName === item.supermarketName;
-
-                return (
-                  <TouchableOpacity
-                    key={item.supermarketName}
-                    activeOpacity={0.85}
-                    onPress={() => openSupermarketSheet(item.supermarketName)}
-                    style={[
-                      styles.storeRow,
-                      {
-                        backgroundColor: isActive ? theme.colors.surfaceHover : theme.colors.surface,
-                      },
-                    ]}
-                  >
-                      <View style={styles.storeTopRow}>
-                        <View style={styles.storeNameWrap}>
-                          <Text style={[typography.body, { color: theme.colors.text }]}>{item.supermarketName}</Text>
-                        </View>
+                <View style={styles.list}>
+                  {pieData.map((item, index) => (
+                    <TouchableOpacity
+                      key={item.categoryId}
+                      activeOpacity={0.85}
+                      onPress={() => openCategorySheet(item.categoryId)}
+                      style={[
+                        styles.listRow,
+                        {
+                          backgroundColor:
+                            selectedCategory?.categoryId === item.categoryId
+                              ? theme.colors.surfaceHover
+                              : theme.colors.surface,
+                        },
+                      ]}
+                    >
+                      <View style={styles.listLeft}>
+                        <View
+                          style={[
+                            styles.dot,
+                            { backgroundColor: PIE_COLORS[index % PIE_COLORS.length] },
+                          ]}
+                        />
+                        <Text style={[typography.body, { color: theme.colors.text }]}>
+                          {item.categoryName}
+                        </Text>
+                      </View>
                       <View style={styles.listRight}>
-                        <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>{formatPrice(item.total)}</Text>
+                        <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                          {formatPrice(item.total)}
+                        </Text>
                         <ChevronRight size={16} color={theme.colors.textSecondary} />
                       </View>
-                    </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
 
-                    <View style={[styles.track, { backgroundColor: theme.colors.border }]}>
-                      <View style={[styles.trackFill, { backgroundColor: theme.colors.primary, width: widthPercent }]} />
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+                <Note
+                  text={
+                    topCategory
+                      ? `You spent the most on ${topCategory.categoryName} in ${monthLabel}.`
+                      : `No category breakdown available for ${monthLabel}.`
+                  }
+                />
+              </>
+            ) : (
+              <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                No category data for this month.
+              </Text>
+            )}
+          </SectionCard>
 
-            <Note
-              text={
-                topSupermarket
-                  ? `You spent the most at ${topSupermarket.supermarketName} this month. Consider comparing prices across supermarkets for better savings.`
-                  : 'No supermarket data available for this month.'
-              }
-            />
-          </>
-        ) : (
-          <Text style={[typography.body, { color: theme.colors.textSecondary }]}>No supermarket data for this month.</Text>
-        )}
-      </SectionCard>
+          <SectionCard>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Spending Trend Over Time
+            </Text>
 
-      <BottomSheetModalView
-        visible={Boolean(categorySheetId)}
-        title=""
-        subtitle=""
-        onClose={() => setCategorySheetId(null)}
-      >
-          <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>
-            {activeCategorySheet?.categoryName ?? 'Category'}
-          </Text>
-          <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
-            {activeCategorySheet
-              ? `${formatPrice(activeCategorySheet.total)} • ${activeCategorySheet.percentage.toFixed(1)}% of ${monthLabel}`
-              : 'No category details available.'}
-          </Text>
+            {trendLoading ? (
+              <View style={styles.sectionLoading}>
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              </View>
+            ) : weeklyTrend.length > 0 ? (
+              <>
+                <TrendChart
+                  data={weeklyTrend}
+                  selectedIndex={selectedWeekIndex}
+                  onSelect={setSelectedWeekIndex}
+                  width={chartWidth}
+                />
 
-          {categorySheetTransactions.length > 0 ? (
-            <View style={styles.transactionList}>
-              {categorySheetTransactions.map((transaction) => (
-                <View
-                  key={transaction.spendingTransactionId}
-                  style={[styles.transactionCard, { backgroundColor: theme.colors.background }]}
-                >
-                  <View style={styles.transactionHeader}>
-                    <View style={styles.transactionHeaderText}>
-                      <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                        {transaction.supermarketName}
-                      </Text>
-                      <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                        {transaction.storeName} • {formatDateTime(transaction.occurredAt)}
-                      </Text>
-                    </View>
-                    <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                      {formatPrice(transaction.totalAmount)}
-                    </Text>
-                  </View>
+                <Note
+                  text={
+                    peakWeek
+                      ? `Your spending peaked at Week ${weeklyTrend.findIndex((item) => item.period === peakWeek.period) + 1} with ${formatPrice(peakWeek.total)}. Consider reviewing purchases during this period.`
+                      : 'No weekly trend available for this month.'
+                  }
+                />
+              </>
+            ) : (
+              <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                No weekly trend available for this month.
+              </Text>
+            )}
+          </SectionCard>
 
-                  <View style={styles.transactionItems}>
-                    {transaction.items.map((spentItem) => (
-                      <View key={spentItem.spendingItemId} style={styles.transactionItemRow}>
-                        <View style={styles.transactionItemText}>
-                          <Text style={[typography.body, { color: theme.colors.text }]}>
-                            {spentItem.product?.name ?? 'Item'}
-                          </Text>
-                          <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                            Qty {Number(spentItem.quantity)} x {formatPrice(spentItem.unitPrice)}
-                          </Text>
+          <SectionCard>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Spending by Supermarket
+            </Text>
+
+            {supermarketLoading ? (
+              <View style={styles.sectionLoading}>
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              </View>
+            ) : supermarketGroups.length > 0 ? (
+              <>
+                <View style={styles.list}>
+                  {supermarketGroups.slice(0, 6).map((item) => {
+                    const widthPercent = topSupermarket
+                      ? (`${(item.total / topSupermarket.total) * 100}%` as `${number}%`)
+                      : ('0%' as const);
+                    const isActive = selectedSupermarketName === item.supermarketName;
+
+                    return (
+                      <TouchableOpacity
+                        key={item.supermarketName}
+                        activeOpacity={0.85}
+                        onPress={() => openSupermarketSheet(item.supermarketName)}
+                        style={[
+                          styles.storeRow,
+                          {
+                            backgroundColor: isActive
+                              ? theme.colors.surfaceHover
+                              : theme.colors.surface,
+                          },
+                        ]}
+                      >
+                        <View style={styles.storeTopRow}>
+                          <View style={styles.storeNameWrap}>
+                            <Text style={[typography.body, { color: theme.colors.text }]}>
+                              {item.supermarketName}
+                            </Text>
+                          </View>
+                          <View style={styles.listRight}>
+                            <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                              {formatPrice(item.total)}
+                            </Text>
+                            <ChevronRight size={16} color={theme.colors.textSecondary} />
+                          </View>
                         </View>
+
+                        <View style={[styles.track, { backgroundColor: theme.colors.border }]}>
+                          <View
+                            style={[
+                              styles.trackFill,
+                              { backgroundColor: theme.colors.primary, width: widthPercent },
+                            ]}
+                          />
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <Note
+                  text={
+                    topSupermarket
+                      ? `You spent the most at ${topSupermarket.supermarketName} this month. Consider comparing prices across supermarkets for better savings.`
+                      : 'No supermarket data available for this month.'
+                  }
+                />
+              </>
+            ) : (
+              <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                No supermarket data for this month.
+              </Text>
+            )}
+          </SectionCard>
+
+          <BottomSheetModalView
+            visible={Boolean(categorySheetId)}
+            title=""
+            subtitle=""
+            onClose={() => setCategorySheetId(null)}
+          >
+            <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>
+              {activeCategorySheet?.categoryName ?? 'Category'}
+            </Text>
+            <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+              {activeCategorySheet
+                ? `${formatPrice(activeCategorySheet.total)} • ${activeCategorySheet.percentage.toFixed(1)}% of ${monthLabel}`
+                : 'No category details available.'}
+            </Text>
+
+            {categorySheetTransactions.length > 0 ? (
+              <View style={styles.transactionList}>
+                {categorySheetTransactions.map((transaction) => (
+                  <View
+                    key={transaction.spendingTransactionId}
+                    style={[styles.transactionCard, { backgroundColor: theme.colors.background }]}
+                  >
+                    <View style={styles.transactionHeader}>
+                      <View style={styles.transactionHeaderText}>
                         <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                          {formatPrice(spentItem.lineTotal)}
+                          {transaction.supermarketName}
+                        </Text>
+                        <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                          {transaction.storeName} • {formatDateTime(transaction.occurredAt)}
                         </Text>
                       </View>
-                    ))}
-                  </View>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
-              No purchases in this category for {monthLabel}.
-            </Text>
-          )}
-      </BottomSheetModalView>
-
-      <BottomSheetModalView
-        visible={Boolean(supermarketSheetName)}
-        title=""
-        subtitle=""
-        onClose={() => setSupermarketSheetName(null)}
-      >
-          <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>
-            {activeSupermarketSheet?.supermarketName ?? 'Supermarket'}
-          </Text>
-          <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
-            {activeSupermarketSheet
-              ? `${formatPrice(activeSupermarketSheet.total)} • ${activeSupermarketSheet.transactionCount} transactions in ${monthLabel}`
-              : 'No supermarket details available.'}
-          </Text>
-
-          {activeSupermarketSheet?.transactions?.length ? (
-            <View style={styles.transactionList}>
-              {activeSupermarketSheet.transactions.map((transaction) => (
-                <View
-                  key={transaction.spendingTransactionId}
-                  style={[styles.transactionCard, { backgroundColor: theme.colors.background }]}
-                >
-                  <View style={styles.transactionHeader}>
-                    <View style={styles.transactionHeaderText}>
                       <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                        {transaction.storeName}
-                      </Text>
-                      <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                        {formatDateTime(transaction.occurredAt)}
+                        {formatPrice(transaction.totalAmount)}
                       </Text>
                     </View>
-                    <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                      {formatPrice(transaction.totalAmount)}
-                    </Text>
-                  </View>
 
-                  <View style={styles.transactionItems}>
-                    {transaction.items.map((spentItem) => (
-                      <View key={spentItem.spendingItemId} style={styles.transactionItemRow}>
-                        <View style={styles.transactionItemText}>
-                          <Text style={[typography.body, { color: theme.colors.text }]}>
-                            {spentItem.product?.name ?? 'Item'}
-                          </Text>
-                          <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                            Qty {Number(spentItem.quantity)} x {formatPrice(spentItem.unitPrice)}
+                    <View style={styles.transactionItems}>
+                      {transaction.items.map((spentItem) => (
+                        <View key={spentItem.spendingItemId} style={styles.transactionItemRow}>
+                          <View style={styles.transactionItemText}>
+                            <Text style={[typography.body, { color: theme.colors.text }]}>
+                              {spentItem.product?.name ?? 'Item'}
+                            </Text>
+                            <Text
+                              style={[typography.caption, { color: theme.colors.textSecondary }]}
+                            >
+                              Qty {Number(spentItem.quantity)} x {formatPrice(spentItem.unitPrice)}
+                            </Text>
+                          </View>
+                          <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                            {formatPrice(spentItem.lineTotal)}
                           </Text>
                         </View>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                No purchases in this category for {monthLabel}.
+              </Text>
+            )}
+          </BottomSheetModalView>
+
+          <BottomSheetModalView
+            visible={Boolean(supermarketSheetName)}
+            title=""
+            subtitle=""
+            onClose={() => setSupermarketSheetName(null)}
+          >
+            <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>
+              {activeSupermarketSheet?.supermarketName ?? 'Supermarket'}
+            </Text>
+            <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+              {activeSupermarketSheet
+                ? `${formatPrice(activeSupermarketSheet.total)} • ${activeSupermarketSheet.transactionCount} transactions in ${monthLabel}`
+                : 'No supermarket details available.'}
+            </Text>
+
+            {activeSupermarketSheet?.transactions?.length ? (
+              <View style={styles.transactionList}>
+                {activeSupermarketSheet.transactions.map((transaction) => (
+                  <View
+                    key={transaction.spendingTransactionId}
+                    style={[styles.transactionCard, { backgroundColor: theme.colors.background }]}
+                  >
+                    <View style={styles.transactionHeader}>
+                      <View style={styles.transactionHeaderText}>
                         <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                          {formatPrice(spentItem.lineTotal)}
+                          {transaction.storeName}
+                        </Text>
+                        <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                          {formatDateTime(transaction.occurredAt)}
                         </Text>
                       </View>
-                    ))}
+                      <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                        {formatPrice(transaction.totalAmount)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.transactionItems}>
+                      {transaction.items.map((spentItem) => (
+                        <View key={spentItem.spendingItemId} style={styles.transactionItemRow}>
+                          <View style={styles.transactionItemText}>
+                            <Text style={[typography.body, { color: theme.colors.text }]}>
+                              {spentItem.product?.name ?? 'Item'}
+                            </Text>
+                            <Text
+                              style={[typography.caption, { color: theme.colors.textSecondary }]}
+                            >
+                              Qty {Number(spentItem.quantity)} x {formatPrice(spentItem.unitPrice)}
+                            </Text>
+                          </View>
+                          <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                            {formatPrice(spentItem.lineTotal)}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
                   </View>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
-              No purchases at this supermarket for {monthLabel}.
-            </Text>
-          )}
-      </BottomSheetModalView>
+                ))}
+              </View>
+            ) : (
+              <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
+                No purchases at this supermarket for {monthLabel}.
+              </Text>
+            )}
+          </BottomSheetModalView>
         </>
-      ) : (
+      ) : activeTab === 'history' ? (
         <>
           <SectionCard>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending History</Text>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Spending History
+            </Text>
             <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
               Tap any record to edit the transaction details for {monthLabel}.
             </Text>
@@ -1143,11 +1240,14 @@ export default function AnalyticsScreen() {
                     <View style={styles.transactionHeader}>
                       <View style={styles.transactionHeaderText}>
                         <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                          {transaction.storeId ? storeNameById.get(transaction.storeId) ?? 'Unknown store' : 'No store'}
+                          {transaction.storeId
+                            ? (storeNameById.get(transaction.storeId) ?? 'Unknown store')
+                            : 'No store'}
                         </Text>
                         <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
                           {transaction.storeId
-                            ? supermarketNameByStoreId.get(transaction.storeId) ?? 'Unknown supermarket'
+                            ? (supermarketNameByStoreId.get(transaction.storeId) ??
+                              'Unknown supermarket')
                             : 'Unknown supermarket'}{' '}
                           • {formatDateTime(transaction.occurredAt)}
                         </Text>
@@ -1165,7 +1265,8 @@ export default function AnalyticsScreen() {
                       </View>
                       <View style={[styles.historyPill, { backgroundColor: theme.colors.surface }]}>
                         <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                          {transaction.items?.length ?? 0} item{(transaction.items?.length ?? 0) === 1 ? '' : 's'}
+                          {transaction.items?.length ?? 0} item
+                          {(transaction.items?.length ?? 0) === 1 ? '' : 's'}
                         </Text>
                       </View>
                     </View>
@@ -1178,8 +1279,11 @@ export default function AnalyticsScreen() {
                               <Text style={[typography.body, { color: theme.colors.text }]}>
                                 {spentItem.product?.name ?? 'Item'}
                               </Text>
-                              <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                                Qty {Number(spentItem.quantity)} x {formatPrice(spentItem.unitPrice)}
+                              <Text
+                                style={[typography.caption, { color: theme.colors.textSecondary }]}
+                              >
+                                Qty {Number(spentItem.quantity)} x{' '}
+                                {formatPrice(spentItem.unitPrice)}
                               </Text>
                             </View>
                             <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
@@ -1213,7 +1317,12 @@ export default function AnalyticsScreen() {
             )}
           </SectionCard>
 
-          <Modal visible={Boolean(editingTransaction)} transparent animationType="slide" onRequestClose={closeTransactionEditor}>
+          <Modal
+            visible={Boolean(editingTransaction)}
+            transparent
+            animationType="slide"
+            onRequestClose={closeTransactionEditor}
+          >
             <View style={styles.modalRoot}>
               <Pressable style={styles.modalBackdrop} onPress={closeTransactionEditor} />
               <KeyboardAvoidingView
@@ -1229,23 +1338,37 @@ export default function AnalyticsScreen() {
                     },
                   ]}
                 >
-                  <View style={[styles.sheetHandle, { backgroundColor: theme.colors.textTertiary }]} />
-                  <ScrollView contentContainerStyle={styles.editorContent} showsVerticalScrollIndicator={false}>
+                  <View
+                    style={[styles.sheetHandle, { backgroundColor: theme.colors.textTertiary }]}
+                  />
+                  <ScrollView
+                    contentContainerStyle={styles.editorContent}
+                    showsVerticalScrollIndicator={false}
+                  >
                     <View style={styles.editorHeader}>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>Edit record</Text>
+                        <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>
+                          Edit record
+                        </Text>
                         <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
                           Update the transaction metadata. Items are shown below for reference.
                         </Text>
                       </View>
-                      <Button title="Close" variant="ghost" size="sm" onPress={closeTransactionEditor} />
+                      <Button
+                        title="Close"
+                        variant="ghost"
+                        size="sm"
+                        onPress={closeTransactionEditor}
+                      />
                     </View>
 
                     <Input
                       label="Store ID"
                       value={editDraft?.storeId ?? ''}
                       onChangeText={(value) =>
-                        setEditDraft((current) => (current ? { ...current, storeId: value } : current))
+                        setEditDraft((current) =>
+                          current ? { ...current, storeId: value } : current,
+                        )
                       }
                       placeholder="Optional"
                     />
@@ -1253,13 +1376,22 @@ export default function AnalyticsScreen() {
                       label="Date"
                       value={editDraft?.occurredAt ?? ''}
                       onChangeText={(value) =>
-                        setEditDraft((current) => (current ? { ...current, occurredAt: value } : current))
+                        setEditDraft((current) =>
+                          current ? { ...current, occurredAt: value } : current,
+                        )
                       }
                       placeholder="YYYY-MM-DD"
                     />
                     <View style={styles.editorSourceSection}>
-                      <Text style={[styles.editorLabel, { color: theme.colors.textSecondary }]}>Source</Text>
-                      <View style={[styles.editorSourceRow, { backgroundColor: theme.colors.background }]}>
+                      <Text style={[styles.editorLabel, { color: theme.colors.textSecondary }]}>
+                        Source
+                      </Text>
+                      <View
+                        style={[
+                          styles.editorSourceRow,
+                          { backgroundColor: theme.colors.background },
+                        ]}
+                      >
                         {SOURCE_OPTIONS.map((option) => {
                           const active = editDraft?.source === option.value;
                           return (
@@ -1283,7 +1415,9 @@ export default function AnalyticsScreen() {
                                 style={[
                                   typography.small,
                                   {
-                                    color: active ? theme.colors.background : theme.colors.textSecondary,
+                                    color: active
+                                      ? theme.colors.background
+                                      : theme.colors.textSecondary,
                                     fontWeight: '600',
                                   },
                                 ]}
@@ -1301,7 +1435,9 @@ export default function AnalyticsScreen() {
                         label="Currency"
                         value={editDraft?.currency ?? ''}
                         onChangeText={(value) =>
-                          setEditDraft((current) => (current ? { ...current, currency: value } : current))
+                          setEditDraft((current) =>
+                            current ? { ...current, currency: value } : current,
+                          )
                         }
                         placeholder="MYR"
                         autoCapitalize="characters"
@@ -1311,10 +1447,15 @@ export default function AnalyticsScreen() {
 
                     {editItems.length ? (
                       <View style={styles.editorItemsSection}>
-                        <Text style={[styles.editorLabel, { color: theme.colors.textSecondary }]}>Items</Text>
+                        <Text style={[styles.editorLabel, { color: theme.colors.textSecondary }]}>
+                          Items
+                        </Text>
                         <View style={styles.editorItemsList}>
                           {editItems.map((item, index) => {
-                            const lineTotal = calculateDraftItemTotal(item.quantity, item.unitPrice);
+                            const lineTotal = calculateDraftItemTotal(
+                              item.quantity,
+                              item.unitPrice,
+                            );
 
                             return (
                               <View
@@ -1328,29 +1469,45 @@ export default function AnalyticsScreen() {
                                 ]}
                               >
                                 <View style={styles.editorItemBody}>
-                                  <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
+                                  <Text
+                                    style={[typography.bodyMedium, { color: theme.colors.text }]}
+                                  >
                                     {item.productName}
                                   </Text>
-                                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                                  <Text
+                                    style={[
+                                      typography.caption,
+                                      { color: theme.colors.textSecondary },
+                                    ]}
+                                  >
                                     Product ID: {item.productId ?? 'Unknown'}
                                   </Text>
                                   <View style={styles.editorItemFieldRow}>
                                     <Input
                                       label="Qty"
                                       value={item.quantity}
-                                      onChangeText={(value) => updateDraftItem(index, 'quantity', value)}
+                                      onChangeText={(value) =>
+                                        updateDraftItem(index, 'quantity', value)
+                                      }
                                       keyboardType="numeric"
                                       containerStyle={{ flex: 1 }}
                                     />
                                     <Input
                                       label="Unit price"
                                       value={item.unitPrice}
-                                      onChangeText={(value) => updateDraftItem(index, 'unitPrice', value)}
+                                      onChangeText={(value) =>
+                                        updateDraftItem(index, 'unitPrice', value)
+                                      }
                                       keyboardType="decimal-pad"
                                       containerStyle={{ flex: 1 }}
                                     />
                                   </View>
-                                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                                  <Text
+                                    style={[
+                                      typography.caption,
+                                      { color: theme.colors.textSecondary },
+                                    ]}
+                                  >
                                     Line total: {formatPrice(lineTotal)}
                                   </Text>
                                 </View>
@@ -1369,14 +1526,17 @@ export default function AnalyticsScreen() {
                     ) : null}
 
                     <View style={styles.editorFooter}>
-                      <View style={[styles.editorTotalRow, { borderTopColor: theme.colors.border }]}>
+                      <View
+                        style={[styles.editorTotalRow, { borderTopColor: theme.colors.border }]}
+                      >
                         <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
                           Calculated total
                         </Text>
                         <Text style={[typography.h3, { color: theme.colors.text }]}>
                           {formatPrice(
                             editItems.reduce(
-                              (sum, item) => sum + calculateDraftItemTotal(item.quantity, item.unitPrice),
+                              (sum, item) =>
+                                sum + calculateDraftItemTotal(item.quantity, item.unitPrice),
                               0,
                             ),
                           )}
@@ -1398,6 +1558,35 @@ export default function AnalyticsScreen() {
             </View>
           </Modal>
         </>
+      ) : (
+        <>
+          {recommendationsQuery.isLoading ? (
+            <View style={styles.center}>
+              <ActivityIndicator size="large" color={theme.colors.primary} />
+            </View>
+          ) : (recommendationsQuery.data?.recommendations ?? []).length === 0 ? (
+            <SectionCard>
+              <EmptyState
+                icon={<Lightbulb size={36} color={theme.colors.primary} />}
+                title="No tips yet"
+                description="Add more spending records and we'll suggest ways to save."
+              />
+            </SectionCard>
+          ) : (
+            <>
+              <View style={styles.tipsHeader}>
+                <Lightbulb size={18} color={theme.colors.textSecondary} />
+                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                  {(recommendationsQuery.data?.recommendations ?? []).length} personalised tips
+                  based on your spending
+                </Text>
+              </View>
+              {(recommendationsQuery.data?.recommendations ?? []).map((rec, index) => (
+                <RecommendationCard key={`${rec.type}-${index}`} recommendation={rec} />
+              ))}
+            </>
+          )}
+        </>
       )}
     </ScrollView>
   );
@@ -1407,6 +1596,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: spacing['2xl'], gap: spacing.lg, paddingBottom: spacing['4xl'] },
+  tipsHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
   monthTabs: { gap: spacing.lg, paddingBottom: spacing.xs },
   monthTab: { alignItems: 'flex-start', gap: 2 },
   monthName: { fontSize: 22, lineHeight: 26, fontWeight: '700' },
@@ -1461,16 +1656,31 @@ const styles = StyleSheet.create({
   noteAccent: { width: 4, borderRadius: radius.full, alignSelf: 'stretch' },
   sectionLoading: { paddingVertical: spacing.xl, alignItems: 'center', justifyContent: 'center' },
   storeRow: { borderRadius: 16, padding: spacing.sm, gap: spacing.sm },
-  storeTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  storeTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   storeNameWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
   track: { height: 6, borderRadius: radius.full, overflow: 'hidden' },
   trackFill: { height: '100%', borderRadius: radius.full },
   transactionList: { gap: spacing.sm, marginTop: spacing.sm },
   transactionCard: { borderRadius: 14, padding: spacing.sm, gap: spacing.sm },
-  transactionHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  transactionHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   transactionHeaderText: { flex: 1, gap: 2 },
   transactionItems: { gap: spacing.xs },
-  transactionItemRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  transactionItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   transactionItemText: { flex: 1, gap: 2 },
   historyList: { gap: spacing.sm, marginTop: spacing.sm },
   historyCard: { borderRadius: 16, padding: spacing.sm, gap: spacing.sm, borderWidth: 1 },
