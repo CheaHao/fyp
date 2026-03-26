@@ -2,6 +2,7 @@ import React from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Modal,
   Pressable,
   RefreshControl,
@@ -10,6 +11,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
   useWindowDimensions,
@@ -23,6 +25,8 @@ import { useSpending, useUpdateSpending } from '@/hooks/use-spending';
 import { useRecommendations } from '@/hooks/use-recommendations';
 import { RecommendationCard } from '@/components/spending/recommendation-card';
 import { useStores, useSupermarkets } from '@/hooks/use-retailers';
+import { API_BASE_URL } from '@/lib/constants';
+import { getSupermarketImage } from '@/lib/supermarket-branding';
 import { radius, shadows, spacing, typography, useTheme } from '@/lib/theme';
 import { formatDateTime, formatPrice } from '@/lib/utils';
 import {
@@ -39,23 +43,16 @@ const CHART_BOTTOM = 30;
 const CHART_LEFT_GUTTER = 62;
 const CHART_RIGHT_GUTTER = 16;
 const TAB_OPTIONS = ['analytics', 'history', 'tips'] as const;
-const SOURCE_OPTIONS: Array<{ value: SpendingTransaction['source']; label: string }> = [
-  { value: 'manual', label: 'Manual' },
-  { value: 'automated', label: 'Automated' },
-  { value: 'receipt_scan', label: 'Receipt scan' },
-];
 
 type SpendingTab = (typeof TAB_OPTIONS)[number];
 
 type SpendingEditDraft = {
-  storeId: string;
   occurredAt: string;
-  currency: string;
-  source: SpendingTransaction['source'];
   items: Array<{
     spendingItemId: string;
     productId: string | null;
     productName: string;
+    productImageUrl: string | null;
     quantity: string;
     unitPrice: string;
   }>;
@@ -95,29 +92,28 @@ function pieSlice(cx: number, cy: number, radiusSize: number, start: number, end
   return `M ${cx} ${cy} L ${x1} ${y1} A ${radiusSize} ${radiusSize} 0 ${largeArcFlag} 1 ${x2} ${y2} Z`;
 }
 
-function formatTransactionSource(source: SpendingTransaction['source']) {
-  switch (source) {
-    case 'manual':
-      return 'Manual';
-    case 'automated':
-      return 'Automated';
-    case 'receipt_scan':
-      return 'Receipt scan';
-    default:
-      return source;
-  }
+function resolveImageUri(value: string | null | undefined) {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const base = API_BASE_URL.replace(/\/$/, '');
+  const path = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${base}${path}`;
+}
+
+function formatHistoryGroupDate(dateStr: string) {
+  return format(new Date(dateStr), 'EEEE, d MMM');
 }
 
 function buildTransactionDraft(transaction: SpendingTransaction): SpendingEditDraft {
   return {
-    storeId: transaction.storeId ?? '',
     occurredAt: format(new Date(transaction.occurredAt), 'yyyy-MM-dd'),
-    currency: transaction.currency ?? 'MYR',
-    source: transaction.source,
     items: (transaction.items ?? []).map((item) => ({
       spendingItemId: item.spendingItemId,
       productId: item.productId ?? null,
       productName: item.product?.name ?? 'Item',
+      productImageUrl: resolveImageUri(item.product?.imageUrl),
       quantity: String(Number(item.quantity ?? 0)),
       unitPrice: String(Number(item.unitPrice ?? 0)),
     })),
@@ -396,6 +392,40 @@ function BottomSheetModalView({
   );
 }
 
+function EditorMiniField({
+  label,
+  value,
+  onChangeText,
+  keyboardType,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  keyboardType?: 'numeric' | 'decimal-pad';
+}) {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.editorMiniField}>
+      <Text style={[styles.editorMiniLabel, { color: theme.colors.textSecondary }]}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType={keyboardType}
+        placeholderTextColor={theme.colors.textTertiary}
+        style={[
+          styles.editorMiniInput,
+          {
+            color: theme.colors.text,
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.borderLight,
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
 function TrendChart({
   data,
   selectedIndex,
@@ -545,6 +575,27 @@ export default function AnalyticsScreen() {
       ),
     [monthTransactions],
   );
+  const historyGroups = React.useMemo(() => {
+    const grouped: Array<{ dateKey: string; label: string; transactions: SpendingTransaction[] }> = [];
+
+    for (const transaction of historyTransactions) {
+      const dateKey = format(new Date(transaction.occurredAt), 'yyyy-MM-dd');
+      const existing = grouped[grouped.length - 1];
+
+      if (existing?.dateKey === dateKey) {
+        existing.transactions.push(transaction);
+        continue;
+      }
+
+      grouped.push({
+        dateKey,
+        label: formatHistoryGroupDate(transaction.occurredAt),
+        transactions: [transaction],
+      });
+    }
+
+    return grouped;
+  }, [historyTransactions]);
   const weeklyTrend = [...(trendQuery.data ?? [])].reverse();
 
   React.useEffect(() => {
@@ -675,6 +726,15 @@ export default function AnalyticsScreen() {
       )
     : [];
   const editItems = editDraft?.items ?? [];
+  const editingStoreName =
+    editingTransaction?.storeId
+      ? (storeNameById.get(editingTransaction.storeId) ?? 'Unknown store')
+      : 'No store';
+  const editingSupermarketName =
+    editingTransaction?.storeId
+      ? (supermarketNameByStoreId.get(editingTransaction.storeId) ?? 'Unknown supermarket')
+      : 'Unknown supermarket';
+  const editingSupermarketLogo = getSupermarketImage(editingSupermarketName);
 
   function openCategorySheet(categoryId: string) {
     setSelectedCategoryId(categoryId);
@@ -766,11 +826,8 @@ export default function AnalyticsScreen() {
       await updateSpending.mutateAsync({
         id: editingTransaction.spendingTransactionId,
         data: {
-          storeId: editDraft.storeId.trim() || undefined,
           occurredAt: editDraft.occurredAt,
           totalAmount,
-          currency: editDraft.currency.trim().toUpperCase() || 'MYR',
-          source: editDraft.source,
           items: normalizedItems,
         },
       });
@@ -1224,97 +1281,236 @@ export default function AnalyticsScreen() {
       ) : activeTab === 'history' ? (
         <>
           <SectionCard>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-              Spending History
-            </Text>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending History</Text>
             <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
-              Tap any record to edit the transaction details for {monthLabel}.
+              Tap a record to edit transaction details for {monthLabel}.
             </Text>
 
             {historyTransactions.length > 0 ? (
               <View style={styles.historyList}>
-                {historyTransactions.map((transaction) => (
-                  <Card
-                    key={transaction.spendingTransactionId}
-                    style={StyleSheet.flatten([
-                      styles.historyCard,
-                      {
-                        backgroundColor: theme.colors.background,
-                        borderColor: theme.colors.border,
-                      },
-                    ])}
-                  >
-                    <View style={styles.transactionHeader}>
-                      <View style={styles.transactionHeaderText}>
-                        <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                          {transaction.storeId
-                            ? (storeNameById.get(transaction.storeId) ?? 'Unknown store')
-                            : 'No store'}
-                        </Text>
-                        <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                          {transaction.storeId
-                            ? (supermarketNameByStoreId.get(transaction.storeId) ??
-                              'Unknown supermarket')
-                            : 'Unknown supermarket'}{' '}
-                          • {formatDateTime(transaction.occurredAt)}
-                        </Text>
-                      </View>
-                      <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                        {formatPrice(transaction.totalAmount)}
+                {historyGroups.map((group) => (
+                  <View key={group.dateKey} style={styles.historyGroup}>
+                    <View style={styles.historyGroupHeader}>
+                      <Text style={[styles.historyGroupLabel, { color: theme.colors.text }]}>
+                        {group.label}
+                      </Text>
+                      <Text style={[styles.historyGroupCount, { color: theme.colors.textSecondary }]}>
+                        {group.transactions.length} record
+                        {group.transactions.length === 1 ? '' : 's'}
                       </Text>
                     </View>
-
-                    <View style={styles.historyMetaRow}>
-                      <View style={[styles.historyPill, { backgroundColor: theme.colors.surface }]}>
-                        <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                          {formatTransactionSource(transaction.source)}
-                        </Text>
-                      </View>
-                      <View style={[styles.historyPill, { backgroundColor: theme.colors.surface }]}>
-                        <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                          {transaction.items?.length ?? 0} item
-                          {(transaction.items?.length ?? 0) === 1 ? '' : 's'}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {transaction.items?.length ? (
-                      <View style={styles.historyItems}>
-                        {transaction.items.slice(0, 3).map((spentItem) => (
-                          <View key={spentItem.spendingItemId} style={styles.historyItemRow}>
-                            <View style={styles.transactionItemText}>
-                              <Text style={[typography.body, { color: theme.colors.text }]}>
-                                {spentItem.product?.name ?? 'Item'}
-                              </Text>
+                    <View style={styles.historyGroupCards}>
+                      {group.transactions.map((transaction) => (
+                        <TouchableOpacity
+                          key={transaction.spendingTransactionId}
+                          activeOpacity={0.92}
+                          onPress={() => openTransactionEditor(transaction)}
+                        >
+                          <Card
+                            style={[
+                              styles.historyCard,
+                              {
+                                backgroundColor: theme.colors.background,
+                                borderColor: theme.colors.border,
+                              },
+                            ]}
+                          >
+                            <View style={[styles.transactionHeader, styles.historyTransactionHeader]}>
+                              <View style={styles.historyHeaderLeft}>
+                                <View
+                                  style={[
+                                    styles.historyLogoWrap,
+                                    {
+                                      backgroundColor: theme.colors.surface,
+                                      borderColor: theme.colors.borderLight,
+                                    },
+                                  ]}
+                                >
+                                  {getSupermarketImage(
+                                    transaction.storeId
+                                      ? (supermarketNameByStoreId.get(transaction.storeId) ??
+                                        'Unknown supermarket')
+                                      : 'Unknown supermarket',
+                                  ) ? (
+                                    <Image
+                                      source={
+                                        getSupermarketImage(
+                                          transaction.storeId
+                                            ? (supermarketNameByStoreId.get(transaction.storeId) ??
+                                              'Unknown supermarket')
+                                            : 'Unknown supermarket',
+                                        )!
+                                      }
+                                      style={styles.historyLogoImage}
+                                      resizeMode="contain"
+                                    />
+                                  ) : (
+                                    <Text
+                                      style={[
+                                        styles.historyLogoFallback,
+                                        { color: theme.colors.primary },
+                                      ]}
+                                    >
+                                      {(
+                                        transaction.storeId
+                                          ? (supermarketNameByStoreId.get(transaction.storeId) ??
+                                            'Unknown supermarket')
+                                          : 'Unknown supermarket'
+                                      )
+                                        .charAt(0)
+                                        .toUpperCase()}
+                                    </Text>
+                                  )}
+                                </View>
+                                <View
+                                  style={[
+                                    styles.transactionHeaderText,
+                                    styles.historyTransactionHeaderText,
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      typography.bodySemibold,
+                                      styles.historyStoreNameText,
+                                      { color: theme.colors.text },
+                                    ]}
+                                  >
+                                    {transaction.storeId
+                                      ? (storeNameById.get(transaction.storeId) ?? 'Unknown store')
+                                      : 'No store'}
+                                  </Text>
+                                  <Text
+                                    style={[
+                                      typography.caption,
+                                      styles.historyStoreMetaText,
+                                      { color: theme.colors.textSecondary },
+                                    ]}
+                                  >
+                                    {transaction.storeId
+                                      ? (supermarketNameByStoreId.get(transaction.storeId) ??
+                                        'Unknown supermarket')
+                                      : 'Unknown supermarket'}
+                                  </Text>
+                                  <Text
+                                    style={[
+                                      typography.caption,
+                                      styles.historyMetaText,
+                                      { color: theme.colors.textSecondary },
+                                    ]}
+                                  >
+                                    {formatDateTime(transaction.occurredAt)}
+                                  </Text>
+                                </View>
+                              </View>
                               <Text
-                                style={[typography.caption, { color: theme.colors.textSecondary }]}
+                                style={[
+                                  typography.bodySemibold,
+                                  styles.historyAmountText,
+                                  { color: theme.colors.text },
+                                ]}
                               >
-                                Qty {Number(spentItem.quantity)} x{' '}
-                                {formatPrice(spentItem.unitPrice)}
+                                {formatPrice(transaction.totalAmount)}
                               </Text>
                             </View>
-                            <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                              {formatPrice(spentItem.lineTotal)}
-                            </Text>
-                          </View>
-                        ))}
-                        {transaction.items.length > 3 ? (
-                          <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                            +{transaction.items.length - 3} more item
-                            {transaction.items.length - 3 === 1 ? '' : 's'}
-                          </Text>
-                        ) : null}
-                      </View>
-                    ) : null}
 
-                    <Button
-                      title="Edit record"
-                      variant="outline"
-                      size="sm"
-                      onPress={() => openTransactionEditor(transaction)}
-                      fullWidth
-                    />
-                  </Card>
+                            <Text style={[styles.historyMetaText, { color: theme.colors.textSecondary }]}>
+                              {transaction.items?.length ?? 0} item
+                              {(transaction.items?.length ?? 0) === 1 ? '' : 's'}
+                            </Text>
+
+                            {transaction.items?.length ? (
+                              <View style={styles.historyItems}>
+                                {transaction.items.slice(0, 2).map((spentItem) => (
+                                  <View
+                                    key={spentItem.spendingItemId}
+                                    style={[
+                                      styles.historyItemRow,
+                                      {
+                                        borderColor: theme.colors.borderLight,
+                                      },
+                                    ]}
+                                  >
+                                    <View
+                                      style={[
+                                        styles.historyProductThumb,
+                                        {
+                                          backgroundColor: theme.colors.surface,
+                                          borderColor: theme.colors.borderLight,
+                                        },
+                                      ]}
+                                    >
+                                      {resolveImageUri(spentItem.product?.imageUrl) ? (
+                                        <Image
+                                          source={{
+                                            uri: resolveImageUri(spentItem.product?.imageUrl)!,
+                                          }}
+                                          style={styles.historyProductThumbImage}
+                                          resizeMode="cover"
+                                        />
+                                      ) : (
+                                        <Text
+                                          style={[
+                                            styles.historyProductFallback,
+                                            { color: theme.colors.textSecondary },
+                                          ]}
+                                        >
+                                          {(spentItem.product?.name ?? 'Item')
+                                            .charAt(0)
+                                            .toUpperCase()}
+                                        </Text>
+                                      )}
+                                    </View>
+                                    <View style={[styles.transactionItemText, styles.historyItemText]}>
+                                      <Text
+                                        style={[
+                                          typography.body,
+                                          styles.historyItemNameText,
+                                          { color: theme.colors.text },
+                                        ]}
+                                      >
+                                        {spentItem.product?.name ?? 'Item'}
+                                      </Text>
+                                      <Text
+                                        style={[
+                                          typography.caption,
+                                          styles.historyItemMetaText,
+                                          { color: theme.colors.textSecondary },
+                                        ]}
+                                      >
+                                        Qty {Number(spentItem.quantity)} x{' '}
+                                        {formatPrice(spentItem.unitPrice)}
+                                      </Text>
+                                    </View>
+                                    <Text
+                                      style={[
+                                        typography.bodySemibold,
+                                        styles.historyItemValueText,
+                                        { color: theme.colors.text },
+                                      ]}
+                                    >
+                                      {formatPrice(spentItem.lineTotal)}
+                                    </Text>
+                                  </View>
+                                ))}
+                                {transaction.items.length > 3 ? (
+                                  <Text
+                                    style={[
+                                      typography.caption,
+                                      styles.historyOverflowText,
+                                      { color: theme.colors.textSecondary },
+                                    ]}
+                                  >
+                                    +{transaction.items.length - 2} more item
+                                    {transaction.items.length - 2 === 1 ? '' : 's'}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            ) : null}
+                          </Card>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
                 ))}
               </View>
             ) : (
@@ -1358,7 +1554,7 @@ export default function AnalyticsScreen() {
                           Edit record
                         </Text>
                         <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
-                          Update the transaction metadata. Items are shown below for reference.
+                          Update the date, quantities, and prices for this transaction.
                         </Text>
                       </View>
                       <Button
@@ -1369,16 +1565,49 @@ export default function AnalyticsScreen() {
                       />
                     </View>
 
-                    <Input
-                      label="Store ID"
-                      value={editDraft?.storeId ?? ''}
-                      onChangeText={(value) =>
-                        setEditDraft((current) =>
-                          current ? { ...current, storeId: value } : current,
-                        )
-                      }
-                      placeholder="Optional"
-                    />
+                    <View
+                      style={[
+                        styles.editorStoreCard,
+                        {
+                          backgroundColor: theme.colors.background,
+                          borderColor: theme.colors.border,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.editorStoreLogoWrap,
+                          {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.borderLight,
+                          },
+                        ]}
+                      >
+                        {editingSupermarketLogo ? (
+                          <Image
+                            source={editingSupermarketLogo}
+                            style={styles.editorStoreLogoImage}
+                            resizeMode="contain"
+                          />
+                        ) : (
+                          <Text
+                            style={[styles.editorStoreLogoFallback, { color: theme.colors.primary }]}
+                          >
+                            {editingSupermarketName.charAt(0).toUpperCase()}
+                          </Text>
+                        )}
+                      </View>
+                      <View style={styles.editorStoreCopy}>
+                        <Text style={[styles.editorStoreName, { color: theme.colors.text }]}>
+                          {editingStoreName}
+                        </Text>
+                        <Text
+                          style={[styles.editorStoreMeta, { color: theme.colors.textSecondary }]}
+                        >
+                          {editingSupermarketName}
+                        </Text>
+                      </View>
+                    </View>
                     <Input
                       label="Date"
                       value={editDraft?.occurredAt ?? ''}
@@ -1389,68 +1618,6 @@ export default function AnalyticsScreen() {
                       }
                       placeholder="YYYY-MM-DD"
                     />
-                    <View style={styles.editorSourceSection}>
-                      <Text style={[styles.editorLabel, { color: theme.colors.textSecondary }]}>
-                        Source
-                      </Text>
-                      <View
-                        style={[
-                          styles.editorSourceRow,
-                          { backgroundColor: theme.colors.background },
-                        ]}
-                      >
-                        {SOURCE_OPTIONS.map((option) => {
-                          const active = editDraft?.source === option.value;
-                          return (
-                            <TouchableOpacity
-                              key={option.value}
-                              activeOpacity={0.85}
-                              onPress={() =>
-                                setEditDraft((current) =>
-                                  current ? { ...current, source: option.value } : current,
-                                )
-                              }
-                              style={[
-                                styles.editorSourceChip,
-                                {
-                                  backgroundColor: active ? theme.colors.primary : 'transparent',
-                                  borderColor: active ? theme.colors.primary : theme.colors.border,
-                                },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  typography.small,
-                                  {
-                                    color: active
-                                      ? theme.colors.background
-                                      : theme.colors.textSecondary,
-                                    fontWeight: '600',
-                                  },
-                                ]}
-                              >
-                                {option.label}
-                              </Text>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-                    </View>
-
-                    <View style={styles.editorFieldRow}>
-                      <Input
-                        label="Currency"
-                        value={editDraft?.currency ?? ''}
-                        onChangeText={(value) =>
-                          setEditDraft((current) =>
-                            current ? { ...current, currency: value } : current,
-                          )
-                        }
-                        placeholder="MYR"
-                        autoCapitalize="characters"
-                        containerStyle={{ width: 104 }}
-                      />
-                    </View>
 
                     {editItems.length ? (
                       <View style={styles.editorItemsSection}>
@@ -1475,56 +1642,84 @@ export default function AnalyticsScreen() {
                                   },
                                 ]}
                               >
+                                <View
+                                  style={[
+                                    styles.editorItemImageWrap,
+                                    {
+                                      backgroundColor: theme.colors.surface,
+                                      borderColor: theme.colors.borderLight,
+                                    },
+                                  ]}
+                                >
+                                  {item.productImageUrl ? (
+                                    <Image
+                                      source={{ uri: item.productImageUrl }}
+                                      style={styles.editorItemImage}
+                                      resizeMode="cover"
+                                    />
+                                  ) : (
+                                    <Text
+                                      style={[
+                                        styles.editorItemImageFallback,
+                                        { color: theme.colors.textSecondary },
+                                      ]}
+                                    >
+                                      {item.productName.charAt(0).toUpperCase()}
+                                    </Text>
+                                  )}
+                                </View>
                                 <View style={styles.editorItemBody}>
-                                  <Text
-                                    style={[typography.bodyMedium, { color: theme.colors.text }]}
-                                  >
-                                    {item.productName}
-                                  </Text>
-                                  <Text
-                                    style={[
-                                      typography.caption,
-                                      { color: theme.colors.textSecondary },
-                                    ]}
-                                  >
-                                    Product ID: {item.productId ?? 'Unknown'}
-                                  </Text>
-                                  <View style={styles.editorItemFieldRow}>
-                                    <Input
+                                  <View style={styles.editorItemTopRow}>
+                                    <View style={styles.editorItemTitleWrap}>
+                                      <Text
+                                        style={[
+                                          styles.editorItemNameText,
+                                          { color: theme.colors.text },
+                                        ]}
+                                        numberOfLines={2}
+                                      >
+                                        {item.productName}
+                                      </Text>
+                                      <Text
+                                        style={[
+                                          styles.editorItemTotalText,
+                                          { color: theme.colors.textSecondary },
+                                        ]}
+                                      >
+                                        Total {formatPrice(lineTotal)}
+                                      </Text>
+                                    </View>
+                                    <Button
+                                      title="Remove"
+                                      variant="ghost"
+                                      size="sm"
+                                      onPress={() => removeDraftItem(index)}
+                                      style={styles.editorItemRemoveButton}
+                                      textStyle={{
+                                        ...styles.editorItemRemoveText,
+                                        color: theme.colors.destructive,
+                                      }}
+                                    />
+                                  </View>
+                                  <View style={styles.editorMiniFieldRow}>
+                                    <EditorMiniField
                                       label="Qty"
                                       value={item.quantity}
                                       onChangeText={(value) =>
                                         updateDraftItem(index, 'quantity', value)
                                       }
                                       keyboardType="numeric"
-                                      containerStyle={{ flex: 1 }}
                                     />
-                                    <Input
+                                    <EditorMiniField
                                       label="Unit price"
                                       value={item.unitPrice}
                                       onChangeText={(value) =>
                                         updateDraftItem(index, 'unitPrice', value)
                                       }
                                       keyboardType="decimal-pad"
-                                      containerStyle={{ flex: 1 }}
                                     />
                                   </View>
-                                  <Text
-                                    style={[
-                                      typography.caption,
-                                      { color: theme.colors.textSecondary },
-                                    ]}
-                                  >
-                                    Line total: {formatPrice(lineTotal)}
-                                  </Text>
                                 </View>
-                                <Button
-                                  title="Remove"
-                                  variant="ghost"
-                                  size="sm"
-                                  onPress={() => removeDraftItem(index)}
-                                  textStyle={{ color: theme.colors.destructive }}
-                                />
                               </View>
                             );
                           })}
@@ -1689,24 +1884,67 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   transactionItemText: { flex: 1, gap: 2 },
-  historyList: { gap: spacing.sm, marginTop: spacing.sm },
-  historyCard: { borderRadius: 16, padding: spacing.sm, gap: spacing.sm, borderWidth: 1 },
-  historyMetaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  historyPill: {
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  historyList: { gap: spacing.lg, marginTop: spacing.md },
+  historyGroup: { gap: spacing.sm },
+  historyGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
   },
-  historyItems: { gap: spacing.xs },
+  historyGroupLabel: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  historyGroupCount: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  historyGroupCards: { gap: spacing.md },
+  historyCard: { borderRadius: 18, padding: spacing.md, gap: spacing.sm, borderWidth: 1 },
+  historyTransactionHeader: { alignItems: 'flex-start', gap: spacing.md },
+  historyHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
+  historyLogoWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  historyLogoImage: { width: '82%', height: '82%' },
+  historyLogoFallback: { fontSize: 18, lineHeight: 22, fontWeight: '700' },
+  historyTransactionHeaderText: { gap: 3 },
+  historyStoreNameText: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  historyStoreMetaText: { lineHeight: 18, fontWeight: '500' },
+  historyAmountText: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  historyMetaText: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  historyItems: {
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   historyItemRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: spacing.sm,
+    gap: spacing.xs,
+    paddingVertical: 1,
   },
+  historyProductThumb: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  historyProductThumbImage: { width: '100%', height: '100%' },
+  historyProductFallback: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  historyItemText: { gap: 1 },
+  historyItemNameText: { fontSize: 14, lineHeight: 18, fontWeight: '500' },
+  historyItemMetaText: { fontSize: 11, lineHeight: 15 },
+  historyItemValueText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  historyOverflowText: { fontSize: 11, lineHeight: 15, fontWeight: '500', marginTop: 2 },
   editorKeyboard: { flex: 1, justifyContent: 'flex-end' },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(15, 23, 42, 0.35)' },
@@ -1736,6 +1974,29 @@ const styles = StyleSheet.create({
   },
   editorContent: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing['4xl'] },
   editorHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  editorStoreCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: spacing.md,
+  },
+  editorStoreLogoWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  editorStoreLogoImage: { width: '82%', height: '82%' },
+  editorStoreLogoFallback: { fontSize: 18, lineHeight: 22, fontWeight: '700' },
+  editorStoreCopy: { flex: 1, gap: 2 },
+  editorStoreName: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  editorStoreMeta: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
   editorFieldRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   editorSourceSection: { gap: spacing.sm },
   editorLabel: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
@@ -1758,17 +2019,52 @@ const styles = StyleSheet.create({
   },
   editorItemsSection: { gap: spacing.sm },
   editorItemsList: { gap: spacing.xs },
-  editorItemBody: { flex: 1, gap: spacing.sm },
+  editorItemBody: { flex: 1, gap: spacing.xs },
+  editorItemTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  editorItemTitleWrap: { flex: 1, gap: 2 },
+  editorItemNameText: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  editorItemTotalText: { fontSize: 11, lineHeight: 15, fontWeight: '500' },
+  editorMiniFieldRow: { flexDirection: 'row', gap: spacing.sm },
+  editorMiniField: { flex: 1, gap: 4 },
+  editorMiniLabel: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  editorMiniInput: {
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    fontSize: 14,
+    lineHeight: 18,
+  },
   editorItemFieldRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+  editorItemImageWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  editorItemImage: { width: '100%', height: '100%' },
+  editorItemImageFallback: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
   editorItemRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
-    padding: spacing.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
   },
+  editorItemRemoveButton: { minHeight: 28, height: 28, paddingHorizontal: 0 },
+  editorItemRemoveText: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
   editorTotalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -155,10 +155,14 @@ export class ProductSeedingService {
   ): Promise<{ productsCreated: number; listingsCreated: number; pricesInserted: number }> {
     // Create products
     const productValues = batch.map((p) => {
+      const name = p.name.trim();
+      if (!name) {
+        throw new Error(`Encountered empty product name during baseline seeding for ${p.retailerSku}`);
+      }
       const categoryId = this.categoryHintMap.resolve(p.categoryHint);
-      const { unitLabel, unitSize } = parseUnit(p.name);
+      const { unitLabel, unitSize } = parseUnit(name);
       return {
-        name: p.name,
+        name,
         brand: p.brand ?? null,
         categoryId,
         unitLabel,
@@ -326,10 +330,14 @@ export class ProductSeedingService {
 
     // No match: create new product + listing + price
     const categoryId = this.categoryHintMap.resolve(scraped.categoryHint);
-    const { unitLabel, unitSize } = parseUnit(scraped.name);
+    const productName = scraped.name.trim();
+    if (!productName) {
+      throw new Error(`Cannot create product without a name for SKU ${scraped.retailerSku}`);
+    }
+    const { unitLabel, unitSize } = parseUnit(productName);
 
     const product = await this.productsRepository.create({
-      name: scraped.name,
+      name: productName,
       brand: scraped.brand ?? null,
       categoryId,
       unitLabel,

@@ -16,8 +16,34 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { DiscoveredProductStatus } from '@valuetrack/shared-types';
+
+export function normalizeDiscoveredProductStatus(
+  value: unknown,
+): DiscoveredProductStatus | undefined {
+  if (typeof value !== 'string') {
+    return value as DiscoveredProductStatus | undefined;
+  }
+
+  const normalized = value.trim().toLowerCase();
+
+  switch (normalized) {
+    case '':
+    case 'all':
+      return undefined;
+    case DiscoveredProductStatus.PENDING:
+      return DiscoveredProductStatus.PENDING;
+    case DiscoveredProductStatus.APPROVED:
+    case 'converted':
+    case 'linked':
+      return DiscoveredProductStatus.APPROVED;
+    case DiscoveredProductStatus.DISMISSED:
+      return DiscoveredProductStatus.DISMISSED;
+    default:
+      return normalized as DiscoveredProductStatus;
+  }
+}
 
 /** Body for POST /ingestion/trigger — optionally target a single retailer. */
 export class TriggerIngestionDto {
@@ -29,12 +55,14 @@ export class TriggerIngestionDto {
 
 /** Body for PATCH /discovered-products/:id/status — approve or dismiss. */
 export class UpdateDiscoveredProductStatusDto {
+  @Transform(({ value }) => normalizeDiscoveredProductStatus(value))
   @IsEnum(DiscoveredProductStatus)
   status!: DiscoveredProductStatus;
 }
 
 /** Query string for GET /discovered-products — filter + paginate the review queue. */
 export class DiscoveredProductQueryDto {
+  @Transform(({ value }) => normalizeDiscoveredProductStatus(value))
   @IsEnum(DiscoveredProductStatus)
   @IsOptional()
   status?: DiscoveredProductStatus;

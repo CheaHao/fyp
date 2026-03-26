@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { QueueName } from '@valuetrack/shared-types';
-import { JobsService } from '@modules/jobs/services';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { ImportsService } from '@modules/imports/services';
 import { BaseWorkerProcessor } from '../base-worker.processor';
 
@@ -18,9 +18,10 @@ export class OpendosmImportProcessor extends BaseWorkerProcessor {
   // service while inheriting run tracking from the base worker processor.
   constructor(
     jobsService: JobsService,
+    jobStopRequestsService: JobStopRequestsService,
     private readonly importsService: ImportsService,
   ) {
-    super(jobsService);
+    super(jobsService, jobStopRequestsService);
   }
 
   /**

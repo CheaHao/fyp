@@ -1,19 +1,24 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { QueueName } from '@valuetrack/shared-types';
+import { NotFoundException } from '@nestjs/common';
 import { IngestionController } from './ingestion.controller';
-import { IngestionService } from '../services';
+import { JobStopRequestsService } from '@modules/jobs/services';
+import { IngestionService, ProductSeedingService } from '../services';
 
 describe('IngestionController', () => {
   let controller: IngestionController;
   let ingestionService: jest.Mocked<IngestionService>;
+  let stopRequestsService: jest.Mocked<JobStopRequestsService>;
   let mockQueue: {
     add: jest.Mock;
+    getJobs: jest.Mock;
   };
 
   beforeEach(async () => {
     mockQueue = {
       add: jest.fn().mockResolvedValue({ id: 'job-123' }),
+      getJobs: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -23,6 +28,19 @@ describe('IngestionController', () => {
           provide: IngestionService,
           useValue: {
             getRegisteredAdapters: jest.fn(),
+            getAdapterMap: jest.fn(),
+          },
+        },
+        {
+          provide: ProductSeedingService,
+          useValue: {
+            seedAll: jest.fn(),
+          },
+        },
+        {
+          provide: JobStopRequestsService,
+          useValue: {
+            requestStop: jest.fn(),
           },
         },
         {
@@ -34,6 +52,7 @@ describe('IngestionController', () => {
 
     controller = module.get<IngestionController>(IngestionController);
     ingestionService = module.get(IngestionService);
+    stopRequestsService = module.get(JobStopRequestsService);
   });
 
   it('should be defined', () => {
@@ -83,6 +102,26 @@ describe('IngestionController', () => {
       expect(result).toEqual({
         adapters: [{ name: 'jaya-grocer', supermarketId: 'sm-1' }],
       });
+    });
+  });
+
+  describe('stopIngestion', () => {
+    it('should request stop for active ingestion jobs', async () => {
+      mockQueue.getJobs.mockResolvedValue([{ id: 'job-123' }]);
+
+      const result = await controller.stopIngestion();
+
+      expect(stopRequestsService.requestStop).toHaveBeenCalledWith(QueueName.INGESTION, 'job-123');
+      expect(result).toEqual({
+        message: 'Stop requested for ingestion job',
+        jobIds: ['job-123'],
+      });
+    });
+
+    it('should throw when no ingestion job is running', async () => {
+      mockQueue.getJobs.mockResolvedValue([]);
+
+      await expect(controller.stopIngestion()).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

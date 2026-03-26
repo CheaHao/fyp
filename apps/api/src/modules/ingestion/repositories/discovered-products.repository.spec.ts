@@ -119,7 +119,7 @@ describe('DiscoveredProductsRepository', () => {
       const dataChain = createChain();
       dataChain.orderBy.mockResolvedValue(items);
       const countChain = createChain();
-      countChain.where.mockResolvedValue([{ count: '1' }, { count: '2' }]);
+      countChain.where.mockResolvedValue([{ count: 2 }]);
 
       mockDb.select.mockImplementation(() => {
         selectCallCount++;
@@ -129,6 +129,25 @@ describe('DiscoveredProductsRepository', () => {
       const result = await repository.findByStatus('pending', 1, 20);
       expect(result.data).toEqual(items);
       expect(result.total).toBe(2);
+    });
+
+    it('should normalize uppercase and alias statuses before filtering', async () => {
+      const items = [{ discoveredProductId: 'dp-3', status: 'approved' }];
+
+      let selectCallCount = 0;
+      const dataChain = createChain();
+      dataChain.orderBy.mockResolvedValue(items);
+      const countChain = createChain();
+      countChain.where.mockResolvedValue([{ count: 1 }]);
+
+      mockDb.select.mockImplementation(() => {
+        selectCallCount++;
+        return selectCallCount === 1 ? dataChain : countChain;
+      });
+
+      const result = await repository.findByStatus('CONVERTED', 1, 20);
+      expect(result.data).toEqual(items);
+      expect(result.total).toBe(1);
     });
   });
 
@@ -143,6 +162,20 @@ describe('DiscoveredProductsRepository', () => {
       mockDb.returning.mockResolvedValueOnce([updated]);
 
       const result = await repository.updateStatus('dp-1', 'approved');
+      expect(result).toEqual(updated);
+      expect(mockDb.update).toHaveBeenCalled();
+    });
+
+    it('should normalize uppercase dismiss status before updating', async () => {
+      const updated = {
+        discoveredProductId: 'dp-1',
+        status: 'dismissed',
+        reviewedAt: new Date(),
+      };
+
+      mockDb.returning.mockResolvedValueOnce([updated]);
+
+      const result = await repository.updateStatus('dp-1', 'DISMISSED');
       expect(result).toEqual(updated);
       expect(mockDb.update).toHaveBeenCalled();
     });

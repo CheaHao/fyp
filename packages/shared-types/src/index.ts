@@ -21,6 +21,7 @@ export enum JobStatus {
   RUNNING = 'running',
   COMPLETED = 'completed',
   FAILED = 'failed',
+  STOPPED = 'stopped',
 }
 
 export enum JobType {
@@ -90,6 +91,30 @@ export enum TransactionSource {
 export enum AidSource {
   MANUAL = 'manual',
   AUTOMATED = 'automated',
+}
+
+// ─── Dietary Tags ───────────────────────────────────────────────────────────
+
+export enum DietaryTag {
+  VEGETARIAN = 'vegetarian',
+  PESCATARIAN = 'pescatarian',
+  NO_PORK = 'no_pork',
+  NO_BEEF = 'no_beef',
+}
+
+// ─── SARA Recommendation ────────────────────────────────────────────────────
+
+export enum CookingStyle {
+  QUICK_MEALS = 'quick_meals',
+  RAW_INGREDIENTS = 'raw_ingredients',
+  LIGHT_MEALS = 'light_meals',
+  MIXED = 'mixed',
+}
+
+export enum RecommendationPriority {
+  CHEAPEST = 'cheapest',
+  BEST_VALUE = 'best_value',
+  MY_HABITS = 'my_habits',
 }
 
 // ─── Pricing ────────────────────────────────────────────────────────────────

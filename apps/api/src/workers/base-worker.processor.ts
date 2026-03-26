@@ -1,8 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { JobsService } from '@modules/jobs/services';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { NewJobRun } from '@modules/jobs/interfaces';
+import { StopRequestedError } from './errors/stop-requested.error';
 
 /**
  * Abstract base class for all BullMQ worker processors.
@@ -34,7 +35,10 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
 
   // JobsService persists lifecycle events to the application's job-run tables,
   // giving operators durable visibility beyond transient worker logs.
-  constructor(protected readonly jobsService: JobsService) {
+  constructor(
+    protected readonly jobsService: JobsService,
+    protected readonly jobStopRequestsService: JobStopRequestsService,
+  ) {
     super();
   }
 
@@ -99,6 +103,7 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
         // Mark the persisted job run as successful once BullMQ confirms the
         // terminal completed state.
         await this.jobsService.completeRun(runId, durationMs);
+        await this.jobStopRequestsService.clearStopRequest(job.queueName, job.id!);
       } catch (error) {
         this.logger.error(`Failed to update job_runs for completed job ${job.id}`, error);
       }
@@ -123,9 +128,14 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
     const runId = this.runIdMap.get(job.id!);
     if (runId) {
       try {
-        // Persist the failure details so they remain queryable even after logs
-        // rotate or the worker restarts.
-        await this.jobsService.failRun(runId, error, durationMs);
+        if (error instanceof StopRequestedError) {
+          await this.jobsService.stopRun(runId, durationMs, error.message);
+        } else {
+          // Persist the failure details so they remain queryable even after logs
+          // rotate or the worker restarts.
+          await this.jobsService.failRun(runId, error, durationMs);
+        }
+        await this.jobStopRequestsService.clearStopRequest(job.queueName, job.id!);
       } catch (err) {
         this.logger.error(`Failed to update job_runs for failed job ${job.id}`, err);
       }

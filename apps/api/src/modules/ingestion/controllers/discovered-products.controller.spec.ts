@@ -1,9 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import { DiscoveredProductsController } from './discovered-products.controller';
 import { DiscoveredProductsRepository } from '../repositories';
 import { DiscoveredProductConversionService } from '../services';
 import { DiscoveredProductStatus } from '@valuetrack/shared-types';
+import {
+  DiscoveredProductQueryDto,
+  UpdateDiscoveredProductStatusDto,
+} from '../dto';
 
 const mockDiscoveredProduct = {
   discoveredProductId: 'dp-1',
@@ -88,6 +94,12 @@ describe('DiscoveredProductsController', () => {
 
       expect(repository.findByStatus).toHaveBeenCalledWith(DiscoveredProductStatus.APPROVED, 2, 10);
     });
+
+    it('should normalize uppercase and alias status values from the API payload', () => {
+      const dto = plainToInstance(DiscoveredProductQueryDto, { status: 'CONVERTED' });
+      expect(validateSync(dto)).toHaveLength(0);
+      expect(dto.status).toBe(DiscoveredProductStatus.APPROVED);
+    });
   });
 
   describe('findById', () => {
@@ -125,6 +137,14 @@ describe('DiscoveredProductsController', () => {
         DiscoveredProductStatus.APPROVED,
       );
       expect(result.status).toBe('approved');
+    });
+
+    it('should normalize uppercase dismiss status values from the API payload', () => {
+      const dto = plainToInstance(UpdateDiscoveredProductStatusDto, {
+        status: 'DISMISSED',
+      });
+      expect(validateSync(dto)).toHaveLength(0);
+      expect(dto.status).toBe(DiscoveredProductStatus.DISMISSED);
     });
 
     it('should throw NotFoundException if product does not exist', async () => {

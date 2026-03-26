@@ -12,7 +12,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Plus, ChevronRight, BellOff, Package, Pencil, Trash2 } from 'lucide-react-native';
+import { Plus, BellOff, Package, Trash2 } from 'lucide-react-native';
 import { useTheme, spacing, radius, shadows, typography } from '@/lib/theme';
 import {
   useAlertRules,
@@ -20,9 +20,24 @@ import {
   useDeleteAlertRule,
 } from '@/hooks/use-alerts';
 import { useProduct } from '@/hooks/use-products';
-import { Card, Badge, EmptyState, Button, IconButton } from '@/components/ui';
+import { Card, Badge, EmptyState, Button } from '@/components/ui';
 import { formatPrice, formatDate } from '@/lib/utils';
 import type { AlertRule } from '@/types';
+
+function formatCooldown(minutes: number) {
+  if (minutes < 60) {
+    return `${minutes} min cooldown`;
+  }
+
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return `${hours} hr${hours === 1 ? '' : 's'} cooldown`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return `${hours} hr ${remainder} min cooldown`;
+}
 
 function AlertRuleCard({
   item,
@@ -41,21 +56,31 @@ function AlertRuleCard({
 }) {
   const theme = useTheme();
   const { data: product } = useProduct(item.productId);
-  const condLabel =
+  const conditionLabel =
     item.direction === 'below'
-      ? `Below ${formatPrice(item.targetPrice)}`
-      : `Above ${formatPrice(item.targetPrice)}`;
+      ? `Notify me below ${formatPrice(item.targetPrice)}`
+      : `Notify me above ${formatPrice(item.targetPrice)}`;
   const productName = item.product?.name ?? product?.name ?? 'Product';
   const productImage = item.product?.imageUrl ?? product?.imageUrl;
+  const statusLabel = item.isActive ? 'Active' : 'Paused';
+  const statusVariant = item.isActive ? 'success' : 'default';
 
   return (
-    <Card padded={false} elevated style={styles.card}>
-      <View style={[styles.accent, { backgroundColor: theme.colors.primary }]} />
-
+    <Card
+      padded={false}
+      elevated
+      style={[
+        styles.card,
+        {
+          borderColor: theme.colors.borderLight,
+          backgroundColor: theme.colors.background,
+        },
+      ]}
+    >
       <View style={styles.body}>
-        <View style={styles.topRow}>
+        <View style={styles.headerRow}>
           <TouchableOpacity onPress={onPress} activeOpacity={0.75} style={styles.pressableArea}>
-            <View style={styles.pressableContent}>
+            <View style={styles.topRow}>
               <View
                 style={[
                   styles.productVisual,
@@ -69,34 +94,43 @@ function AlertRuleCard({
                     resizeMode="cover"
                   />
                 ) : (
-                  <Package size={22} color={theme.colors.primary} />
+                  <Package size={20} color={theme.colors.textTertiary} />
                 )}
               </View>
 
               <View style={styles.textBlock}>
-                <View style={styles.titleRow}>
-                  <Text
-                    numberOfLines={1}
-                    style={[typography.bodySemibold, { color: theme.colors.text, flex: 1 }]}
-                  >
-                    {productName}
-                  </Text>
-                  <ChevronRight size={14} color={theme.colors.textTertiary} />
-                </View>
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    typography.bodySemibold,
+                    styles.titleText,
+                    { color: theme.colors.text },
+                  ]}
+                >
+                  {productName}
+                </Text>
 
                 <Text
                   numberOfLines={1}
-                  style={[typography.caption, { color: theme.colors.textSecondary }]}
+                  style={[
+                    typography.captionMedium,
+                    styles.conditionText,
+                    { color: item.isActive ? theme.colors.primary : theme.colors.textSecondary },
+                  ]}
                 >
-                  {condLabel}
+                  {conditionLabel}
                 </Text>
 
                 <View style={styles.metaRow}>
-                  <Badge label={item.isActive ? 'Active' : 'Paused'} variant={item.isActive ? 'success' : 'default'} />
-                  <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-                    Created {formatDate(item.createdAt)}
+                  <Badge label={statusLabel} variant={statusVariant} />
+                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                    {formatCooldown(item.cooldownMinutes)}
                   </Text>
                 </View>
+
+                <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
+                  Created {formatDate(item.createdAt)}
+                </Text>
               </View>
             </View>
           </TouchableOpacity>
@@ -105,9 +139,10 @@ function AlertRuleCard({
             <Switch
               value={item.isActive}
               onValueChange={onToggle}
+              disabled={isDeleting}
               trackColor={{
                 false: theme.colors.border,
-                true: theme.colors.primary + '60',
+                true: theme.colors.primary + '45',
               }}
               thumbColor={item.isActive ? theme.colors.primary : theme.colors.textTertiary}
             />
@@ -120,30 +155,32 @@ function AlertRuleCard({
             { borderTopColor: theme.colors.borderLight },
           ]}
         >
-          <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-            Quick actions
-          </Text>
-          <View style={styles.actionRow}>
-            <IconButton
-              icon={<Pencil size={16} color={theme.colors.primary} />}
-              onPress={onEdit}
-              variant="surface"
-              size={36}
-              style={styles.actionIcon}
-              disabled={isDeleting}
-            />
-            <IconButton
-              icon={<Trash2 size={16} color={theme.colors.destructive} />}
-              onPress={onDelete}
-              variant="surface"
-              size={36}
-              style={[
-                styles.actionIcon,
-                { backgroundColor: theme.colors.destructive + '12' },
-              ]}
-              disabled={isDeleting}
-            />
-          </View>
+          <TouchableOpacity
+            onPress={onEdit}
+            activeOpacity={0.7}
+            disabled={isDeleting}
+            style={[styles.textAction, { backgroundColor: theme.colors.surface }]}
+          >
+            <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
+              Edit
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={onDelete}
+            activeOpacity={0.7}
+            disabled={isDeleting}
+            style={[
+              styles.iconAction,
+              { backgroundColor: theme.colors.destructive + '10' },
+            ]}
+          >
+            {isDeleting ? (
+              <ActivityIndicator size="small" color={theme.colors.destructive} />
+            ) : (
+              <Trash2 size={16} color={theme.colors.destructive} />
+            )}
+          </TouchableOpacity>
         </View>
       </View>
     </Card>
@@ -225,30 +262,23 @@ export default function AlertsScreen() {
         />
       )}
 
-      {rules.length > 0 && (
-        <TouchableOpacity
-          className="absolute right-6 bottom-6 w-14 h-14 rounded-[28px] items-center justify-center bg-primary-500 dark:bg-primary-400 shadow-lg"
-          onPress={() => router.push('/alerts/create')}
-          activeOpacity={0.8}
-        >
-          <Plus size={24} color="#fff" />
-        </TouchableOpacity>
-      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 24,
-    overflow: 'hidden',
+    borderRadius: 20,
+    borderWidth: 1,
     ...shadows.md,
   },
-  accent: {
-    height: 4,
-  },
   body: {
-    padding: spacing.md,
+    padding: spacing.lg,
+    gap: spacing.lg,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: spacing.md,
   },
   topRow: {
@@ -259,19 +289,18 @@ const styles = StyleSheet.create({
   pressableArea: {
     flex: 1,
   },
-  pressableContent: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
+  switchWrap: {
+    paddingTop: 2,
   },
   productVisual: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+    flexShrink: 0,
   },
   productImage: {
     width: '100%',
@@ -279,36 +308,43 @@ const styles = StyleSheet.create({
   },
   textBlock: {
     flex: 1,
+    minWidth: 0,
     gap: 6,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  titleText: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  conditionText: {
+    marginTop: 1,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: spacing.sm,
-  },
-  switchWrap: {
-    paddingTop: 4,
+    flexWrap: 'wrap',
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingTop: spacing.md,
+    justifyContent: 'flex-end',
+    gap: spacing.sm,
+    paddingTop: spacing.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  actionIcon: {
+  textAction: {
+    minHeight: 34,
+    paddingHorizontal: 12,
     borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconAction: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

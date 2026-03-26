@@ -10,11 +10,13 @@ import {
   ParseIntPipe,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   UseGuards,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { QueueName } from '@valuetrack/shared-types';
+import { JobStopRequestsService } from '@modules/jobs/services';
 import { PricePredictionsService } from '../services';
 import { CreatePricePredictionDto, TriggerForecastDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -40,6 +42,7 @@ import { Roles } from '@common/decorators/roles.decorator';
 export class PricePredictionsController {
   constructor(
     private readonly pricePredictionsService: PricePredictionsService,
+    private readonly jobStopRequestsService: JobStopRequestsService,
     /** BullMQ queue handle for enqueuing forecast jobs to Redis. */
     @InjectQueue(QueueName.FORECAST) private readonly forecastQueue: Queue,
   ) {}
@@ -138,6 +141,30 @@ export class PricePredictionsController {
       message: 'Forecast job queued',
       jobId: job.id,
       products: dto.productIds?.length ?? 'all',
+    };
+  }
+
+  @Post('forecast/stop')
+  @Roles('admin')
+  async stopForecast() {
+    const activeJobs = await this.forecastQueue.getJobs(['active'], 0, 20, true);
+    const activeJobIds = activeJobs
+      .map((job) => job.id)
+      .filter((jobId): jobId is string => typeof jobId === 'string');
+
+    if (activeJobIds.length === 0) {
+      throw new NotFoundException('No running forecast job found');
+    }
+
+    await Promise.all(
+      activeJobIds.map((jobId) =>
+        this.jobStopRequestsService.requestStop(QueueName.FORECAST, jobId),
+      ),
+    );
+
+    return {
+      message: 'Stop requested for forecast job',
+      jobIds: activeJobIds,
     };
   }
 }

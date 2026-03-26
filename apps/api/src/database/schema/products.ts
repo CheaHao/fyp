@@ -1,5 +1,6 @@
 import { pgTable, uuid, varchar, text, boolean, timestamp, index } from 'drizzle-orm/pg-core';
 import { tsvector } from './custom-types';
+import { sql } from 'drizzle-orm';
 
 // ─── Categories ─────────────────────────────────────────────────────────────//
 // Hierarchical product categories (e.g. "Beverages" > "Soft Drinks").
@@ -34,6 +35,11 @@ export const products = pgTable(
     // Partial index idx_products_barcode created in migration 0009.
     barcode: varchar('barcode', { length: 50 }),
     imageUrl: text('image_url'),
+    // Simple dietary tags: 'vegetarian', 'pescatarian', 'no_pork', 'no_beef'.
+    // Used by SARA product recommendation filters.
+    dietaryTags: text('dietary_tags')
+      .array()
+      .default(sql`'{}'::text[]`),
     searchVector: tsvector('search_vector'),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

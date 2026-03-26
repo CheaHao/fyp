@@ -1,8 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq, and, sql, lte, gte, or, isNull } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
-import { aidProductEligibility } from '@database/schema';
+import { aidProductEligibility, products } from '@database/schema';
 import { AidProductEligibility, NewAidProductEligibility } from '../interfaces';
+
+export type AidProductEligibilityRow = AidProductEligibility & {
+  productName: string;
+};
 
 // ─── AID PRODUCT ELIGIBILITY REPOSITORY ──────────────────────────────────────
 //
@@ -42,7 +46,7 @@ export class AidProductEligibilityRepository {
   async findByProgramId(
     programId: string,
     options?: { includeExpired?: boolean },
-  ): Promise<AidProductEligibility[]> {
+  ): Promise<AidProductEligibilityRow[]> {
     const conditions = [eq(aidProductEligibility.aidProgramId, programId)];
 
     if (!options?.includeExpired) {
@@ -62,8 +66,19 @@ export class AidProductEligibilityRepository {
     }
 
     return this.db
-      .select()
+      .select({
+        aidProductEligibilityId: aidProductEligibility.aidProductEligibilityId,
+        aidProgramId: aidProductEligibility.aidProgramId,
+        productId: aidProductEligibility.productId,
+        productName: products.name,
+        eligible: aidProductEligibility.eligible,
+        effectiveFrom: aidProductEligibility.effectiveFrom,
+        effectiveTo: aidProductEligibility.effectiveTo,
+        source: aidProductEligibility.source,
+        updatedAt: aidProductEligibility.updatedAt,
+      })
       .from(aidProductEligibility)
+      .innerJoin(products, eq(aidProductEligibility.productId, products.productId))
       .where(and(...conditions));
   }
 

@@ -82,6 +82,10 @@ All configuration is loaded from environment variables. See `.env.example` for t
 
 The full development stack is defined in `infrastructure/docker/docker-compose.yml`.
 
+### Rebuild api container.
+
+docker compose -f infrastructure/docker/docker-compose.yml up -d --build api
+
 ### Start everything
 
 ```bash

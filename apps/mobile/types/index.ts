@@ -400,3 +400,44 @@ export interface RecommendationsResponse {
   recommendations: Recommendation[];
   generatedAt: string;
 }
+
+// ─── SARA Basket Recommendations ────────────────────────────────────────────
+
+export type DietaryTag = 'vegetarian' | 'pescatarian' | 'no_pork' | 'no_beef';
+
+export type CookingStyle = 'quick_meals' | 'raw_ingredients' | 'light_meals' | 'mixed';
+
+export type RecommendationPriority = 'cheapest' | 'best_value' | 'my_habits';
+
+export interface SaraBasketProduct {
+  productId: string;
+  name: string;
+  brand: string | null;
+  imageUrl: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  price: number;
+  supermarketName: string;
+  priceTrend: {
+    direction: 'up' | 'down' | 'stable';
+    pctChange: number;
+  } | null;
+  score: number;
+  reasons: string[];
+}
+
+export interface SaraBasketFilters {
+  budget: number;
+  supermarketId: string;
+  dietaryTags: DietaryTag[];
+  priority: RecommendationPriority;
+  categoryIds?: string[];
+}
+
+export interface SaraBasketResponse {
+  products: SaraBasketProduct[];
+  totalCost: number;
+  remainingBudget: number;
+  budget: number;
+  supermarkets: { supermarketId: string; name: string }[];
+}

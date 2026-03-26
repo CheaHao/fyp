@@ -166,6 +166,20 @@ export function useTriggerForecast() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: predictionKeys.all });
       qc.invalidateQueries({ queryKey: ['jobs'] });
+      qc.invalidateQueries({ queryKey: ['queues'] });
+    },
+  });
+}
+
+export function useStopForecast() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiClient.post<{ message: string; jobIds: string[] }>('/price-predictions/forecast/stop'),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: predictionKeys.all });
+      qc.invalidateQueries({ queryKey: ['jobs'] });
+      qc.invalidateQueries({ queryKey: ['queues'] });
     },
   });
 }

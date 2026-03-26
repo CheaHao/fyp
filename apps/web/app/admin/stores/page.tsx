@@ -270,7 +270,9 @@ export default function StoresPage() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {!editing && (
               <div className="space-y-2">
-                <Label htmlFor="supermarketId">Supermarket *</Label>
+                <Label htmlFor="supermarketId">
+                  Supermarket <span className="text-destructive">*</span>
+                </Label>
                 <Select
                   value={form.watch('supermarketId')}
                   onValueChange={(v) => form.setValue('supermarketId', v ?? '')}
@@ -298,7 +300,9 @@ export default function StoresPage() {
               </div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="name">Name *</Label>
+              <Label htmlFor="name">
+                Name <span className="text-destructive">*</span>
+              </Label>
               <Input id="name" {...form.register('name')} />
               {form.formState.errors.name && (
                 <p className="text-destructive text-sm">{form.formState.errors.name.message}</p>

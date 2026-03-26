@@ -2,7 +2,12 @@ import { Module } from '@nestjs/common';
 import { ProductsModule } from '@modules/products/products.module';
 import { RetailersModule } from '@modules/retailers/retailers.module';
 import { AidProgramsController, AidEligibilityController } from './controllers';
-import { AidProgramsService, AidEligibilityService, SaraEligibilitySyncService } from './services';
+import {
+  AidProgramsService,
+  AidEligibilityService,
+  SaraEligibilitySyncService,
+  SaraRecommendationService,
+} from './services';
 import {
   AidProgramsRepository,
   AidProductEligibilityRepository,
@@ -31,10 +36,16 @@ import {
     AidProgramsService,
     AidEligibilityService,
     SaraEligibilitySyncService,
+    SaraRecommendationService,
     AidProgramsRepository,
     AidProductEligibilityRepository,
     AidSupermarketEligibilityRepository,
   ],
-  exports: [AidProgramsService, AidEligibilityService, SaraEligibilitySyncService],
+  exports: [
+    AidProgramsService,
+    AidEligibilityService,
+    SaraEligibilitySyncService,
+    SaraRecommendationService,
+  ],
 })
 export class AidModule {}

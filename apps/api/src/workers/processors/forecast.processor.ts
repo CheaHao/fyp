@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { QueueName } from '@valuetrack/shared-types';
-import { JobsService } from '@modules/jobs/services';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { BaseWorkerProcessor } from '../base-worker.processor';
 
 // ─── FORECAST FLOW — Worker Processor Stub ──────────────────────────────────
@@ -47,8 +47,11 @@ export interface ForecastJobData {
 export class ForecastProcessor extends BaseWorkerProcessor {
   protected readonly logger = new Logger(ForecastProcessor.name);
 
-  constructor(jobsService: JobsService) {
-    super(jobsService);
+  constructor(
+    jobsService: JobsService,
+    jobStopRequestsService: JobStopRequestsService,
+  ) {
+    super(jobsService, jobStopRequestsService);
   }
 
   /**

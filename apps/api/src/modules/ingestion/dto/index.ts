@@ -1,4 +1,5 @@
 export {
+  normalizeDiscoveredProductStatus,
   TriggerIngestionDto,
   TriggerSeedDto,
   UpdateDiscoveredProductStatusDto,

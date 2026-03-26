@@ -4,3 +4,4 @@
 export { AidProgramsService } from './aid-programs.service';
 export { AidEligibilityService } from './aid-eligibility.service';
 export { SaraEligibilitySyncService } from './sara-eligibility-sync.service';
+export { SaraRecommendationService } from './sara-recommendation.service';

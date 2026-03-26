@@ -36,6 +36,7 @@ describe('AidEligibilityService', () => {
     aidProductEligibilityId: productEligibilityId,
     aidProgramId: programId,
     productId,
+    productName: 'Test Product',
     eligible: true,
     effectiveFrom: '2026-01-01',
     effectiveTo: '2026-12-31',

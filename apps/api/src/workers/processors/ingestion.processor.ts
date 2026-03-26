@@ -2,10 +2,11 @@ import { Logger } from '@nestjs/common';
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { QueueName } from '@valuetrack/shared-types';
-import { JobsService } from '@modules/jobs/services';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { IngestionService } from '@modules/ingestion/services';
 import { IngestionJobData } from '@modules/ingestion/interfaces';
 import { BaseWorkerProcessor } from '../base-worker.processor';
+import { StopRequestedError } from '../errors/stop-requested.error';
 
 // ─── SCRAPING FLOW — STEP 2 (Worker Container) ─────────────────────────────
 //
@@ -29,9 +30,10 @@ export class IngestionProcessor extends BaseWorkerProcessor {
   // processor only supplies ingestion-specific execution logic.
   constructor(
     jobsService: JobsService,
+    jobStopRequestsService: JobStopRequestsService,
     private readonly ingestionService: IngestionService,
   ) {
-    super(jobsService);
+    super(jobsService, jobStopRequestsService);
   }
 
   /**
@@ -48,7 +50,21 @@ export class IngestionProcessor extends BaseWorkerProcessor {
 
     // Delegate the heavy lifting to the ingestion service so matching and price
     // upsert behavior stays centralized in the ingestion module.
-    const summaries = await this.ingestionService.runIngestion(supermarketId);
+    const summaries = await this.ingestionService.runIngestion(supermarketId, {
+      assertCanContinue: async () => {
+        if (!job.id) return;
+
+        const shouldStop = await this.jobStopRequestsService.isStopRequested(
+          job.queueName,
+          job.id,
+        );
+
+        if (shouldStop) {
+          await this.jobStopRequestsService.clearStopRequest(job.queueName, job.id);
+          throw new StopRequestedError(`Ingestion job ${job.id} stopped by admin request`);
+        }
+      },
+    });
 
     // Summaries are emitted as structured log lines so operators can inspect
     // scrape volume, dedup behavior, and error counts without querying tables.

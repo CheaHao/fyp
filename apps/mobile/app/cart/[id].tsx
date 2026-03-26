@@ -25,6 +25,22 @@ export default function CartDetailScreen() {
 
   if (!cart) return <EmptyState title="Cart not found" />;
 
+  const itemCountLabel = `${items.length} item${items.length === 1 ? '' : 's'}`;
+  const headerHint =
+    items.length > 1
+      ? 'Adjust quantities before comparing prices across retailers.'
+      : 'Compare this item with nearby supermarkets.';
+
+  const renderListHeader = () => (
+    <View style={styles.header}>
+      <Text style={[styles.headerLabel, { color: theme.colors.textSecondary }]}>
+        {itemCountLabel}
+      </Text>
+      <Text style={[styles.headerTitle, { color: theme.colors.text }]}>{cart.name}</Text>
+      <Text style={[styles.headerSubline, { color: theme.colors.textTertiary }]}>{headerHint}</Text>
+    </View>
+  );
+
   return (
     <>
       <Stack.Screen options={{ title: cart.name }} />
@@ -43,6 +59,7 @@ export default function CartDetailScreen() {
             keyExtractor={(item) => item.cartItemId}
             contentContainerStyle={styles.list}
             renderItem={({ item }) => <CartItemRow cartId={id} item={item} />}
+            ListHeaderComponent={renderListHeader}
             ListFooterComponent={
               <View style={styles.footer}>
                 <Button
@@ -65,6 +82,24 @@ const styles = StyleSheet.create({
   list: {
     padding: spacing.lg,
     gap: spacing.sm,
+  },
+  header: {
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  headerLabel: {
+    fontSize: 12,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  headerTitle: {
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '700',
+  },
+  headerSubline: {
+    fontSize: 14,
+    lineHeight: 20,
   },
   footer: {
     gap: spacing.md,

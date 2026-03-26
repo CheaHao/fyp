@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { discoveredProducts } from '@database/schema';
+import { normalizeDiscoveredProductStatus } from '../dto';
 
 export type DiscoveredProduct = typeof discoveredProducts.$inferSelect;
 export type NewDiscoveredProduct = typeof discoveredProducts.$inferInsert;
@@ -67,20 +68,21 @@ export class DiscoveredProductsRepository {
     page: number = 1,
     limit: number = 20,
   ): Promise<{ data: DiscoveredProduct[]; total: number }> {
+    const normalizedStatus = normalizeDiscoveredProductStatus(status) ?? status;
     const offset = (page - 1) * limit;
 
     const [data, countResult] = await Promise.all([
       this.db
         .select()
         .from(discoveredProducts)
-        .where(eq(discoveredProducts.status, status))
+        .where(eq(discoveredProducts.status, normalizedStatus))
         .limit(limit)
         .offset(offset)
         .orderBy(discoveredProducts.discoveredAt),
       this.db
         .select({ count: sql<number>`count(*)::int` })
         .from(discoveredProducts)
-        .where(eq(discoveredProducts.status, status)),
+        .where(eq(discoveredProducts.status, normalizedStatus)),
     ]);
 
     return { data, total: countResult[0]?.count ?? 0 };
@@ -107,9 +109,10 @@ export class DiscoveredProductsRepository {
     discoveredProductId: string,
     status: string,
   ): Promise<DiscoveredProduct | undefined> {
+    const normalizedStatus = normalizeDiscoveredProductStatus(status) ?? status;
     const [result] = await this.db
       .update(discoveredProducts)
-      .set({ status, reviewedAt: new Date(), updatedAt: new Date() })
+      .set({ status: normalizedStatus, reviewedAt: new Date(), updatedAt: new Date() })
       .where(eq(discoveredProducts.discoveredProductId, discoveredProductId))
       .returning();
     return result;

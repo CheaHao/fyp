@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { QueueName } from '@valuetrack/shared-types';
+import { JobsModule } from '@modules/jobs/jobs.module';
 import { RetailersModule } from '@modules/retailers/retailers.module';
 import { ProductsModule } from '@modules/products/products.module';
 import {
@@ -17,6 +18,7 @@ import {
 
 @Module({
   imports: [
+    JobsModule,
     RetailersModule,
     ProductsModule,
     BullModule.registerQueue({ name: QueueName.FORECAST }),

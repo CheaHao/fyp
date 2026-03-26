@@ -1,15 +1,16 @@
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { BaseWorkerProcessor } from './base-worker.processor';
-import { JobsService } from '@modules/jobs/services';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { StopRequestedError } from './errors/stop-requested.error';
 
 // ─── Concrete test implementation ───────────────────────────────────────────
 
 class TestProcessor extends BaseWorkerProcessor {
   protected readonly logger = new Logger('TestProcessor');
 
-  constructor(jobsService: JobsService) {
-    super(jobsService);
+  constructor(jobsService: JobsService, jobStopRequestsService: JobStopRequestsService) {
+    super(jobsService, jobStopRequestsService);
   }
 
   protected getJobType(): string {
@@ -24,6 +25,7 @@ class TestProcessor extends BaseWorkerProcessor {
 describe('BaseWorkerProcessor', () => {
   let processor: TestProcessor;
   let jobsService: jest.Mocked<JobsService>;
+  let jobStopRequestsService: jest.Mocked<JobStopRequestsService>;
 
   const jobRunId = '550e8400-e29b-41d4-a716-446655440001';
   const userId = '550e8400-e29b-41d4-a716-446655440002';
@@ -40,12 +42,18 @@ describe('BaseWorkerProcessor', () => {
 
   beforeEach(() => {
     jobsService = {
+      stopStaleRuns: jest.fn().mockResolvedValue(0),
       createRun: jest.fn().mockResolvedValue({ jobRunId }),
       completeRun: jest.fn().mockResolvedValue(undefined),
       failRun: jest.fn().mockResolvedValue(undefined),
+      stopRun: jest.fn().mockResolvedValue(undefined),
     } as any;
 
-    processor = new TestProcessor(jobsService);
+    jobStopRequestsService = {
+      clearStopRequest: jest.fn().mockResolvedValue(undefined),
+    } as any;
+
+    processor = new TestProcessor(jobsService, jobStopRequestsService);
   });
 
   // ─── onActive ───────────────────────────────────────────────────────────
@@ -92,6 +100,7 @@ describe('BaseWorkerProcessor', () => {
       await processor.onCompleted(mockJob);
 
       expect(jobsService.completeRun).toHaveBeenCalledWith(jobRunId, 1000);
+      expect(jobStopRequestsService.clearStopRequest).toHaveBeenCalledWith('import', 'job-123');
     });
 
     it('should handle missing run ID gracefully', async () => {
@@ -127,6 +136,17 @@ describe('BaseWorkerProcessor', () => {
       await processor.onFailed(mockJob, error);
 
       expect(jobsService.failRun).toHaveBeenCalledWith(jobRunId, error, 1000);
+      expect(jobStopRequestsService.clearStopRequest).toHaveBeenCalledWith('import', 'job-123');
+    });
+
+    it('should mark stopped jobs as stopped instead of failed', async () => {
+      const error = new StopRequestedError('Stopped by admin');
+
+      await processor.onActive(mockJob);
+      await processor.onFailed(mockJob, error);
+
+      expect(jobsService.stopRun).toHaveBeenCalledWith(jobRunId, 1000, 'Stopped by admin');
+      expect(jobsService.failRun).not.toHaveBeenCalled();
     });
 
     it('should handle missing run ID gracefully', async () => {

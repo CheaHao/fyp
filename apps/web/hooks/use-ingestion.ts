@@ -21,7 +21,21 @@ export function useTriggerIngestion() {
         '/ingestion/trigger',
         supermarketId ? { supermarketId } : {},
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['jobs'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['jobs'] });
+      qc.invalidateQueries({ queryKey: ['queues'] });
+    },
+  });
+}
+
+export function useStopIngestion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.post<{ message: string; jobIds: string[] }>('/ingestion/stop'),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['jobs'] });
+      qc.invalidateQueries({ queryKey: ['queues'] });
+    },
   });
 }
 

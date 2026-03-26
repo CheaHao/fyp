@@ -17,7 +17,7 @@ const keys = {
   lists: () => [...keys.all, 'list'] as const,
   list: (params: PaginatedParams) => [...keys.lists(), params] as const,
   detail: (id: string) => [...keys.all, 'detail', id] as const,
-  products: (id: string) => [...keys.all, id, 'products'] as const,
+  products: (id: string) => [...keys.all, 'v2', id, 'products'] as const,
   supermarkets: (id: string) => [...keys.all, id, 'supermarkets'] as const,
 };
 

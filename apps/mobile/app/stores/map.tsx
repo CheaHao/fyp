@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,11 +8,12 @@ import {
   StyleSheet,
   ActivityIndicator,
   ImageSourcePropType,
+  TextInput,
 } from 'react-native';
 import { Stack } from 'expo-router';
 import MapView, { Marker, Region } from 'react-native-maps';
 import * as Location from 'expo-location';
-import { MapPin, List, Map as MapIcon, Store as StoreIcon } from 'lucide-react-native';
+import { ChevronDown, List, Map as MapIcon, Store as StoreIcon } from 'lucide-react-native';
 import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import { useStores, useSupermarkets } from '@/hooks/use-retailers';
 import { Card } from '@/components/ui';
@@ -40,6 +41,11 @@ type StoreSection = {
   data: StoreWithDetails[];
 };
 
+type RenderSection = StoreSection & {
+  totalStores: number;
+  isExpanded: boolean;
+};
+
 export default function StoreLocatorScreen() {
   const theme = useTheme();
   const mapRef = useRef<MapView>(null);
@@ -56,6 +62,20 @@ export default function StoreLocatorScreen() {
     const supermarkets = smData?.data ?? [];
     return new Map(supermarkets.map((supermarket) => [supermarket.supermarketId, supermarket]));
   }, [smData?.data]);
+  const [expandedSections, setExpandedSections] = useState(() => new Set<string>());
+  const [distanceLimitText, setDistanceLimitText] = useState('');
+
+  const toggleSection = useCallback((sectionId: string) => {
+    setExpandedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) {
+        next.delete(sectionId);
+      } else {
+        next.add(sectionId);
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -124,6 +144,46 @@ export default function StoreLocatorScreen() {
       })
       .sort((a, b) => a.supermarketName.localeCompare(b.supermarketName));
   }, [stores, supermarketsById, userLocation]);
+
+  const distanceFilter = useMemo<number | null>(() => {
+    const trimmed = distanceLimitText.trim();
+    if (trimmed === '') return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }, [distanceLimitText]);
+
+  const filteredSections = useMemo<StoreSection[]>(() => {
+    if (distanceFilter == null) {
+      return storesBySupermarket;
+    }
+    return storesBySupermarket
+      .map((section) => ({
+        ...section,
+        data: section.data.filter(
+          (store) => store.distanceKm != null && store.distanceKm <= distanceFilter,
+        ),
+      }))
+      .filter((section) => section.data.length > 0);
+  }, [storesBySupermarket, distanceFilter]);
+
+  const sectionsForList = useMemo<RenderSection[]>(
+    () =>
+      filteredSections.map((section) => {
+        const expanded = expandedSections.has(section.supermarketId);
+        return {
+          ...section,
+          data: expanded ? section.data : [],
+          totalStores: section.data.length,
+          isExpanded: expanded,
+        };
+      }),
+    [filteredSections, expandedSections],
+  );
+
+  const emptyMessage =
+    distanceFilter != null
+      ? 'No stores found within the selected distance.'
+      : 'No stores available.';
 
   return (
     <>
@@ -196,96 +256,121 @@ export default function StoreLocatorScreen() {
             <ActivityIndicator size="large" color={theme.colors.primary} />
           </View>
         ) : (
-          <SectionList
-            sections={storesBySupermarket}
-            keyExtractor={(item) => item.storeId}
-            contentContainerStyle={styles.list}
-            stickySectionHeadersEnabled={false}
-            renderSectionHeader={({ section }) => (
-              <View
+          <>
+            <View style={styles.filtersSection}>
+              <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
+                Distance filter (km)
+              </Text>
+              <TextInput
+                value={distanceLimitText}
+                onChangeText={setDistanceLimitText}
+                placeholder="Enter a number (leave empty for all stores)"
+                keyboardType="numeric"
+                placeholderTextColor={theme.colors.textSecondary}
                 style={[
-                  styles.sectionHeaderCard,
+                  styles.filterInput,
                   {
-                    backgroundColor: theme.colors.surface,
                     borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surface,
+                    color: theme.colors.text,
                   },
                 ]}
-              >
-                <View
+              />
+            </View>
+            <SectionList
+              sections={sectionsForList}
+              keyExtractor={(item) => item.storeId}
+              contentContainerStyle={styles.list}
+              stickySectionHeadersEnabled={false}
+              renderSectionHeader={({ section }) => (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => toggleSection(section.supermarketId)}
                   style={[
-                    styles.sectionLogoWrap,
+                    styles.sectionHeaderCard,
                     {
-                      backgroundColor: theme.colors.background,
-                      borderColor: theme.colors.borderLight,
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
                     },
                   ]}
                 >
-                  {section.supermarketLogo ? (
-                    <Image
-                      source={section.supermarketLogo}
-                      style={styles.sectionLogo}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <StoreIcon size={20} color={theme.colors.primary} />
-                  )}
-                </View>
-                <View style={styles.sectionHeaderInfo}>
-                  <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
-                    {section.supermarketName}
-                  </Text>
-                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                    {section.data.length} {section.data.length === 1 ? 'store' : 'stores'}
-                  </Text>
-                </View>
-              </View>
-            )}
-            renderItem={({ item }) => (
-              <Card
-                style={[
-                  styles.storeCard,
-                  {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-              >
-                <View style={styles.storeRow}>
-                  <View style={[styles.icon, { backgroundColor: theme.colors.primary + '10' }]}>
-                    <MapPin size={18} color={theme.colors.primary} />
+                  <View
+                    style={[
+                      styles.sectionLogoWrap,
+                      {
+                        backgroundColor: theme.colors.background,
+                        borderColor: theme.colors.borderLight,
+                      },
+                    ]}
+                  >
+                    {section.supermarketLogo ? (
+                      <Image
+                        source={section.supermarketLogo}
+                        style={styles.sectionLogo}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <StoreIcon size={20} color={theme.colors.primary} />
+                    )}
                   </View>
-                  <View style={styles.storeInfo}>
-                    <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
-                      {item.name}
-                    </Text>
-                    <View style={styles.distanceRow}>
-                      <MapPin size={12} color={theme.colors.textTertiary} />
+                  <View style={styles.sectionInfoRow}>
+                    <View style={styles.sectionHeaderInfo}>
+                      <Text style={[typography.h3, { color: theme.colors.text }]}>
+                        {section.supermarketName}
+                      </Text>
                       <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                        {item.distanceKm != null
-                          ? formatDistanceKm(item.distanceKm)
-                          : 'Distance unavailable'}
+                        {section.totalStores} {section.totalStores === 1 ? 'store' : 'stores'}
                       </Text>
                     </View>
+                    <ChevronDown
+                      size={18}
+                      color={theme.colors.textSecondary}
+                      style={{
+                        transform: [{ rotate: section.isExpanded ? '180deg' : '0deg' }],
+                      }}
+                    />
+                  </View>
+                </TouchableOpacity>
+              )}
+              renderItem={({ item }) => (
+                <Card
+                  style={[
+                    styles.storeCard,
+                    {
+                      backgroundColor: theme.colors.background,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <View style={styles.storeContent}>
+                    <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                      {item.name}
+                    </Text>
                     {item.address && (
                       <Text
                         numberOfLines={2}
-                        style={[typography.small, { color: theme.colors.textTertiary }]}
+                        style={[typography.body, { color: theme.colors.textSecondary }]}
                       >
                         {item.address}
                       </Text>
                     )}
+                    <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                      {item.distanceKm != null
+                        ? formatDistanceKm(item.distanceKm)
+                        : 'Distance unavailable'}
+                    </Text>
                   </View>
+                </Card>
+              )}
+              ListEmptyComponent={
+                <View style={styles.center}>
+                  <Text style={[typography.bodyMedium, { color: theme.colors.textSecondary }]}>
+                    {emptyMessage}
+                  </Text>
                 </View>
-              </Card>
-            )}
-            ListEmptyComponent={
-              <View style={styles.center}>
-                <Text style={[typography.bodyMedium, { color: theme.colors.textSecondary }]}>
-                  No stores available.
-                </Text>
-              </View>
-            }
-          />
+              }
+            />
+          </>
         )}
       </View>
     </>
@@ -359,34 +444,34 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   sectionHeaderInfo: {
-    flex: 1,
     gap: 2,
+    flexGrow: 1,
+  },
+  sectionInfoRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  filtersSection: {
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  filterInput: {
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.xs,
   },
   storeCard: {
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
   },
-  storeRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  icon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  storeInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  distanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  storeContent: {
+    gap: spacing.xs,
   },
   markerWrap: {
     alignItems: 'center',

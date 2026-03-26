@@ -1,12 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { ChevronRight, Store, Wallet } from 'lucide-react-native';
 
@@ -17,6 +10,7 @@ import { getSupermarketImage } from '@/lib/supermarket-branding';
 import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import { formatPrice } from '@/lib/utils';
 import { Button, Card, EmptyState, Input } from '@/components/ui';
+import { SaraRecommendations } from './SaraRecommendations';
 import type { AidProgram } from '@/types';
 
 function parseBalance(value: string | number | null | undefined): number {
@@ -39,13 +33,7 @@ interface SaraSummaryProps {
   onOpenMap?: () => void;
 }
 
-export function SaraHeroCard({
-  program,
-  onPress,
-}: {
-  program: AidProgram;
-  onPress?: () => void;
-}) {
+export function SaraHeroCard({ program, onPress }: { program: AidProgram; onPress?: () => void }) {
   const theme = useTheme();
 
   const content = (
@@ -68,10 +56,7 @@ export function SaraHeroCard({
       </Text>
       {program.description && (
         <Text
-          style={[
-            typography.caption,
-            { color: theme.colors.textSecondary, marginTop: spacing.sm },
-          ]}
+          style={[typography.caption, { color: theme.colors.textSecondary, marginTop: spacing.sm }]}
         >
           {program.description}
         </Text>
@@ -99,7 +84,8 @@ export function SaraSummary({
   const { data: supermarketsData, isLoading: supermarketsLoading } = useSupermarkets();
 
   const programId = program?.aidProgramId ?? '';
-  const { data: eligibilityData, isLoading: eligibilityLoading } = useAidEligibleSupermarkets(programId);
+  const { data: eligibilityData, isLoading: eligibilityLoading } =
+    useAidEligibleSupermarkets(programId);
   const eligibleRecords = eligibilityData ?? [];
 
   const supermarketNameById = useMemo(() => {
@@ -186,9 +172,7 @@ export function SaraSummary({
 
   return (
     <View style={styles.wrapper}>
-      {showHero ? (
-        <SaraHeroCard program={program} />
-      ) : null}
+      {showHero ? <SaraHeroCard program={program} /> : null}
 
       <Card style={styles.balanceCard}>
         <Text style={[typography.h3, { color: theme.colors.text }]}>Current Balance</Text>
@@ -241,7 +225,8 @@ export function SaraSummary({
           />
         ) : (
           eligibleSupermarkets.map((store, index) => {
-            const supermarketName = supermarketNameById.get(store.supermarketId) ?? store.supermarketId;
+            const supermarketName =
+              supermarketNameById.get(store.supermarketId) ?? store.supermarketId;
             const supermarketLogo = getSupermarketImage(supermarketName);
             const isLotus = supermarketName.toLowerCase().includes('lotus');
             return (
@@ -270,7 +255,12 @@ export function SaraSummary({
                   <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
                     {supermarketName}
                   </Text>
-                  <Text style={[typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                  <Text
+                    style={[
+                      typography.caption,
+                      { color: theme.colors.textSecondary, marginTop: 2 },
+                    ]}
+                  >
                     Participating in this aid program
                   </Text>
                 </View>
@@ -279,6 +269,8 @@ export function SaraSummary({
           })
         )}
       </Card>
+
+      <SaraRecommendations programId={programId} />
     </View>
   );
 }

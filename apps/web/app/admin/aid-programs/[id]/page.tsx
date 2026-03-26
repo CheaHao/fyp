@@ -68,7 +68,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
   const deleteSupermarketElig = useDeleteAidSupermarketEligibility(id);
   const syncSara = useSyncSara(id);
 
-  const { data: productsRes } = useProducts({ limit: 2000 });
+  const { data: productsRes } = useProducts({ limit: 20000 });
   const { data: supermarketsRes } = useSupermarkets({ limit: 200 });
   const { data: categoriesRes } = useCategories({ limit: 200 });
   const products = productsRes?.data ?? [];
@@ -76,10 +76,18 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
   const categories = categoriesRes?.data ?? [];
 
   const productMap = useMemo(() => new Map(products.map((p) => [p.productId, p])), [products]);
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.categoryId, c.categoryName])),
+    [categories],
+  );
   const supermarketMap = useMemo(
     () => new Map(supermarkets.map((s) => [s.supermarketId, s.name])),
     [supermarkets],
   );
+
+  function getProductDisplayName(productId: string, productName?: string | null) {
+    return productName?.trim() || productMap.get(productId)?.name?.trim() || '';
+  }
 
   // ─── Table filters ─────────────────────────────────────────────────────
   const [filterProductSearch, setFilterProductSearch] = useState('');
@@ -89,7 +97,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
   const filteredProductEligList = useMemo(() => {
     return productEligList.filter((pe) => {
       const product = productMap.get(pe.productId);
-      const name = product?.name ?? '';
+      const name = getProductDisplayName(pe.productId, pe.productName);
       const catId = product?.categoryId ?? '';
       if (filterProductSearch && !name.toLowerCase().includes(filterProductSearch.toLowerCase()))
         return false;
@@ -349,10 +357,14 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
               onValueChange={(v) => setFilterProductCategory(v === '_all' ? '' : (v ?? ''))}
             >
               <SelectTrigger className="w-48">
-                <SelectValue placeholder="All categories" />
+                <SelectValue placeholder="All Categories">
+                  {filterProductCategory
+                    ? (categoryMap.get(filterProductCategory) ?? 'All Categories')
+                    : 'All Categories'}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="_all">All categories</SelectItem>
+                <SelectItem value="_all">All Categories</SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.categoryId} value={c.categoryId}>
                     {c.categoryName}
@@ -365,10 +377,16 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
               onValueChange={(v) => setFilterProductEligibility(v ?? 'all')}
             >
               <SelectTrigger className="w-36">
-                <SelectValue />
+                <SelectValue placeholder="All Eligibility">
+                  {filterProductEligibility === 'eligible'
+                    ? 'Eligible'
+                    : filterProductEligibility === 'ineligible'
+                      ? 'Ineligible'
+                      : 'All Eligibility'}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="all">All Eligibility</SelectItem>
                 <SelectItem value="eligible">Eligible</SelectItem>
                 <SelectItem value="ineligible">Ineligible</SelectItem>
               </SelectContent>
@@ -399,7 +417,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                 {filteredProductEligList.map((pe) => (
                   <TableRow key={pe.aidProductEligibilityId}>
                     <TableCell className="font-medium">
-                      {productMap.get(pe.productId)?.name ?? pe.productId}
+                      {getProductDisplayName(pe.productId, pe.productName)}
                     </TableCell>
                     <TableCell>
                       <Badge variant={pe.eligible ? 'default' : 'secondary'}>
@@ -543,10 +561,14 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                   }}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="All categories" />
+                    <SelectValue placeholder="all">
+                      {addCategoryFilter
+                        ? (categoryMap.get(addCategoryFilter) ?? 'all')
+                        : 'all'}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="_all">All categories</SelectItem>
+                    <SelectItem value="_all">all</SelectItem>
                     {categories.map((c) => (
                       <SelectItem key={c.categoryId} value={c.categoryId}>
                         {c.categoryName}
@@ -603,7 +625,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
             {selectedProductId && (
               <p className="text-sm">
                 <span className="text-muted-foreground">Selected: </span>
-                <span className="font-medium">{productMap.get(selectedProductId)?.name}</span>
+                <span className="font-medium">{productMap.get(selectedProductId)?.name ?? ''}</span>
               </p>
             )}
 

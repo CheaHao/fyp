@@ -116,7 +116,7 @@ export class AidEligibilityService {
 
     await this.invalidateProductCache(programId);
     this.logger.log(`Product eligibility created: ${record.aidProductEligibilityId}`);
-    return this.toProductResponseDto(record);
+    return this.toProductResponseDto(record, await this.resolveProductName(record.productId));
   }
 
   /**
@@ -138,11 +138,19 @@ export class AidEligibilityService {
     const cached = await this.redis.get(cacheKey);
     if (cached) {
       this.logger.debug(`Cache hit for product eligibility: program=${programId}`);
-      return JSON.parse(cached);
+      const parsed = JSON.parse(cached) as AidProductEligibilityResponseDto[];
+      if (parsed.every((record) => typeof record.productName === 'string' && record.productName)) {
+        return parsed;
+      }
+      await this.redis.del(cacheKey);
     }
 
     const records = await this.productEligibilityRepo.findByProgramId(programId, options);
-    const result = records.map((r) => this.toProductResponseDto(r));
+    const result = await Promise.all(
+      records.map(async (r) => {
+        return this.toProductResponseDto(r, await this.resolveProductName(r.productId));
+      }),
+    );
 
     await this.redis.set(cacheKey, JSON.stringify(result), 'EX', this.cacheTtl);
     return result;
@@ -164,7 +172,7 @@ export class AidEligibilityService {
 
     const updated = await this.productEligibilityRepo.update(eligibilityId, updateData);
     await this.invalidateProductCache(programId);
-    return this.toProductResponseDto(updated!);
+    return this.toProductResponseDto(updated!, await this.resolveProductName(updated!.productId));
   }
 
   async deleteProductEligibility(programId: string, eligibilityId: string): Promise<void> {
@@ -307,7 +315,7 @@ export class AidEligibilityService {
    * and delete all cached query variations for this program.
    */
   private async invalidateProductCache(programId: string): Promise<void> {
-    const keys = await this.redis.keys(`aid:products:${programId}:*`);
+    const keys = await this.redis.keys(`aid:v2:products:${programId}:*`);
     if (keys.length > 0) {
       await this.redis.del(...keys);
       this.logger.debug(`Invalidated ${keys.length} product eligibility cache entries`);
@@ -315,7 +323,7 @@ export class AidEligibilityService {
   }
 
   private async invalidateSupermarketCache(programId: string): Promise<void> {
-    const keys = await this.redis.keys(`aid:supermarkets:${programId}:*`);
+    const keys = await this.redis.keys(`aid:v2:supermarkets:${programId}:*`);
     if (keys.length > 0) {
       await this.redis.del(...keys);
       this.logger.debug(`Invalidated ${keys.length} supermarket eligibility cache entries`);
@@ -329,18 +337,22 @@ export class AidEligibilityService {
    * to create a short, unique key suffix. This ensures different query
    * options (e.g. includeExpired=true vs false) get separate cache entries.
    *
-   * Key format: `aid:{type}:{programId}:{hash16}`
+   * Key format: `aid:v2:{type}:{programId}:{hash16}`
    */
   private buildCacheKey(type: string, programId: string, params: Record<string, unknown>): string {
     const hash = createHash('sha256').update(JSON.stringify(params)).digest('hex').substring(0, 16);
-    return `aid:${type}:${programId}:${hash}`;
+    return `aid:v2:${type}:${programId}:${hash}`;
   }
 
-  private toProductResponseDto(record: AidProductEligibility): AidProductEligibilityResponseDto {
+  private toProductResponseDto(
+    record: AidProductEligibility,
+    productName: string,
+  ): AidProductEligibilityResponseDto {
     return {
       aidProductEligibilityId: record.aidProductEligibilityId,
       aidProgramId: record.aidProgramId,
       productId: record.productId,
+      productName,
       eligible: record.eligible,
       effectiveFrom: record.effectiveFrom,
       effectiveTo: record.effectiveTo,
@@ -362,5 +374,63 @@ export class AidEligibilityService {
       source: record.source,
       updatedAt: record.updatedAt,
     };
+  }
+
+  private async resolveProductName(productId: string): Promise<string> {
+    const product = await this.productsService.findById(productId);
+    const currentName = product.name.trim();
+    if (currentName) {
+      return currentName;
+    }
+
+    if (!product.barcode) {
+      this.logger.warn(`Product ${productId} is missing a name and barcode; returning empty name`);
+      return '';
+    }
+
+    const backfilledName = await this.lookupMyKasihProductName(product.barcode);
+    if (backfilledName) {
+      await this.productsService.update(productId, { name: backfilledName });
+      this.logger.log(`Backfilled product name for ${productId}`);
+      return backfilledName;
+    }
+
+    this.logger.warn(`Unable to resolve product name for ${productId} via MyKasih`);
+    return '';
+  }
+
+  private async lookupMyKasihProductName(barcode: string): Promise<string | null> {
+    const apiBaseUrl = this.configService.get<string>(
+      'MYKASIH_API_BASE_URL',
+      'https://wms.dialogasia.com/api/mobile-svc',
+    );
+    const programId = this.configService.get<string>(
+      'MYKASIH_PROGRAM_ID',
+      'f16f715d-1504-42ad-8d8c-d7a0a87e9a6e',
+    );
+    const merchantId = this.configService.get<string>(
+      'MYKASIH_MERCHANT_ID',
+      '14465520-4628-4b79-ba24-f8bd6ffc3159',
+    );
+
+    const response = await fetch(`${apiBaseUrl}/product/saraforall-GetProductEligible`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        productBarcode: barcode,
+        merchantID: merchantId,
+        programID: programId,
+      }),
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const result = (await response.json()) as {
+      data?: { productName?: string | null } | null;
+    };
+    const name = result.data?.productName?.trim();
+    return name || null;
   }
 }

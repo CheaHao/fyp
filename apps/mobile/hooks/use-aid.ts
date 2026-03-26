@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { STALE_TIME_LIST, STALE_TIME_DETAIL, DEFAULT_PAGE_SIZE } from '@/lib/constants';
 import type {
@@ -7,6 +7,8 @@ import type {
   AidProductEligibility,
   AidSupermarketEligibility,
   PaginatedParams,
+  SaraBasketFilters,
+  SaraBasketResponse,
 } from '@/types';
 
 const keys = {
@@ -17,6 +19,8 @@ const keys = {
   products: (programId: string, params: PaginatedParams) =>
     [...keys.all, 'products', programId, params] as const,
   supermarkets: (programId: string) => [...keys.all, 'supermarkets', programId] as const,
+  recommendations: (programId: string) =>
+    [...keys.all, 'recommendations', programId] as const,
 };
 
 export function useAidPrograms(params: PaginatedParams = {}) {
@@ -54,8 +58,19 @@ export function useAidEligibleProducts(programId: string, params: PaginatedParam
 export function useAidEligibleSupermarkets(programId: string) {
   return useQuery({
     queryKey: keys.supermarkets(programId),
-    queryFn: () => apiClient.get<AidSupermarketEligibility[]>(`/aid/programs/${programId}/supermarkets`),
+    queryFn: () =>
+      apiClient.get<AidSupermarketEligibility[]>(`/aid/programs/${programId}/supermarkets`),
     staleTime: STALE_TIME_DETAIL,
     enabled: !!programId,
+  });
+}
+
+export function useSaraRecommendations(programId: string) {
+  return useMutation({
+    mutationFn: (filters: SaraBasketFilters) =>
+      apiClient.post<SaraBasketResponse>(
+        `/aid/programs/${programId}/product-recommendations`,
+        filters,
+      ),
   });
 }

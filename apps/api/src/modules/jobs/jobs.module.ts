@@ -4,13 +4,15 @@
 // Exports JobsService so other modules (e.g. Worker) can record job outcomes.
 
 import { Module } from '@nestjs/common';
+import { DatabaseModule } from '@database/database.module';
 import { JobsController } from './controllers';
-import { JobsService } from './services';
+import { JobStopRequestsService, JobsService } from './services';
 import { JobRunsRepository } from './repositories';
 
 @Module({
+  imports: [DatabaseModule],
   controllers: [JobsController],
-  providers: [JobsService, JobRunsRepository],
-  exports: [JobsService],
+  providers: [JobsService, JobRunsRepository, JobStopRequestsService],
+  exports: [JobsService, JobStopRequestsService],
 })
 export class JobsModule {}

@@ -54,10 +54,14 @@ export class DiscoveredProductConversionService {
     options: ConvertOptions = {},
   ): Promise<ConversionResult> {
     const dp = await this.getDiscoveredProduct(discoveredProductId);
+    const productName = (options.name ?? dp.name).trim();
+    if (!productName) {
+      throw new Error(`Cannot convert discovered product ${discoveredProductId} without a name`);
+    }
 
     // Create canonical product (use overrides or discovered data)
     const product = await this.productsRepository.create({
-      name: options.name ?? dp.name,
+      name: productName,
       brand: options.brand ?? dp.brand,
       categoryId: options.categoryId ?? null,
       unitLabel: options.unitLabel ?? null,

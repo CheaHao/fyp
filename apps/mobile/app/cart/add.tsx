@@ -14,6 +14,7 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronDown, ChevronUp, Package, Plus, ShoppingCart } from 'lucide-react-native';
 import { useTheme, typography, spacing, radius, shadows } from '@/lib/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProduct } from '@/hooks/use-products';
 import { useAddCartItem, useCart, useCarts, useCreateCart } from '@/hooks/use-carts';
 import { Button, Card, EmptyState, Input } from '@/components/ui';
@@ -34,7 +35,10 @@ function CartItemPreviewRow({ productId, quantity }: { productId: string; quanti
 
   return (
     <View style={styles.itemRow}>
-      <Text numberOfLines={1} style={[typography.captionMedium, { color: theme.colors.text, flex: 1 }]}>
+      <Text
+        numberOfLines={1}
+        style={[typography.captionMedium, { color: theme.colors.text, flex: 1 }]}
+      >
         {product?.name ?? 'Product'}
       </Text>
       <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>x{quantity}</Text>
@@ -79,6 +83,7 @@ function CartItemsPreview({ cartId }: { cartId: string }) {
 export default function AddToCartModal() {
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { productId } = useLocalSearchParams<{ productId?: string }>();
   const resolvedProductId = productId ?? '';
   const { data: product, isLoading: productLoading } = useProduct(resolvedProductId);
@@ -152,7 +157,10 @@ export default function AddToCartModal() {
       <>
         <Stack.Screen options={{ title: 'Add to Cart' }} />
         <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
-          <EmptyState title="Product Not Found" description="Pick a product before adding to cart." />
+          <EmptyState
+            title="Product Not Found"
+            description="Pick a product before adding to cart."
+          />
         </View>
       </>
     );
@@ -172,9 +180,35 @@ export default function AddToCartModal() {
             <ActivityIndicator size="large" color={theme.colors.primary} />
           </View>
         ) : (
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Card style={styles.productCard}>
-              <View style={[styles.productIcon, { backgroundColor: theme.colors.primary + '12' }]}>
+          <ScrollView
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: spacing['4xl'] + insets.bottom },
+            ]}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: theme.colors.border }]} />
+
+            <View style={styles.sheetIntro}>
+              <Text style={[typography.captionMedium, { color: theme.colors.primary }]}>
+                Add to cart
+              </Text>
+              <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>Choose a cart</Text>
+              <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                Review the selected product, then add it to one of your active carts.
+              </Text>
+            </View>
+
+            <Card
+              style={[
+                styles.productCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <View style={[styles.productIcon, { backgroundColor: theme.colors.background }]}>
                 {product?.imageUrl && !productImageError ? (
                   <Image
                     source={{ uri: product.imageUrl }}
@@ -187,27 +221,41 @@ export default function AddToCartModal() {
                 )}
               </View>
               <View style={styles.productCopy}>
-                <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
-                  Add product
+                <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                  Selected product
                 </Text>
-                <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                <Text style={[styles.productName, { color: theme.colors.text }]}>
                   {product?.name ?? 'Selected product'}
                 </Text>
+                {product?.brand ? (
+                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                    {product.brand}
+                  </Text>
+                ) : null}
               </View>
             </Card>
 
             <View style={styles.sectionHeader}>
-              <View>
+              <View style={styles.sectionCopy}>
+                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                  Active carts
+                </Text>
                 <Text style={[typography.h3, { color: theme.colors.text }]}>Choose a cart</Text>
                 <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  Select an active cart for this item.
+                  Select one and add this item right away.
                 </Text>
               </View>
               {!showCreateForm && (
                 <TouchableOpacity
                   onPress={() => setShowCreateForm(true)}
                   disabled={isSubmitting}
-                  style={styles.inlineAction}
+                  style={[
+                    styles.inlineAction,
+                    {
+                      backgroundColor: theme.colors.primary + '12',
+                      borderColor: theme.colors.primary + '20',
+                    },
+                  ]}
                 >
                   <Plus size={16} color={theme.colors.primary} />
                   <Text style={[typography.captionMedium, { color: theme.colors.primary }]}>
@@ -218,7 +266,23 @@ export default function AddToCartModal() {
             </View>
 
             {showCreateForm && (
-              <Card style={styles.createCard}>
+              <Card
+                style={[
+                  styles.createCard,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.borderLight,
+                  },
+                ]}
+              >
+                <View style={styles.createHeader}>
+                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                    New cart
+                  </Text>
+                  <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                    Create and add in one step
+                  </Text>
+                </View>
                 <Input
                   label="Cart Name"
                   value={newCartName}
@@ -258,7 +322,8 @@ export default function AddToCartModal() {
               <View style={styles.cartList}>
                 {activeCarts.map((cart) => {
                   const isExpanded = expandedCartId === cart.cartId;
-                  const isCurrentCartLoading = addCartItem.isPending && selectedCartId === cart.cartId;
+                  const isCurrentCartLoading =
+                    addCartItem.isPending && selectedCartId === cart.cartId;
 
                   return (
                     <Card
@@ -267,7 +332,12 @@ export default function AddToCartModal() {
                         [
                           styles.cartCard,
                           {
-                            borderColor: isExpanded ? theme.colors.primary : theme.colors.border,
+                            borderColor: isExpanded
+                              ? theme.colors.primary
+                              : theme.colors.borderLight,
+                            backgroundColor: isExpanded
+                              ? theme.colors.primary + '08'
+                              : theme.colors.background,
                           },
                         ] as any
                       }
@@ -283,22 +353,44 @@ export default function AddToCartModal() {
                         style={styles.cartCardRow}
                       >
                         <View style={styles.cartCopy}>
-                          <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
+                          <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                            Active cart
+                          </Text>
+                          <Text style={[styles.cartName, { color: theme.colors.text }]}>
                             {cart.name}
                           </Text>
                           <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                            Tap to view items
+                            {isExpanded ? 'Cart items below' : 'Tap to review cart items'}
                           </Text>
                         </View>
-                        {isExpanded ? (
-                          <ChevronUp size={18} color={theme.colors.primary} />
-                        ) : (
-                          <ChevronDown size={18} color={theme.colors.primary} />
-                        )}
+                        <View
+                          style={[
+                            styles.cartChevronWrap,
+                            {
+                              backgroundColor: isExpanded
+                                ? theme.colors.primary + '14'
+                                : theme.colors.surface,
+                            },
+                          ]}
+                        >
+                          {isExpanded ? (
+                            <ChevronUp size={18} color={theme.colors.primary} />
+                          ) : (
+                            <ChevronDown size={18} color={theme.colors.primary} />
+                          )}
+                        </View>
                       </TouchableOpacity>
 
                       {isExpanded ? (
-                        <View style={styles.expandedSection}>
+                        <View
+                          style={[
+                            styles.expandedSection,
+                            { borderTopColor: theme.colors.borderLight },
+                          ]}
+                        >
+                          <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                            Current items
+                          </Text>
                           <CartItemsPreview cartId={cart.cartId} />
                           <Button
                             title="Add to This Cart"
@@ -338,14 +430,30 @@ const styles = StyleSheet.create({
     padding: spacing['2xl'],
     gap: spacing.lg,
   },
+  sheetHandle: {
+    width: 48,
+    height: 5,
+    borderRadius: radius.full,
+    alignSelf: 'center',
+    marginTop: spacing.xs,
+  },
+  sheetIntro: {
+    gap: spacing.xs,
+  },
+  sheetTitle: {
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '700',
+  },
   productCard: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
+    borderWidth: 1,
   },
   productIcon: {
-    width: 44,
-    height: 44,
+    width: 56,
+    height: 56,
     borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
@@ -356,21 +464,38 @@ const styles = StyleSheet.create({
   },
   productCopy: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xs,
+  },
+  productName: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '700',
   },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
     gap: spacing.md,
+  },
+  sectionCopy: {
+    flex: 1,
+    gap: 2,
   },
   inlineAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   createCard: {
     gap: spacing.md,
+    borderWidth: 1,
+  },
+  createHeader: {
+    gap: 2,
   },
   createActions: {
     flexDirection: 'row',
@@ -395,9 +520,20 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  cartName: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '600',
+  },
+  cartChevronWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   expandedSection: {
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
     marginTop: spacing.sm,
     paddingTop: spacing.sm,
     gap: spacing.sm,

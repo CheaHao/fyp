@@ -12,17 +12,23 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
-import { AidEligibilityService, SaraEligibilitySyncService } from '../services';
+import {
+  AidEligibilityService,
+  SaraEligibilitySyncService,
+  SaraRecommendationService,
+} from '../services';
 import {
   CreateAidProductEligibilityDto,
   UpdateAidProductEligibilityDto,
   CreateAidSupermarketEligibilityDto,
   UpdateAidSupermarketEligibilityDto,
   EligibilityQueryDto,
+  SaraBasketRecommendationDto,
 } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
 
 // ─── AID ELIGIBILITY CONTROLLER ──────────────────────────────────────────────
 //
@@ -47,6 +53,7 @@ export class AidEligibilityController {
   constructor(
     private readonly eligibilityService: AidEligibilityService,
     private readonly saraSyncService: SaraEligibilitySyncService,
+    private readonly saraRecommendationService: SaraRecommendationService,
   ) {}
 
   // ─── Product Eligibility ──────────────────────────────────────────────────
@@ -129,6 +136,22 @@ export class AidEligibilityController {
     @Param('eligibilityId', ParseUUIDPipe) eligibilityId: string,
   ) {
     await this.eligibilityService.deleteSupermarketEligibility(programId, eligibilityId);
+  }
+
+  // ─── SARA Product Recommendations ──────────────────────────────────────────
+  // POST /api/v1/aid/programs/:programId/product-recommendations
+  //
+  // Returns a budget-constrained basket of SARA-eligible product recommendations
+  // with reasoning. All filters (budget, cookingStyle, supermarketId,
+  // dietaryTags, priority) are required in the request body.
+
+  @Post('product-recommendations')
+  async getProductRecommendations(
+    @Param('programId', ParseUUIDPipe) programId: string,
+    @CurrentUser('userId') userId: string,
+    @Body() dto: SaraBasketRecommendationDto,
+  ) {
+    return this.saraRecommendationService.getRecommendations(programId, userId, dto);
   }
 
   // ─── SARA Sync ────────────────────────────────────────────────────────────

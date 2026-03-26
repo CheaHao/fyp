@@ -6,6 +6,10 @@ import { CurrentPricesService, PriceHistoriesService } from '@modules/pricing/se
 import { DiscoveredProductsRepository } from '../repositories';
 import { IRetailerAdapter, ScrapedProduct, ScrapeResult, IngestionRunSummary } from '../interfaces';
 
+interface IngestionRunOptions {
+  assertCanContinue?: () => Promise<void>;
+}
+
 // ─── SCRAPING FLOW — STEP 3 (Worker Container) — CORE ORCHESTRATOR ──────────
 //
 // This is the CENTRAL SERVICE that orchestrates the entire scraping pipeline.
@@ -54,7 +58,10 @@ export class IngestionService {
   /**
    * Run ingestion for a specific supermarket, or all registered adapters.
    */
-  async runIngestion(supermarketId?: string): Promise<IngestionRunSummary[]> {
+  async runIngestion(
+    supermarketId?: string,
+    options?: IngestionRunOptions,
+  ): Promise<IngestionRunSummary[]> {
     const targets = supermarketId
       ? ([this.adapters.get(supermarketId)].filter(Boolean) as IRetailerAdapter[])
       : Array.from(this.adapters.values());
@@ -69,7 +76,8 @@ export class IngestionService {
     const summaries: IngestionRunSummary[] = [];
 
     for (const adapter of targets) {
-      const summary = await this.runAdapterIngestion(adapter);
+      await options?.assertCanContinue?.();
+      const summary = await this.runAdapterIngestion(adapter, options);
       summaries.push(summary);
     }
 
@@ -82,7 +90,10 @@ export class IngestionService {
    *  2. For each: SKU match → fuzzy match → stage as discovered
    *  3. Dedup check → upsert prices
    */
-  private async runAdapterIngestion(adapter: IRetailerAdapter): Promise<IngestionRunSummary> {
+  private async runAdapterIngestion(
+    adapter: IRetailerAdapter,
+    options?: IngestionRunOptions,
+  ): Promise<IngestionRunSummary> {
     const start = Date.now();
     let pricesUpdated = 0;
     let pricesSkippedDedup = 0;
@@ -92,6 +103,7 @@ export class IngestionService {
     let scrapeResult: ScrapeResult;
 
     try {
+      await options?.assertCanContinue?.();
       scrapeResult = await adapter.scrape();
       errors.push(...scrapeResult.errors);
     } catch (err) {
@@ -116,6 +128,7 @@ export class IngestionService {
 
     for (const product of scrapeResult.products) {
       try {
+        await options?.assertCanContinue?.();
         const result = await this.processScrapedProduct(
           product,
           adapter.supermarketId,

@@ -318,7 +318,9 @@ export default function ProductsPage() {
           </DialogHeader>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="name">Name *</Label>
+              <Label htmlFor="name">
+                Name <span className="text-destructive">*</span>
+              </Label>
               <Input id="name" {...form.register('name')} />
               {form.formState.errors.name && (
                 <p className="text-destructive text-sm">{form.formState.errors.name.message}</p>

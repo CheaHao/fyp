@@ -16,7 +16,7 @@
 //
 // Tables: products (canonical master catalog)// ─────────────────────────────────────────────────────────────────────────────
 
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
 import { ProductsRepository } from '../repositories';
 import { CategoriesRepository } from '../repositories';
 import { CreateProductDto, UpdateProductDto, ProductResponseDto } from '../dto';
@@ -62,6 +62,11 @@ export class ProductsService {
   }
 
   async create(dto: CreateProductDto): Promise<ProductResponseDto> {
+    const name = dto.name.trim();
+    if (!name) {
+      throw new BadRequestException('Product name cannot be empty');
+    }
+
     if (dto.categoryId) {
       const category = await this.categoriesRepository.findById(dto.categoryId);
       if (!category) {
@@ -70,7 +75,7 @@ export class ProductsService {
     }
 
     const product = await this.productsRepository.create({
-      name: dto.name,
+      name,
       categoryId: dto.categoryId ?? null,
       brand: dto.brand ?? null,
       unitLabel: dto.unitLabel ?? null,
@@ -127,6 +132,8 @@ export class ProductsService {
       throw new NotFoundException(`Product ${productId} not found`);
     }
 
+    const updateData: Record<string, unknown> = {};
+
     if (dto.categoryId !== undefined) {
       if (dto.categoryId !== null) {
         const category = await this.categoriesRepository.findById(dto.categoryId);
@@ -136,9 +143,13 @@ export class ProductsService {
       }
     }
 
-    const updateData: Record<string, unknown> = {};
-
-    if (dto.name !== undefined) updateData.name = dto.name;
+    if (dto.name !== undefined) {
+      const name = dto.name.trim();
+      if (!name) {
+        throw new BadRequestException('Product name cannot be empty');
+      }
+      updateData.name = name;
+    }
     if (dto.categoryId !== undefined) updateData.categoryId = dto.categoryId;
     if (dto.brand !== undefined) updateData.brand = dto.brand;
     if (dto.unitLabel !== undefined) updateData.unitLabel = dto.unitLabel;

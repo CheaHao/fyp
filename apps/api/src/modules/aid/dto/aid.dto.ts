@@ -106,6 +106,7 @@ export class AidProductEligibilityResponseDto {
   aidProductEligibilityId!: string;
   aidProgramId!: string;
   productId!: string;
+  productName!: string;
   eligible!: boolean;
   effectiveFrom!: string | null;
   effectiveTo!: string | null;

@@ -32,7 +32,7 @@ import type { DiscoveredProduct } from '@/types';
 export default function DiscoveredProductsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [filterStatus, setFilterStatus] = useState('PENDING');
+  const [filterStatus, setFilterStatus] = useState('pending');
   const [linkDialogItem, setLinkDialogItem] = useState<DiscoveredProduct | null>(null);
   const [linkProductId, setLinkProductId] = useState('');
 
@@ -195,10 +195,9 @@ export default function DiscoveredProductsPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="PENDING">Pending</SelectItem>
-            <SelectItem value="CONVERTED">Converted</SelectItem>
-            <SelectItem value="LINKED">Linked</SelectItem>
-            <SelectItem value="DISMISSED">Dismissed</SelectItem>
+            <SelectItem value="pending">Pending</SelectItem>
+            <SelectItem value="approved">Approved</SelectItem>
+            <SelectItem value="dismissed">Dismissed</SelectItem>
           </SelectContent>
         </Select>
       </div>

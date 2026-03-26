@@ -3,7 +3,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, Plus, Pencil, Trash2, AlertTriangle } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -101,7 +101,9 @@ function ProductNameField({
 
   return (
     <div className="space-y-2" ref={wrapperRef}>
-      <Label htmlFor="productName">Product Name *</Label>
+      <Label htmlFor="productName">
+        Product Name <span className="text-destructive">*</span>
+      </Label>
       <div className="relative">
         <Input
           id="productName"
@@ -163,8 +165,8 @@ export default function ProductListingsPage() {
   });
   const { data: supermarketsRes } = useSupermarkets({ limit: 200 });
   const { data: productsRes } = useProducts({ limit: 9999 });
-  const supermarkets = supermarketsRes?.data ?? [];
-  const products = productsRes?.data ?? [];
+  const supermarkets = useMemo(() => supermarketsRes?.data ?? [], [supermarketsRes]);
+  const products = useMemo(() => productsRes?.data ?? [], [productsRes]);
   const supermarketMap = useMemo(
     () => new Map(supermarkets.map((s) => [s.supermarketId, s.name])),
     [supermarkets],
@@ -188,6 +190,10 @@ export default function ProductListingsPage() {
       packUnit: '',
       barcode: '',
     },
+  });
+  const selectedSupermarketId = useWatch({
+    control: form.control,
+    name: 'supermarketId',
   });
 
   function openCreate() {
@@ -410,16 +416,22 @@ export default function ProductListingsPage() {
                   form={form}
                   products={products}
                   listings={data?.data ?? []}
-                  supermarketId={form.watch('supermarketId')}
+                  supermarketId={selectedSupermarketId ?? ''}
                 />
                 <div className="space-y-2">
-                  <Label>Supermarket *</Label>
+                  <Label>
+                    Supermarket <span className="text-destructive">*</span>
+                  </Label>
                   <Select
-                    value={form.watch('supermarketId')}
+                    value={selectedSupermarketId}
                     onValueChange={(v) => form.setValue('supermarketId', v ?? '')}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select supermarket" />
+                      <SelectValue placeholder="Select supermarket">
+                        {selectedSupermarketId
+                          ? (supermarketMap.get(selectedSupermarketId) ?? 'Unknown')
+                          : 'Select supermarket'}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {supermarkets.map((s) => (

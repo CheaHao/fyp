@@ -12,6 +12,7 @@ import {
 import * as Location from 'expo-location';
 import Svg, { Polyline, Line, Circle, Text as SvgText } from 'react-native-svg';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Package,
   TrendingDown,
@@ -28,7 +29,7 @@ import { useProduct } from '@/hooks/use-products';
 import { useCurrentPrices, usePriceHistories, useLatestPrediction } from '@/hooks/use-pricing';
 import { useProductListings, useStores } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
-import { Card, Badge, PriceText, EmptyState, Button } from '@/components/ui';
+import { Card, PriceText, EmptyState, Button } from '@/components/ui';
 import { calculateDistanceKm, formatPrice, formatDate, formatDistanceKm } from '@/lib/utils';
 import type { CurrentPrice, Store as RetailStore } from '@/types';
 
@@ -149,6 +150,7 @@ export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(
     null,
   );
@@ -259,9 +261,7 @@ export default function ProductDetailScreen() {
         group.nearbyStores = stores
           .filter(
             (store) =>
-              store.supermarketId === group.supermarketId &&
-              store.lat != null &&
-              store.lon != null,
+              store.supermarketId === group.supermarketId && store.lat != null && store.lon != null,
           )
           .map((store) => ({
             ...store,
@@ -295,7 +295,8 @@ export default function ProductDetailScreen() {
     setExpandedSupermarkets((current) => {
       const next = current.filter((groupId) => supermarketGroupIds.has(groupId));
       const unchanged =
-        next.length === current.length && next.every((groupId, index) => groupId === current[index]);
+        next.length === current.length &&
+        next.every((groupId, index) => groupId === current[index]);
       return unchanged ? current : next;
     });
   }, [supermarketGroupIds]);
@@ -345,389 +346,474 @@ export default function ProductDetailScreen() {
   return (
     <>
       <Stack.Screen options={{ title: product.name }} />
-      <ScrollView
-        style={[styles.flex, { backgroundColor: theme.colors.background }]}
-        contentContainerStyle={styles.content}
-      >
-        <Card style={styles.infoCard}>
-          <View style={[styles.imageContainer, { backgroundColor: theme.colors.surface }]}>
-            {product.imageUrl ? (
-              <Image
-                source={{ uri: product.imageUrl }}
-                style={styles.productImage}
-                resizeMode="contain"
-              />
-            ) : (
-              <Package size={64} color={theme.colors.primary + '40'} />
-            )}
-          </View>
-
-          <Text style={[typography.h2, { color: theme.colors.text, marginTop: spacing.lg }]}>
-            {product.name}
-          </Text>
-          {(categoryName || product.brand) && (
-            <Text
-              style={[
-                typography.body,
-                { color: theme.colors.textSecondary, marginTop: spacing.xs },
-              ]}
-            >
-              {[categoryName, product.brand].filter(Boolean).join(' · ')}
-            </Text>
-          )}
-
-          <View style={styles.badges}>
-            {product.unitLabel && <Badge label={product.unitLabel} />}
-            {product.unitSize && <Badge label={product.unitSize} />}
-          </View>
-
-          {minPrice != null && (
-            <View
-              style={[
-                styles.currentPriceBlock,
-                { borderTopColor: theme.colors.border, width: '100%' },
-              ]}
-            >
-              <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
-                Current Price Range
-              </Text>
-              <View style={styles.priceRange}>
-                <PriceText amount={minPrice} size="lg" />
-                {maxPrice != null && maxPrice !== minPrice && (
-                  <>
-                    <Text
-                      style={[
-                        typography.body,
-                        { color: theme.colors.textTertiary, marginHorizontal: spacing.sm },
-                      ]}
-                    >
-                      -
-                    </Text>
-                    <PriceText amount={maxPrice} size="lg" />
-                  </>
-                )}
-              </View>
-              <Text style={[typography.caption, { color: theme.colors.textTertiary }]}>
-                Across {supermarketCount} {supermarketCount === 1 ? 'supermarket' : 'supermarkets'}
-              </Text>
+      <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: 120 + Math.max(insets.bottom, spacing.lg) },
+          ]}
+        >
+          <Card style={styles.infoCard}>
+            <View style={[styles.imageContainer, { backgroundColor: theme.colors.surface }]}>
+              {product.imageUrl ? (
+                <Image
+                  source={{ uri: product.imageUrl }}
+                  style={styles.productImage}
+                  resizeMode="contain"
+                />
+              ) : (
+                <Package size={64} color={theme.colors.primary + '40'} />
+              )}
             </View>
-          )}
-        </Card>
 
-        <Card style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <BarChart3 size={18} color={theme.colors.primary} />
-            <Text style={[typography.h3, { color: theme.colors.text }]}>Price History</Text>
-          </View>
-          <Text style={[typography.caption, { color: theme.colors.textTertiary }]}>
-            Last 30 days
-          </Text>
-
-          {historyHigh != null && historyLow != null && (
-            <View style={styles.statsRow}>
-              <View style={styles.statBox}>
-                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  Highest
-                </Text>
-                <Text style={[typography.bodySemibold, { color: theme.colors.priceUp }]}>
-                  {formatPrice(historyHigh)}
-                </Text>
-              </View>
-              <View style={[styles.statBox, { alignItems: 'flex-end' }]}>
-                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  Lowest
-                </Text>
-                <Text style={[typography.bodySemibold, { color: theme.colors.priceDown }]}>
-                  {formatPrice(historyLow)}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          {chartData.length >= 2 ? (
-            <View style={styles.chartContainer}>
-              <PriceLineChart data={chartData} theme={theme} />
-            </View>
-          ) : (
-            <Text
-              style={[
-                typography.body,
-                { color: theme.colors.textTertiary, marginTop: spacing.md, textAlign: 'center' },
-              ]}
-            >
-              Not enough data to display chart
-            </Text>
-          )}
-        </Card>
-
-        <Card style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            {prediction && parseFloat(prediction.pctChange) < 0 ? (
-              <TrendingDown size={18} color={theme.colors.priceDown} />
-            ) : (
-              <TrendingUp
-                size={18}
-                color={prediction ? theme.colors.priceUp : theme.colors.textTertiary}
-              />
-            )}
-            <Text style={[typography.h3, { color: theme.colors.text }]}>Price Forecast</Text>
-          </View>
-
-          {prediction ? (
-            <>
-              <View style={styles.forecastRow}>
-                <View style={styles.forecastItem}>
-                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                    Predicted Price
-                  </Text>
-                  <Text style={[typography.price, { color: theme.colors.text }]}>
-                    {formatPrice(prediction.yhat)}
-                  </Text>
-                </View>
-                <View style={[styles.forecastItem, { alignItems: 'flex-end' }]}>
-                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                    Change
-                  </Text>
-                  <Text
-                    style={[
-                      typography.price,
-                      {
-                        color:
-                          parseFloat(prediction.pctChange) < 0
-                            ? theme.colors.priceDown
-                            : theme.colors.priceUp,
-                      },
-                    ]}
-                  >
-                    {parseFloat(prediction.pctChange) > 0 ? '+' : ''}
-                    {parseFloat(prediction.pctChange).toFixed(1)}%
-                  </Text>
-                </View>
-              </View>
-
+            <Text style={[styles.productTitle, { color: theme.colors.text }]}>{product.name}</Text>
+            {(categoryName || product.brand) && (
               <Text
                 style={[
                   typography.caption,
-                  { color: theme.colors.textTertiary, marginTop: spacing.sm },
+                  { color: theme.colors.textSecondary, marginTop: spacing.xs },
                 ]}
               >
-                Expected to{' '}
-                <Text
-                  style={{
-                    fontWeight: '600',
-                    color:
-                      parseFloat(prediction.pctChange) < 0
-                        ? theme.colors.priceDown
-                        : theme.colors.priceUp,
-                  }}
+                {[categoryName, product.brand].filter(Boolean).join(' · ')}
+              </Text>
+            )}
+
+            {minPrice != null && (
+              <View
+                style={[
+                  styles.currentPriceBlock,
+                  {
+                    borderTopColor: theme.colors.borderLight,
+                    backgroundColor: theme.colors.surface,
+                    width: '100%',
+                  },
+                ]}
+              >
+                <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                  Current Price Range
+                </Text>
+                <View style={styles.priceRange}>
+                  <PriceText amount={minPrice} size="lg" />
+                  {maxPrice != null && maxPrice !== minPrice && (
+                    <>
+                      <Text
+                        style={[
+                          typography.body,
+                          { color: theme.colors.textTertiary, marginHorizontal: spacing.sm },
+                        ]}
+                      >
+                        -
+                      </Text>
+                      <PriceText amount={maxPrice} size="lg" />
+                    </>
+                  )}
+                </View>
+                <Text style={[typography.caption, { color: theme.colors.textTertiary }]}>
+                  Across {supermarketCount}{' '}
+                  {supermarketCount === 1 ? 'supermarket' : 'supermarkets'}
+                </Text>
+              </View>
+            )}
+          </Card>
+
+          <Card style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View
+                style={[styles.sectionIconWrap, { backgroundColor: theme.colors.primary + '12' }]}
+              >
+                <BarChart3 size={18} color={theme.colors.primary} />
+              </View>
+              <View style={styles.sectionHeaderText}>
+                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                  Last 30 days
+                </Text>
+                <Text style={[typography.h3, { color: theme.colors.text }]}>Price History</Text>
+              </View>
+            </View>
+
+            {historyHigh != null && historyLow != null && (
+              <View style={styles.statsRow}>
+                <View
+                  style={[
+                    styles.statBox,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
                 >
-                  {parseFloat(prediction.pctChange) < 0 ? 'decrease' : 'increase'}
-                </Text>{' '}
-                by {formatDate(prediction.targetDate)}
+                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                    Highest
+                  </Text>
+                  <Text style={[typography.bodySemibold, { color: theme.colors.priceUp }]}>
+                    {formatPrice(historyHigh)}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.statBox,
+                    styles.statBoxRight,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                    Lowest
+                  </Text>
+                  <Text style={[typography.bodySemibold, { color: theme.colors.priceDown }]}>
+                    {formatPrice(historyLow)}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {chartData.length >= 2 ? (
+              <View
+                style={[
+                  styles.chartContainer,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.borderLight,
+                  },
+                ]}
+              >
+                <PriceLineChart data={chartData} theme={theme} />
+              </View>
+            ) : (
+              <Text
+                style={[
+                  typography.body,
+                  { color: theme.colors.textTertiary, marginTop: spacing.md, textAlign: 'center' },
+                ]}
+              >
+                Not enough data to display chart
               </Text>
-            </>
-          ) : (
-            <Text
-              style={[
-                typography.body,
-                { color: theme.colors.textTertiary, textAlign: 'center', marginTop: spacing.md },
-              ]}
-            >
-              No forecast available yet
-            </Text>
-          )}
-        </Card>
+            )}
+          </Card>
 
-        <Card style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <Store size={18} color={theme.colors.primary} />
-            <Text style={[typography.h3, { color: theme.colors.text }]}>Supermarket Prices</Text>
-          </View>
+          <Card style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              {prediction && parseFloat(prediction.pctChange) < 0 ? (
+                <TrendingDown size={18} color={theme.colors.priceDown} />
+              ) : (
+                <TrendingUp
+                  size={18}
+                  color={prediction ? theme.colors.priceUp : theme.colors.textTertiary}
+                />
+              )}
+              <Text style={[typography.h3, { color: theme.colors.text }]}>Price Forecast</Text>
+            </View>
 
-          {pricesLoading ? (
-            <ActivityIndicator
-              color={theme.colors.primary}
-              style={{ marginVertical: spacing.lg }}
-            />
-          ) : supermarketPriceGroups.length === 0 ? (
-            <Text
-              style={[
-                typography.body,
-                {
-                  color: theme.colors.textTertiary,
-                  textAlign: 'center',
-                  marginVertical: spacing.lg,
-                },
-              ]}
-            >
-              No current prices available
-            </Text>
-          ) : (
-            <>
-              <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                {userLocation
-                  ? `Expand a supermarket to see stores within ${NEARBY_STORE_RADIUS_KM} km of you.`
-                  : locationReady
-                    ? locationDenied
-                      ? 'Turn on location to see nearby stores within 15 km.'
-                      : 'Nearby stores are unavailable right now.'
-                    : 'Checking your location for nearby stores...'}
-              </Text>
-
-              <View style={styles.supermarketList}>
-                {supermarketPriceGroups.map((group) => {
-                  const isExpanded = expandedSupermarkets.includes(group.groupId);
-                  const nearbySummary = userLocation
-                    ? group.nearbyStores.length > 0
-                      ? `${group.nearbyStores.length} nearby store${
-                          group.nearbyStores.length === 1 ? '' : 's'
-                        }`
-                      : `No stores within ${NEARBY_STORE_RADIUS_KM} km`
-                    : 'Nearby stores require location';
-
-                  return (
-                    <View
-                      key={group.groupId}
+            {prediction ? (
+              <>
+                <View style={styles.forecastRow}>
+                  <View style={styles.forecastItem}>
+                    <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                      Predicted Price
+                    </Text>
+                    <Text style={[typography.price, { color: theme.colors.text }]}>
+                      {formatPrice(prediction.yhat)}
+                    </Text>
+                  </View>
+                  <View style={[styles.forecastItem, { alignItems: 'flex-end' }]}>
+                    <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                      Change
+                    </Text>
+                    <Text
                       style={[
-                        styles.supermarketGroup,
+                        typography.price,
                         {
-                          backgroundColor: theme.colors.surface,
-                          borderColor: theme.colors.borderLight,
+                          color:
+                            parseFloat(prediction.pctChange) < 0
+                              ? theme.colors.priceDown
+                              : theme.colors.priceUp,
                         },
                       ]}
                     >
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        onPress={() => toggleSupermarketExpanded(group.groupId)}
-                        style={styles.supermarketHeaderRow}
+                      {parseFloat(prediction.pctChange) > 0 ? '+' : ''}
+                      {parseFloat(prediction.pctChange).toFixed(1)}%
+                    </Text>
+                  </View>
+                </View>
+
+                <Text
+                  style={[
+                    typography.caption,
+                    { color: theme.colors.textTertiary, marginTop: spacing.sm },
+                  ]}
+                >
+                  Expected to{' '}
+                  <Text
+                    style={{
+                      fontWeight: '600',
+                      color:
+                        parseFloat(prediction.pctChange) < 0
+                          ? theme.colors.priceDown
+                          : theme.colors.priceUp,
+                    }}
+                  >
+                    {parseFloat(prediction.pctChange) < 0 ? 'decrease' : 'increase'}
+                  </Text>{' '}
+                  by {formatDate(prediction.targetDate)}
+                </Text>
+              </>
+            ) : (
+              <Text
+                style={[
+                  typography.body,
+                  { color: theme.colors.textTertiary, textAlign: 'center', marginTop: spacing.md },
+                ]}
+              >
+                No forecast available yet
+              </Text>
+            )}
+          </Card>
+
+          <Card style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View
+                style={[styles.sectionIconWrap, { backgroundColor: theme.colors.primary + '12' }]}
+              >
+                <Store size={18} color={theme.colors.primary} />
+              </View>
+              <View style={styles.sectionHeaderText}>
+                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                  Sorted by lowest current price
+                </Text>
+                <Text style={[typography.h3, { color: theme.colors.text }]}>
+                  Supermarket Prices
+                </Text>
+              </View>
+            </View>
+
+            {pricesLoading ? (
+              <ActivityIndicator
+                color={theme.colors.primary}
+                style={{ marginVertical: spacing.lg }}
+              />
+            ) : supermarketPriceGroups.length === 0 ? (
+              <Text
+                style={[
+                  typography.body,
+                  {
+                    color: theme.colors.textTertiary,
+                    textAlign: 'center',
+                    marginVertical: spacing.lg,
+                  },
+                ]}
+              >
+                No current prices available
+              </Text>
+            ) : (
+              <>
+                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                  {userLocation
+                    ? `Expand a supermarket to see stores within ${NEARBY_STORE_RADIUS_KM} km of you.`
+                    : locationReady
+                      ? locationDenied
+                        ? 'Turn on location to see nearby stores within 15 km.'
+                        : 'Nearby stores are unavailable right now.'
+                      : 'Checking your location for nearby stores...'}
+                </Text>
+
+                <View style={styles.supermarketList}>
+                  {supermarketPriceGroups.map((group) => {
+                    const isExpanded = expandedSupermarkets.includes(group.groupId);
+                    const nearbySummary = userLocation
+                      ? group.nearbyStores.length > 0
+                        ? `${group.nearbyStores.length} nearby store${
+                            group.nearbyStores.length === 1 ? '' : 's'
+                          }`
+                        : `No stores within ${NEARBY_STORE_RADIUS_KM} km`
+                      : 'Nearby stores require location';
+
+                    return (
+                      <View
+                        key={group.groupId}
+                        style={[
+                          styles.supermarketGroup,
+                          {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.borderLight,
+                          },
+                        ]}
                       >
-                        <View style={styles.supermarketInfo}>
-                          <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
-                            {group.supermarketName}
-                          </Text>
-                          <Text
-                            style={[typography.caption, { color: theme.colors.textSecondary }]}
-                          >
-                            {nearbySummary}
-                          </Text>
-                        </View>
-
-                        <View style={styles.supermarketPriceWrap}>
-                          {group.lowestPrice != null ? (
-                            <PriceText amount={group.lowestPrice} size="sm" />
-                          ) : (
-                            <Text
-                              style={[typography.bodyMedium, { color: theme.colors.textTertiary }]}
-                            >
-                              RM -
-                            </Text>
-                          )}
-                          {isExpanded ? (
-                            <ChevronUp size={18} color={theme.colors.textSecondary} />
-                          ) : (
-                            <ChevronDown size={18} color={theme.colors.textSecondary} />
-                          )}
-                        </View>
-                      </TouchableOpacity>
-
-                      {isExpanded && (
-                        <View
-                          style={[
-                            styles.nearbyStoresPanel,
-                            { borderTopColor: theme.colors.borderLight },
-                          ]}
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => toggleSupermarketExpanded(group.groupId)}
+                          style={styles.supermarketHeaderRow}
                         >
-                          {storesLoading ? (
-                            <ActivityIndicator color={theme.colors.primary} />
-                          ) : !userLocation ? (
+                          <View style={styles.supermarketInfo}>
+                            <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                              {group.supermarketName}
+                            </Text>
                             <Text
                               style={[typography.caption, { color: theme.colors.textSecondary }]}
+                              numberOfLines={2}
                             >
-                              {locationDenied
-                                ? 'Location permission is needed to list nearby stores.'
-                                : 'Waiting for your location to load nearby stores.'}
+                              {nearbySummary}
                             </Text>
-                          ) : group.nearbyStores.length === 0 ? (
-                            <Text
-                              style={[typography.caption, { color: theme.colors.textSecondary }]}
-                            >
-                              No {group.supermarketName} stores found within {NEARBY_STORE_RADIUS_KM}{' '}
-                              km.
-                            </Text>
-                          ) : (
-                            group.nearbyStores.map((store, index) => (
-                              <TouchableOpacity
-                                key={store.storeId}
-                                activeOpacity={0.8}
-                                onPress={() =>
-                                  router.push({
-                                    pathname: '/stores/[id]',
-                                    params: { id: store.storeId },
-                                  })
-                                }
-                                style={[
-                                  styles.nearbyStoreRow,
-                                  index === group.nearbyStores.length - 1 && styles.nearbyStoreRowLast,
-                                  { borderBottomColor: theme.colors.borderLight },
-                                ]}
+                          </View>
+
+                          <View style={styles.supermarketHeaderMeta}>
+                            <View style={styles.supermarketPriceWrap}>
+                              <Text
+                                style={[typography.small, { color: theme.colors.textSecondary }]}
                               >
-                                <View style={styles.nearbyStoreInfo}>
+                                From
+                              </Text>
+                              <View style={styles.supermarketPriceInline}>
+                                {group.lowestPrice != null ? (
+                                  <PriceText amount={group.lowestPrice} size="sm" />
+                                ) : (
                                   <Text
-                                    style={[typography.captionMedium, { color: theme.colors.text }]}
+                                    style={[
+                                      typography.bodyMedium,
+                                      { color: theme.colors.textTertiary },
+                                    ]}
                                   >
-                                    {store.name}
+                                    RM -
                                   </Text>
-                                  {store.address ? (
+                                )}
+                                <View
+                                  style={[
+                                    styles.chevronBadge,
+                                    { backgroundColor: theme.colors.background },
+                                  ]}
+                                >
+                                  {isExpanded ? (
+                                    <ChevronUp size={18} color={theme.colors.textSecondary} />
+                                  ) : (
+                                    <ChevronDown size={18} color={theme.colors.textSecondary} />
+                                  )}
+                                </View>
+                              </View>
+                            </View>
+                          </View>
+                        </TouchableOpacity>
+
+                        {isExpanded && (
+                          <View
+                            style={[
+                              styles.nearbyStoresPanel,
+                              { borderTopColor: theme.colors.borderLight },
+                            ]}
+                          >
+                            <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                              Nearby stores
+                            </Text>
+                            {storesLoading ? (
+                              <ActivityIndicator color={theme.colors.primary} />
+                            ) : !userLocation ? (
+                              <Text
+                                style={[typography.caption, { color: theme.colors.textSecondary }]}
+                              >
+                                {locationDenied
+                                  ? 'Location permission is needed to list nearby stores.'
+                                  : 'Waiting for your location to load nearby stores.'}
+                              </Text>
+                            ) : group.nearbyStores.length === 0 ? (
+                              <Text
+                                style={[typography.caption, { color: theme.colors.textSecondary }]}
+                              >
+                                No {group.supermarketName} stores found within{' '}
+                                {NEARBY_STORE_RADIUS_KM} km.
+                              </Text>
+                            ) : (
+                              group.nearbyStores.map((store, index) => (
+                                <TouchableOpacity
+                                  key={store.storeId}
+                                  activeOpacity={0.8}
+                                  onPress={() =>
+                                    router.push({
+                                      pathname: '/stores/[id]',
+                                      params: { id: store.storeId },
+                                    })
+                                  }
+                                  style={[
+                                    styles.nearbyStoreRow,
+                                    index === group.nearbyStores.length - 1 &&
+                                      styles.nearbyStoreRowLast,
+                                    { borderBottomColor: theme.colors.borderLight },
+                                  ]}
+                                >
+                                  <View style={styles.nearbyStoreInfo}>
+                                    <Text
+                                      style={[
+                                        typography.captionMedium,
+                                        { color: theme.colors.text },
+                                      ]}
+                                    >
+                                      {store.name}
+                                    </Text>
+                                    {store.address ? (
+                                      <Text
+                                        style={[
+                                          typography.small,
+                                          { color: theme.colors.textSecondary },
+                                        ]}
+                                        numberOfLines={2}
+                                      >
+                                        {store.address}
+                                      </Text>
+                                    ) : null}
+                                  </View>
+                                  <View style={styles.distanceWrap}>
+                                    <MapPin size={14} color={theme.colors.primary} />
                                     <Text
                                       style={[
                                         typography.small,
                                         { color: theme.colors.textSecondary },
                                       ]}
-                                      numberOfLines={2}
                                     >
-                                      {store.address}
+                                      {formatDistanceKm(store.distanceKm)}
                                     </Text>
-                                  ) : null}
-                                </View>
-                                <View style={styles.distanceWrap}>
-                                  <MapPin size={14} color={theme.colors.primary} />
-                                  <Text
-                                    style={[
-                                      typography.small,
-                                      { color: theme.colors.textSecondary },
-                                    ]}
-                                  >
-                                    {formatDistanceKm(store.distanceKm)}
-                                  </Text>
-                                </View>
-                              </TouchableOpacity>
-                            ))
-                          )}
-                        </View>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            </>
-          )}
-        </Card>
+                                  </View>
+                                </TouchableOpacity>
+                              ))
+                            )}
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+          </Card>
+        </ScrollView>
 
-        <View style={styles.bottomButtons}>
-          <Button
-            title="Set Price Alert"
-            variant="outline"
-            onPress={() => router.push({ pathname: '/alerts/create', params: { productId: id } })}
-            style={styles.bottomBtn}
-          />
-          <Button
-            title="Add to Cart"
-            variant="primary"
-            onPress={() => router.push({ pathname: '/cart/add', params: { productId: id } })}
-            style={styles.bottomBtn}
-          />
+        <View
+          style={[
+            styles.footerBar,
+            {
+              backgroundColor: theme.colors.background,
+              borderTopColor: theme.colors.borderLight,
+              paddingBottom: Math.max(insets.bottom, spacing.md),
+            },
+          ]}
+        >
+          <View style={styles.bottomButtons}>
+            <Button
+              title="Set Price Alert"
+              variant="outline"
+              size="lg"
+              onPress={() => router.push({ pathname: '/alerts/create', params: { productId: id } })}
+              style={styles.bottomBtn}
+            />
+            <Button
+              title="Add to Cart"
+              variant="primary"
+              size="lg"
+              onPress={() => router.push({ pathname: '/cart/add', params: { productId: id } })}
+              style={styles.bottomBtn}
+            />
+          </View>
         </View>
-      </ScrollView>
+      </View>
     </>
   );
 }
@@ -738,13 +824,13 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing['2xl'],
     paddingTop: spacing.lg,
-    paddingBottom: spacing.lg,
+    paddingBottom: spacing['3xl'],
     gap: spacing.lg,
   },
 
   infoCard: {
     padding: spacing.lg,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   imageContainer: {
     width: '100%',
@@ -758,21 +844,27 @@ const styles = StyleSheet.create({
     width: '80%',
     height: '80%',
   },
-  badges: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
+  productTitle: {
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '700',
+    marginTop: spacing.lg,
+    width: '100%',
   },
   currentPriceBlock: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginTop: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
     borderTopWidth: 1,
+    borderRadius: radius.md,
   },
   priceRange: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: spacing.xs,
+    marginTop: spacing.xs,
+    marginBottom: 2,
   },
 
   sectionCard: {
@@ -782,20 +874,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  sectionIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionHeaderText: {
+    flex: 1,
+    gap: 2,
   },
 
   statsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     marginTop: spacing.md,
+    gap: spacing.sm,
   },
   statBox: {
+    flex: 1,
     gap: 2,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  statBoxRight: {
+    alignItems: 'flex-end',
   },
   chartContainer: {
     marginTop: spacing.md,
     alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.sm,
   },
 
   forecastRow: {
@@ -818,25 +932,42 @@ const styles = StyleSheet.create({
   },
   supermarketHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
   },
   supermarketInfo: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xs,
+  },
+  supermarketHeaderMeta: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.xs,
   },
   supermarketPriceWrap: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  chevronBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  supermarketPriceInline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   nearbyStoresPanel: {
     borderTopWidth: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   nearbyStoreRow: {
     flexDirection: 'row',
@@ -864,9 +995,13 @@ const styles = StyleSheet.create({
   bottomButtons: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginTop: spacing.sm,
   },
   bottomBtn: {
     flex: 1,
+  },
+  footerBar: {
+    borderTopWidth: 1,
+    paddingHorizontal: spacing['2xl'],
+    paddingTop: spacing.md,
   },
 });

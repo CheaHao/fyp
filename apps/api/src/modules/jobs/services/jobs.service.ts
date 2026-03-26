@@ -82,6 +82,16 @@ export class JobsService {
 
   // ─── Query Methods ──────────────────────────────────────────────────────
 
+  async stopRun(id: string, durationMs: number, reason: string): Promise<void> {
+    await this.jobRunsRepo.update(id, {
+      status: 'stopped',
+      finishedAt: new Date(),
+      durationMs,
+      errorSummary: reason,
+    });
+    this.logger.warn(`Job run stopped: ${id} - ${reason}`);
+  }
+
   async findAll(options?: {
     status?: string;
     jobType?: string;

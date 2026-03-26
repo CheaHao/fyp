@@ -14,6 +14,7 @@ export * from './carts';
 export * from './alerts';
 export * from './spending';
 export * from './aid';
+export * from './household';
 export * from './jobs';
 export * from './opendosm';
 export * from './discovered-products';

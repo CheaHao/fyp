@@ -1,15 +1,15 @@
 """
-BullMQ consumer for the forecast queue — orchestrates the full pipeline.
+BullMQ consumer for the forecast queue - orchestrates the full pipeline.
 
 This module is the core orchestrator of the forecast worker. It connects to
 Redis via the BullMQ Python SDK, listens on the "forecast" queue, and when a
 job arrives it coordinates the three-stage pipeline:
 
-    1. DATA EXTRACTION  (data.py)     — pull price histories from PostgreSQL
-    2. MODEL TRAINING   (models/)     — run Prophet and/or ETS per product
-    3. DB WRITE-BACK    (writer.py)   — batch-insert predictions into price_predictions
+    1. DATA EXTRACTION  (data.py)     - pull price histories from PostgreSQL
+    2. MODEL TRAINING   (models/)     - run Prophet and/or ETS per product
+    3. DB WRITE-BACK    (writer.py)   - batch-insert predictions into price_predictions
 
-Pipeline position:  data.py  →  [worker.py]  →  models/  →  writer.py
+Pipeline position:  data.py  ->  [worker.py]  ->  models/  ->  writer.py
 
 The job is enqueued by the NestJS API at:
     POST /api/v1/price-predictions/forecast/trigger
@@ -17,19 +17,20 @@ The job is enqueued by the NestJS API at:
 or by the NestJS cron scheduler (FORECAST_CRON env var, default: weekly Sunday 2 AM).
 
 Model selection strategy per tier:
-    rich     (>= 90 pts)  → Prophet (primary) + ETS (baseline)  = 6 rows/product
-    moderate (>= 20 pts)  → Prophet (primary) + ETS (baseline)  = 6 rows/product
-    sparse   (>= 10 pts)  → ETS only                            = 3 rows/product
-    insufficient (< 10)   → skipped
+    rich     (>= 90 pts)  -> Prophet (primary) + ETS (baseline)  = 6 rows/product
+    moderate (>= 20 pts)  -> Prophet (primary) + ETS (baseline)  = 6 rows/product
+    sparse   (>= 10 pts)  -> ETS only                            = 3 rows/product
+    insufficient (< 10)   -> skipped
 
 If Prophet fails for a product, ETS still runs as a fallback. A product is
-only counted as "failed" if *both* models error out and zero rows are produced.
+only counted as "failed" if both models error out and zero rows are produced.
 """
 
 import logging
 from datetime import datetime, timezone
 from typing import List, Optional
 
+import redis.asyncio as redis
 from bullmq import Worker
 
 from config import REDIS_HOST, REDIS_PORT
@@ -45,124 +46,134 @@ from models.ets_model import train_ets
 from writer import write_predictions
 
 logger = logging.getLogger(__name__)
+STOP_REQUEST_PREFIX = "jobs:stop-request"
+stop_request_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
+
+
+class StopRequestedError(Exception):
+    """Raised when an admin requested a running forecast job to stop."""
+
+
+def build_stop_request_key(job_id) -> str:
+    return f"{STOP_REQUEST_PREFIX}:forecast:{job_id}"
+
+
+async def ensure_job_not_stopped(job_id) -> None:
+    if not job_id:
+        return
+
+    key = build_stop_request_key(job_id)
+    if await stop_request_client.exists(key):
+        await stop_request_client.delete(key)
+        raise StopRequestedError(f"Forecast job {job_id} stopped by admin request")
 
 
 async def process_forecast_job(job, token):
     """
     Process a single forecast job from the BullMQ queue.
 
-    This async function is the BullMQ job handler — it receives a job object
+    This async function is the BullMQ job handler - it receives a job object
     and processes it through the full pipeline. Progress is reported back via
     job.updateProgress() so the NestJS API can relay it to the frontend.
 
     Job data schema (all fields optional):
-        productIds?: string[]   — subset of products to forecast (empty = all active)
-        horizonDays?: number[]  — override horizons (default: config.HORIZONS = [7, 14, 30])
-        modelName?: string      — "prophet" | "ets-baseline" | "all" (default: "all")
+        productIds?: string[]   - subset of products to forecast (empty = all active)
+        horizonDays?: number[]  - override horizons (default: config.HORIZONS = [7, 14, 30])
+        modelName?: string      - "prophet" | "ets-baseline" | "all" (default: "all")
 
     Returns:
         Summary dict with total_products, predicted, skipped, failed, rows_written.
     """
-    data = job.data or {}
-    product_ids: Optional[List[str]] = data.get("productIds")
+    try:
+        data = job.data or {}
+        product_ids: Optional[List[str]] = data.get("productIds")
 
-    # Timestamp shared by all predictions in this batch, so downstream
-    # consumers can identify which rows were generated together.
-    predicted_at = datetime.now(timezone.utc).isoformat()
+        # Timestamp shared by all predictions in this batch, so downstream
+        # consumers can identify which rows were generated together.
+        predicted_at = datetime.now(timezone.utc).isoformat()
 
-    logger.info(
-        "Starting forecast job %s — products: %s",
-        job.id,
-        f"{len(product_ids)} specified" if product_ids else "ALL",
-    )
+        logger.info(
+            "Starting forecast job %s - products: %s",
+            job.id,
+            f"{len(product_ids)} specified" if product_ids else "ALL",
+        )
 
-    # ── Stage 1: Data Extraction ─────────────────────────────────────────
-    # Pull daily median prices from PostgreSQL for all (or selected) products.
-    # Returns a dict of { product_id: ProductData } with tier classifications.
-    await job.updateProgress(5)
-    products = extract_all_products(product_ids)
+        await ensure_job_not_stopped(job.id)
 
-    if not products:
-        logger.warning("No products with price history found")
-        return {"predicted": 0, "skipped": 0, "failed": 0}
+        # Stage 1: Data extraction
+        await job.updateProgress(5)
+        products = extract_all_products(product_ids)
 
-    # ── Stage 2: Model Training & Prediction ─────────────────────────────
-    # Iterate over all products and run the appropriate model(s) based on tier.
-    # Predictions are accumulated in a flat list for batch writing in Stage 3.
-    all_predictions: List[PredictionRow] = []
-    skipped = 0
-    failed = 0
-    total = len(products)
+        if not products:
+            logger.warning("No products with price history found")
+            return {"predicted": 0, "skipped": 0, "failed": 0}
 
-    for i, (pid, product) in enumerate(products.items()):
-        # Skip products that don't have enough data for any model.
-        if product.tier == TIER_INSUFFICIENT_LABEL:
-            skipped += 1
-            logger.debug("Skipping %s — insufficient data (%d points)", pid, product.data_points)
-            continue
+        # Stage 2: Model training and prediction
+        all_predictions: List[PredictionRow] = []
+        skipped = 0
+        failed = 0
+        total = len(products)
 
-        # Track whether this product produced any predictions at all.
-        # If a model error occurs but the other model succeeds, the product
-        # is still counted as "predicted" (not "failed").
-        before_count = len(all_predictions)
-        had_model_error = False
+        for i, (pid, product) in enumerate(products.items()):
+            await ensure_job_not_stopped(job.id)
 
-        # Prophet for Rich and Moderate tiers (best-effort, non-blocking).
-        # If Prophet throws, we log the error and fall through to ETS.
-        if product.tier in (TIER_RICH_LABEL, TIER_MODERATE_LABEL):
+            if product.tier == TIER_INSUFFICIENT_LABEL:
+                skipped += 1
+                logger.debug("Skipping %s - insufficient data (%d points)", pid, product.data_points)
+                continue
+
+            before_count = len(all_predictions)
+            had_model_error = False
+
+            if product.tier in (TIER_RICH_LABEL, TIER_MODERATE_LABEL):
+                try:
+                    prophet_preds = train_prophet(product, predicted_at)
+                    all_predictions.extend(prophet_preds)
+                except Exception:
+                    had_model_error = True
+                    logger.exception(
+                        "Prophet failed for product %s (tier=%s). Continuing with ETS fallback.",
+                        pid,
+                        product.tier,
+                    )
+
             try:
-                prophet_preds = train_prophet(product, predicted_at)
-                all_predictions.extend(prophet_preds)
+                ets_preds = train_ets(product, predicted_at)
+                all_predictions.extend(ets_preds)
             except Exception:
                 had_model_error = True
-                logger.exception(
-                    "Prophet failed for product %s (tier=%s). Continuing with ETS fallback.",
-                    pid,
-                    product.tier,
-                )
+                logger.exception("ETS failed for product %s", pid)
 
-        # ETS runs for ALL eligible tiers (sparse, moderate, rich).
-        # For rich/moderate products this serves as a baseline comparison;
-        # for sparse products it's the only model available.
-        try:
-            ets_preds = train_ets(product, predicted_at)
-            all_predictions.extend(ets_preds)
-        except Exception:
-            had_model_error = True
-            logger.exception("ETS failed for product %s", pid)
+            if had_model_error and len(all_predictions) == before_count:
+                failed += 1
+                logger.error("No forecast rows produced for product %s due to model errors", pid)
 
-        # A product is only counted as "failed" if ALL models errored AND
-        # zero prediction rows were produced. If at least one model succeeded,
-        # the product is counted as "predicted".
-        if had_model_error and len(all_predictions) == before_count:
-            failed += 1
-            logger.error("No forecast rows produced for product %s due to model errors", pid)
+            progress = 5 + int((i + 1) / total * 90)
+            await job.updateProgress(progress)
 
-        # Report progress to BullMQ. The progress bar is divided:
-        #   0-5%:   data extraction (Stage 1)
-        #   5-95%:  model training (Stage 2, this loop)
-        #   95-100%: database write (Stage 3)
-        progress = 5 + int((i + 1) / total * 90)
-        await job.updateProgress(progress)
+        await ensure_job_not_stopped(job.id)
 
-    # ── Stage 3: Batch Write to Database ─────────────────────────────────
-    # Uses a delete-then-insert strategy: for each (product_id, model_name)
-    # pair, old predictions are deleted before new ones are inserted.
-    # This ensures only the latest predictions exist per product/model.
-    await job.updateProgress(95)
-    rows_written = write_predictions(all_predictions)
-    await job.updateProgress(100)
+        # Stage 3: Database write-back
+        await job.updateProgress(95)
+        rows_written = write_predictions(all_predictions)
+        await job.updateProgress(100)
 
-    predicted = total - skipped - failed
-    summary = {
-        "total_products": total,
-        "predicted": predicted,
-        "skipped": skipped,
-        "failed": failed,
-        "rows_written": rows_written,
-    }
-    logger.info("Forecast job %s complete: %s", job.id, summary)
-    return summary
+        predicted = total - skipped - failed
+        summary = {
+            "total_products": total,
+            "predicted": predicted,
+            "skipped": skipped,
+            "failed": failed,
+            "rows_written": rows_written,
+        }
+        logger.info("Forecast job %s complete: %s", job.id, summary)
+        return summary
+    except StopRequestedError:
+        logger.warning("Forecast job %s stopped by admin request", job.id)
+        raise
+    finally:
+        if job.id:
+            await stop_request_client.delete(build_stop_request_key(job.id))
 
 
 def start_worker():

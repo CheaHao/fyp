@@ -1,13 +1,20 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
+import { NotFoundException } from '@nestjs/common';
 import { PricePredictionsController } from '../controllers/price-predictions.controller';
 import { PricePredictionsService } from '../services/price-predictions.service';
+import { JobStopRequestsService } from '@modules/jobs/services';
 import { Reflector } from '@nestjs/core';
 import { QueueName } from '@valuetrack/shared-types';
 
 describe('PricePredictionsController', () => {
   let controller: PricePredictionsController;
   let service: jest.Mocked<PricePredictionsService>;
+  let stopRequestsService: jest.Mocked<JobStopRequestsService>;
+  let mockQueue: {
+    add: jest.Mock;
+    getJobs: jest.Mock;
+  };
 
   const mockResponse = {
     pricePredictionId: '550e8400-e29b-41d4-a716-446655440300',
@@ -28,6 +35,11 @@ describe('PricePredictionsController', () => {
   };
 
   beforeEach(async () => {
+    mockQueue = {
+      add: jest.fn().mockResolvedValue({ id: 'job-1' }),
+      getJobs: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PricePredictionsController],
       providers: [
@@ -43,10 +55,14 @@ describe('PricePredictionsController', () => {
           },
         },
         {
-          provide: getQueueToken(QueueName.FORECAST),
+          provide: JobStopRequestsService,
           useValue: {
-            add: jest.fn().mockResolvedValue({ id: 'job-1' }),
+            requestStop: jest.fn(),
           },
+        },
+        {
+          provide: getQueueToken(QueueName.FORECAST),
+          useValue: mockQueue,
         },
         Reflector,
       ],
@@ -54,6 +70,7 @@ describe('PricePredictionsController', () => {
 
     controller = module.get<PricePredictionsController>(PricePredictionsController);
     service = module.get(PricePredictionsService) as jest.Mocked<PricePredictionsService>;
+    stopRequestsService = module.get(JobStopRequestsService);
   });
 
   describe('create', () => {
@@ -131,6 +148,26 @@ describe('PricePredictionsController', () => {
 
       await controller.remove(mockResponse.pricePredictionId);
       expect(service.delete).toHaveBeenCalledWith(mockResponse.pricePredictionId);
+    });
+  });
+
+  describe('stopForecast', () => {
+    it('should request stop for active forecast jobs', async () => {
+      mockQueue.getJobs.mockResolvedValue([{ id: 'job-1' }]);
+
+      const result = await controller.stopForecast();
+
+      expect(stopRequestsService.requestStop).toHaveBeenCalledWith(QueueName.FORECAST, 'job-1');
+      expect(result).toEqual({
+        message: 'Stop requested for forecast job',
+        jobIds: ['job-1'],
+      });
+    });
+
+    it('should throw when no forecast job is running', async () => {
+      mockQueue.getJobs.mockResolvedValue([]);
+
+      await expect(controller.stopForecast()).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

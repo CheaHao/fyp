@@ -1,10 +1,11 @@
-import { Controller, Post, Body, Get, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, Get, NotFoundException, UseGuards } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { QueueName } from '@valuetrack/shared-types';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { JobStopRequestsService } from '@modules/jobs/services';
 import { TriggerIngestionDto, TriggerSeedDto } from '../dto';
 import { IngestionService, ProductSeedingService } from '../services';
 
@@ -30,6 +31,7 @@ export class IngestionController {
   constructor(
     private readonly ingestionService: IngestionService,
     private readonly productSeedingService: ProductSeedingService,
+    private readonly jobStopRequestsService: JobStopRequestsService,
     @InjectQueue(QueueName.INGESTION) private readonly ingestionQueue: Queue,
   ) {}
 
@@ -66,6 +68,30 @@ export class IngestionController {
       message: 'Ingestion job queued',
       jobId: job.id,
       supermarketId: dto.supermarketId ?? 'all',
+    };
+  }
+
+  @Post('stop')
+  @Roles('admin')
+  async stopIngestion() {
+    const activeJobs = await this.ingestionQueue.getJobs(['active'], 0, 20, true);
+    const activeJobIds = activeJobs
+      .map((job) => job.id)
+      .filter((jobId): jobId is string => typeof jobId === 'string');
+
+    if (activeJobIds.length === 0) {
+      throw new NotFoundException('No running ingestion job found');
+    }
+
+    await Promise.all(
+      activeJobIds.map((jobId) =>
+        this.jobStopRequestsService.requestStop(QueueName.INGESTION, jobId),
+      ),
+    );
+
+    return {
+      message: 'Stop requested for ingestion job',
+      jobIds: activeJobIds,
     };
   }
 

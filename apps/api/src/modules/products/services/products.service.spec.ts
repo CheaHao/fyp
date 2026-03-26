@@ -24,6 +24,7 @@ describe('ProductsService', () => {
     unitSize: '1',
     barcode: null,
     imageUrl: null,
+    dietaryTags: null,
     searchVector: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),

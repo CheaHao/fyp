@@ -1,12 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { OpendosmImportProcessor } from './opendosm-import.processor';
-import { JobsService } from '@modules/jobs/services';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { ImportsService } from '@modules/imports/services';
 
 describe('OpendosmImportProcessor', () => {
   let processor: OpendosmImportProcessor;
   let jobsService: jest.Mocked<JobsService>;
+  let jobStopRequestsService: jest.Mocked<JobStopRequestsService>;
   let importsService: jest.Mocked<ImportsService>;
 
   const importId = '550e8400-e29b-41d4-a716-446655440010';
@@ -23,16 +24,22 @@ describe('OpendosmImportProcessor', () => {
 
   beforeEach(() => {
     jobsService = {
+      stopStaleRuns: jest.fn().mockResolvedValue(0),
       createRun: jest.fn().mockResolvedValue({ jobRunId: 'run-1' }),
       completeRun: jest.fn().mockResolvedValue(undefined),
       failRun: jest.fn().mockResolvedValue(undefined),
+      stopRun: jest.fn().mockResolvedValue(undefined),
+    } as any;
+
+    jobStopRequestsService = {
+      clearStopRequest: jest.fn().mockResolvedValue(undefined),
     } as any;
 
     importsService = {
       processImportJob: jest.fn().mockResolvedValue(undefined),
     } as any;
 
-    processor = new OpendosmImportProcessor(jobsService, importsService);
+    processor = new OpendosmImportProcessor(jobsService, jobStopRequestsService, importsService);
   });
 
   it('should be defined', () => {

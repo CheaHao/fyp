@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Job } from 'bullmq';
 import { IngestionProcessor } from './ingestion.processor';
-import { JobsService } from '@modules/jobs/services';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { IngestionService } from '@modules/ingestion/services';
 
 describe('IngestionProcessor', () => {
@@ -15,9 +15,18 @@ describe('IngestionProcessor', () => {
         {
           provide: JobsService,
           useValue: {
+            stopStaleRuns: jest.fn(),
             createRun: jest.fn(),
             completeRun: jest.fn(),
             failRun: jest.fn(),
+            stopRun: jest.fn(),
+          },
+        },
+        {
+          provide: JobStopRequestsService,
+          useValue: {
+            isStopRequested: jest.fn().mockResolvedValue(false),
+            clearStopRequest: jest.fn(),
           },
         },
         {
@@ -59,7 +68,12 @@ describe('IngestionProcessor', () => {
 
     await processor.process(job);
 
-    expect(ingestionService.runIngestion).toHaveBeenCalledWith('sm-1');
+    expect(ingestionService.runIngestion).toHaveBeenCalledWith(
+      'sm-1',
+      expect.objectContaining({
+        assertCanContinue: expect.any(Function),
+      }),
+    );
   });
 
   it('should run all adapters when supermarketId is undefined', async () => {
@@ -73,7 +87,12 @@ describe('IngestionProcessor', () => {
 
     await processor.process(job);
 
-    expect(ingestionService.runIngestion).toHaveBeenCalledWith(undefined);
+    expect(ingestionService.runIngestion).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({
+        assertCanContinue: expect.any(Function),
+      }),
+    );
   });
 
   it('should return "ingestion" as job type', () => {
