@@ -16,7 +16,8 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   isAdmin: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
+  register: (email: string, password: string) => Promise<User>;
   logout: () => void;
 }
 
@@ -43,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string): Promise<User> => {
     const res = await apiClient.post<{
       accessToken: string;
       refreshToken: string;
@@ -51,7 +52,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }>('/auth/login', { email, password });
     setTokens(res.accessToken, res.refreshToken);
     setUser(res.user);
+    return res.user;
   }, []);
+
+  const register = useCallback(
+    async (email: string, password: string): Promise<User> => {
+      await apiClient.post('/auth/register', { email, password });
+      return login(email, password);
+    },
+    [login],
+  );
 
   const logout = useCallback(() => {
     clearTokens();
@@ -66,9 +76,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: !!user,
       isAdmin: user?.role === UserRole.ADMIN,
       login,
+      register,
       logout,
     }),
-    [user, isLoading, login, logout],
+    [user, isLoading, login, register, logout],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

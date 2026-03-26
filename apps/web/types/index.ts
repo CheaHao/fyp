@@ -392,3 +392,231 @@ export interface IngestionAdapter {
   name: string;
   supermarketId: string;
 }
+
+// --- Shopping Carts ---
+
+export interface Cart {
+  cartId: string;
+  userId: string;
+  name: string;
+  status: string;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CartItem {
+  cartItemId: string;
+  cartId: string;
+  productId: string;
+  productName: string | null;
+  quantity: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CartDetail extends Cart {
+  items: CartItem[];
+}
+
+export interface CartComparisonStore {
+  supermarketId: string;
+  supermarketName: string;
+  totalPrice: number;
+  itemCount: number;
+  missingItems: string[];
+  items: {
+    productId: string;
+    productName: string;
+    quantity: number;
+    unitPrice: number | null;
+    subtotal: number | null;
+    available: boolean;
+  }[];
+}
+
+export interface CartComparisonResponse {
+  cartId: string;
+  stores: CartComparisonStore[];
+}
+
+export interface CreateCartInput {
+  name: string;
+}
+
+export interface UpdateCartInput {
+  name?: string;
+  status?: string;
+}
+
+export interface AddCartItemInput {
+  productId: string;
+  quantity: number;
+}
+
+export interface UpdateCartItemInput {
+  quantity: number;
+}
+
+// --- Spending ---
+
+export interface SpendingItem {
+  spendingItemId: string;
+  productId: string | null;
+  productName: string | null;
+  quantity: number;
+  unitPrice: string;
+  subtotal: string;
+}
+
+export interface SpendingTransaction {
+  spendingTransactionId: string;
+  userId: string;
+  storeId: string | null;
+  storeName: string | null;
+  supermarketName: string | null;
+  transactionDate: string;
+  totalAmount: string;
+  source: string;
+  items: SpendingItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSpendingInput {
+  storeId?: string;
+  transactionDate: string;
+  items: { productId?: string; productName?: string; quantity: number; unitPrice: number }[];
+}
+
+export interface UpdateSpendingInput {
+  storeId?: string;
+  transactionDate?: string;
+  items?: { productId?: string; productName?: string; quantity: number; unitPrice: number }[];
+}
+
+export interface MonthlyAnalytics {
+  month: string;
+  total: number;
+  transactionCount: number;
+}
+
+export interface CategoryBreakdown {
+  categoryId: string | null;
+  categoryName: string;
+  total: number;
+  percentage: number;
+}
+
+export interface StoreBreakdown {
+  supermarketId: string | null;
+  supermarketName: string;
+  total: number;
+  percentage: number;
+}
+
+export interface SpendingTrend {
+  period: string;
+  total: number;
+  transactionCount: number;
+}
+
+export interface Recommendation {
+  type: string;
+  title: string;
+  description: string;
+  impact: number | null;
+  metadata: Record<string, unknown>;
+}
+
+// --- Price Alerts ---
+
+export interface AlertRule {
+  alertRuleId: string;
+  userId: string;
+  productId: string;
+  productName: string | null;
+  targetPrice: string;
+  direction: string;
+  isActive: boolean;
+  cooldownMinutes: number | null;
+  lastTriggeredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AlertEvent {
+  alertEventId: string;
+  alertRuleId: string;
+  actualPrice: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface CreateAlertRuleInput {
+  productId: string;
+  targetPrice: number;
+  direction: 'ABOVE' | 'BELOW';
+  cooldownMinutes?: number;
+}
+
+export interface UpdateAlertRuleInput {
+  targetPrice?: number;
+  direction?: 'ABOVE' | 'BELOW';
+  isActive?: boolean;
+  cooldownMinutes?: number;
+}
+
+// --- SARA Recommendations ---
+
+export interface SaraBasketFilters {
+  budget: number;
+  supermarketId?: string;
+  dietaryTags?: string[];
+  priority?: string;
+  categoryIds?: string[];
+}
+
+export interface SaraBasketProduct {
+  productId: string;
+  productName: string;
+  brand: string | null;
+  categoryName: string | null;
+  price: number;
+  score: number;
+  reasons: string[];
+}
+
+export interface SaraBasketResponse {
+  products: SaraBasketProduct[];
+  totalCost: number;
+  remainingBudget: number;
+  supermarkets: { supermarketId: string; supermarketName: string }[];
+}
+
+// --- Search ---
+
+export interface SearchProductResult {
+  productId: string;
+  name: string;
+  brand: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  unitLabel: string | null;
+  unitSize: string | null;
+  lowestPrice: number | null;
+  supermarketName: string | null;
+  isAidEligible: boolean;
+}
+
+export interface SearchProductsParams {
+  q?: string;
+  categoryId?: string;
+  supermarketId?: string;
+  aidProgramId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: string;
+  page?: number;
+  limit?: number;
+}

@@ -14,8 +14,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'ValueTrack Admin',
-  description: 'Malaysian consumer price tracking — admin dashboard',
+  title: 'ValueTrack',
+  description: 'Malaysian consumer price tracking',
 };
 
 export default function RootLayout({

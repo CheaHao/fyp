@@ -10,6 +10,8 @@ import type {
   CreateAidProgramInput,
   UpdateAidProgramInput,
   PaginatedParams,
+  SaraBasketFilters,
+  SaraBasketResponse,
 } from '@/types';
 
 const keys = {
@@ -176,6 +178,18 @@ export function useDeleteAidSupermarketEligibility(programId: string) {
     mutationFn: (eligibilityId: string) =>
       apiClient.delete(`/aid/programs/${programId}/supermarkets/${eligibilityId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.supermarkets(programId) }),
+  });
+}
+
+// ── SARA Basket Recommendations ──
+
+export function useSaraRecommendations(programId: string) {
+  return useMutation({
+    mutationFn: (filters: SaraBasketFilters) =>
+      apiClient.post<SaraBasketResponse>(
+        `/aid/programs/${programId}/product-recommendations`,
+        filters,
+      ),
   });
 }
 
