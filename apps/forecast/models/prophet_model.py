@@ -77,10 +77,12 @@ def _compute_pct(value: float, base: float) -> float | None:
 
     Returns None if base is zero to avoid division-by-zero errors.
     Used by both Prophet and ETS models to populate pct_change fields.
+    Clamped to ±999.9999 to fit the NUMERIC(7,4) column constraint.
     """
     if base == 0:
         return None
-    return ((value - base) / base) * 100.0
+    pct = ((value - base) / base) * 100.0
+    return max(-999.9999, min(999.9999, pct))
 
 
 def train_prophet(product: ProductData, predicted_at: str) -> List[PredictionRow]:

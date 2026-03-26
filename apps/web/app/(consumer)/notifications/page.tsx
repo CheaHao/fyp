@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Bell, BellRing, TrendingDown, TrendingUp, CheckCircle2 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Bell, BellRing, CheckCircle2, TrendingDown, TrendingUp } from 'lucide-react';
+
+import { ConsumerPageHeader, ConsumerSection } from '@/components/consumer/page-header';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAlertRules } from '@/hooks/use-alerts';
+import { formatNumber, formatPrice } from '@/lib/utils';
 
 export default function NotificationsPage() {
   const [page, setPage] = useState(1);
@@ -17,151 +20,180 @@ export default function NotificationsPage() {
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / 20);
 
-  // Show recently triggered alerts as "notifications"
   const recentlyTriggered = rules
-    .filter((r) => r.lastTriggeredAt)
+    .filter((rule) => rule.lastTriggeredAt)
     .sort(
-      (a, b) => new Date(b.lastTriggeredAt!).getTime() - new Date(a.lastTriggeredAt!).getTime(),
+      (left, right) =>
+        new Date(right.lastTriggeredAt!).getTime() - new Date(left.lastTriggeredAt!).getTime(),
     );
-
-  const neverTriggered = rules.filter((r) => !r.lastTriggeredAt);
+  const watching = rules.filter((rule) => !rule.lastTriggeredAt);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Notifications</h1>
-        <p className="text-muted-foreground text-sm md:text-base mt-1">
-          Recent price alert activity
-        </p>
-      </div>
+      <ConsumerPageHeader
+        badge="Notifications"
+        title="A clearer stream of alert activity"
+        description="Instead of a flat list, notifications now separate triggered rules from products that are still waiting, making the alert system much easier to scan."
+        stats={[
+          {
+            label: 'Total watch rules',
+            value: formatNumber(total),
+            hint: 'Every alert available to generate activity.',
+            icon: Bell,
+            tone: 'primary',
+          },
+          {
+            label: 'Recently triggered',
+            value: formatNumber(recentlyTriggered.length),
+            hint: 'Rules that have already crossed your target condition.',
+            icon: BellRing,
+            tone: 'mint',
+          },
+          {
+            label: 'Still watching',
+            value: formatNumber(watching.length),
+            hint: 'Rules that are active but have not triggered yet.',
+            icon: CheckCircle2,
+            tone: 'amber',
+          },
+        ]}
+      />
 
       {isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 rounded-lg" />
-          ))}
-        </div>
-      ) : rules.length === 0 ? (
-        <div className="text-center py-20">
-          <div className="flex items-center justify-center size-16 rounded-full bg-muted mx-auto">
-            <Bell className="size-7 text-muted-foreground/60" />
+        <ConsumerSection title="Loading notifications" description="Fetching the latest alert activity.">
+          <div className="space-y-3">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <Skeleton key={index} className="h-24 rounded-[1.5rem]" />
+            ))}
           </div>
-          <p className="mt-4 font-medium text-foreground">No notifications yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Set up price alerts to get notified.</p>
-          <Link
-            href="/alerts"
-            className={buttonVariants({ variant: 'outline', size: 'sm' }) + ' mt-4'}
-          >
-            Set Up Alerts
-          </Link>
-        </div>
+        </ConsumerSection>
+      ) : rules.length === 0 ? (
+        <ConsumerSection title="No notifications yet" description="Set up alerts first to see activity here.">
+          <div className="rounded-[1.75rem] border border-dashed border-primary/20 bg-primary/6 px-6 py-16 text-center">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-white/80 shadow-sm dark:bg-white/10">
+              <Bell className="size-7 text-muted-foreground/70" />
+            </div>
+            <p className="mt-5 text-lg font-semibold">No notifications yet</p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Set up price alerts to start receiving activity updates here.
+            </p>
+            <Button variant="outline" size="sm" asChild className="mt-4">
+              <Link href="/alerts">Set up alerts</Link>
+            </Button>
+          </div>
+        </ConsumerSection>
       ) : (
-        <div className="space-y-4">
-          {recentlyTriggered.length > 0 && (
-            <div className="space-y-2">
-              <h2 className="text-sm font-medium text-muted-foreground">Recently Triggered</h2>
-              {recentlyTriggered.map((rule) => (
-                <Link key={rule.alertRuleId} href={`/alerts/${rule.alertRuleId}`}>
-                  <Card className="hover:border-primary/40 hover:shadow-md transition-all cursor-pointer rounded-2xl shadow-sm">
-                    <CardContent className="py-3 flex items-center gap-3">
-                      <div className="flex items-center justify-center size-10 rounded-xl bg-primary/10 shrink-0">
-                        <BellRing className="size-4 text-primary" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium truncate">
-                            {rule.productName ?? 'Product'}
-                          </p>
+        <>
+          {recentlyTriggered.length > 0 ? (
+            <ConsumerSection
+              title="Recently triggered"
+              description="Products that crossed one of your alert thresholds."
+            >
+              <div className="space-y-3">
+                {recentlyTriggered.map((rule) => (
+                  <Link key={rule.alertRuleId} href={`/alerts/${rule.alertRuleId}`}>
+                    <Card className="rounded-[1.5rem] border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.6))] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/6">
+                      <CardContent className="py-4">
+                        <div className="flex items-center gap-4">
+                          <div className="flex size-11 items-center justify-center rounded-[1rem] bg-primary/10 text-primary">
+                            <BellRing className="size-4" />
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-base font-semibold">{rule.productName ?? 'Product'}</p>
+                              <Badge
+                                variant={rule.direction === 'BELOW' ? 'default' : 'secondary'}
+                                className="rounded-full text-[10px] uppercase"
+                              >
+                                {rule.direction === 'BELOW' ? (
+                                  <TrendingDown className="size-3 mr-1" />
+                                ) : (
+                                  <TrendingUp className="size-3 mr-1" />
+                                )}
+                                {rule.direction}
+                              </Badge>
+                            </div>
+                            <p className="text-sm leading-6 text-muted-foreground">
+                              Target {formatPrice(Number(rule.targetPrice))} • Triggered{' '}
+                              {new Date(rule.lastTriggeredAt!).toLocaleString('en-MY')}
+                            </p>
+                          </div>
+                          {rule.isActive ? (
+                            <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+                          ) : (
+                            <Badge variant="outline" className="rounded-full text-[10px] uppercase">
+                              Paused
+                            </Badge>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            </ConsumerSection>
+          ) : null}
+
+          {watching.length > 0 ? (
+            <ConsumerSection
+              title="Still watching"
+              description="Alerts that have not triggered yet but remain on your radar."
+            >
+              <div className="space-y-3">
+                {watching.map((rule) => (
+                  <Link key={rule.alertRuleId} href={`/alerts/${rule.alertRuleId}`}>
+                    <Card className="rounded-[1.5rem] border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.6))] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/6">
+                      <CardContent className="py-4">
+                        <div className="flex items-center gap-4">
+                          <div className="flex size-11 items-center justify-center rounded-[1rem] bg-muted text-muted-foreground">
+                            <Bell className="size-4" />
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <p className="text-base font-semibold">{rule.productName ?? 'Product'}</p>
+                            <p className="text-sm leading-6 text-muted-foreground">
+                              {rule.direction === 'BELOW' ? 'Below' : 'Above'}{' '}
+                              {formatPrice(Number(rule.targetPrice))}
+                            </p>
+                          </div>
                           <Badge
-                            variant={rule.direction === 'BELOW' ? 'default' : 'secondary'}
-                            className="text-[10px] shrink-0"
+                            variant="outline"
+                            className="rounded-full text-[10px] uppercase text-emerald-600"
                           >
-                            {rule.direction === 'BELOW' ? (
-                              <TrendingDown className="size-3 mr-0.5" />
-                            ) : (
-                              <TrendingUp className="size-3 mr-0.5" />
-                            )}
-                            {rule.direction}
+                            {rule.isActive ? 'Active' : 'Paused'}
                           </Badge>
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                          Target: RM{Number(rule.targetPrice).toFixed(2)} &middot; Triggered{' '}
-                          {new Date(rule.lastTriggeredAt!).toLocaleString('en-MY')}
-                        </p>
-                      </div>
-                      {rule.isActive ? (
-                        <CheckCircle2 className="size-4 text-green-600 shrink-0" />
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] shrink-0">
-                          Paused
-                        </Badge>
-                      )}
-                    </CardContent>
-                  </Card>
-                </Link>
-              ))}
-            </div>
-          )}
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            </ConsumerSection>
+          ) : null}
 
-          {neverTriggered.length > 0 && (
-            <div className="space-y-2">
-              <h2 className="text-sm font-medium text-muted-foreground">Watching</h2>
-              {neverTriggered.map((rule) => (
-                <Link key={rule.alertRuleId} href={`/alerts/${rule.alertRuleId}`}>
-                  <Card className="hover:border-primary/40 hover:shadow-md transition-all cursor-pointer rounded-2xl shadow-sm">
-                    <CardContent className="py-3 flex items-center gap-3">
-                      <div className="flex items-center justify-center size-10 rounded-xl bg-muted shrink-0">
-                        <Bell className="size-4 text-muted-foreground" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium truncate">
-                          {rule.productName ?? 'Product'}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {rule.direction === 'BELOW' ? 'Below' : 'Above'} RM
-                          {Number(rule.targetPrice).toFixed(2)}
-                        </p>
-                      </div>
-                      {rule.isActive ? (
-                        <Badge variant="outline" className="text-[10px] text-green-600 shrink-0">
-                          Active
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] shrink-0">
-                          Paused
-                        </Badge>
-                      )}
-                    </CardContent>
-                  </Card>
-                </Link>
-              ))}
+          {totalPages > 1 ? (
+            <div className="flex items-center justify-between">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((current) => current - 1)}
+              >
+                Previous
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Next
+              </Button>
             </div>
-          )}
-        </div>
-      )}
-
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => p - 1)}
-          >
-            Previous
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </Button>
-        </div>
+          ) : null}
+        </>
       )}
     </div>
   );

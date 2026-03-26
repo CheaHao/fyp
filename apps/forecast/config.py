@@ -58,8 +58,8 @@ MODEL_VERSION = "1.0.0"
 #
 #   rich     (>= 90 days)  → Prophet + ETS (both models)
 #   moderate (>= 20 days)  → Prophet + ETS (both models)
-#   sparse   (>= 10 days)  → ETS only (Prophet needs more data to be reliable)
-#   insufficient (< 10)    → skipped entirely (not enough data)
+#   sparse   (>= 2 days)   → ETS only (Prophet needs more data to be reliable)
+#   insufficient (< 2)     → skipped entirely (not enough data)
 TIER_RICH = 90
 TIER_MODERATE = 20
-TIER_SPARSE = 10
+TIER_SPARSE = 2

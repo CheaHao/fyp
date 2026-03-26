@@ -1,6 +1,13 @@
 'use client';
 
+import { X } from 'lucide-react';
+
+import { useAidPrograms } from '@/hooks/use-aid';
+import { useCategories } from '@/hooks/use-categories';
+import { useSupermarkets } from '@/hooks/use-retailers';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -8,12 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { X } from 'lucide-react';
-import { useCategories } from '@/hooks/use-categories';
-import { useSupermarkets } from '@/hooks/use-retailers';
-import { useAidPrograms } from '@/hooks/use-aid';
 import type { SearchProductsParams } from '@/types';
 
 interface SearchFiltersProps {
@@ -31,103 +32,109 @@ export function SearchFilters({ filters, onChange, onReset }: SearchFiltersProps
   const supermarkets = supermarketsData?.data ?? [];
   const aidPrograms = aidData?.data ?? [];
 
-  const hasFilters = !!(
+  const hasFilters = Boolean(
     filters.categoryId ||
-    filters.supermarketId ||
-    filters.aidProgramId ||
-    filters.minPrice !== undefined ||
-    filters.maxPrice !== undefined ||
-    filters.sort
+      filters.supermarketId ||
+      filters.aidProgramId ||
+      filters.minPrice !== undefined ||
+      filters.maxPrice !== undefined ||
+      filters.sort,
   );
 
   return (
-    <div className="space-y-4">
-      {/* Category */}
+    <div className="space-y-5">
       <div className="space-y-1.5">
-        <Label className="text-xs text-muted-foreground">Category</Label>
+        <Label className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          Category
+        </Label>
         <Select
           value={filters.categoryId ?? 'all'}
-          onValueChange={(v) =>
-            onChange({ categoryId: v === 'all' ? undefined : (v ?? undefined) })
+          onValueChange={(value) =>
+            onChange({ categoryId: value === 'all' ? undefined : (value ?? undefined) })
           }
         >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="All Categories">
+          <SelectTrigger className="h-11 w-full rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8">
+            <SelectValue placeholder="All categories">
               {filters.categoryId
-                ? (categories.find((c) => c.categoryId === filters.categoryId)?.categoryName ??
-                  'All')
-                : 'All Categories'}
+                ? (categories.find((category) => category.categoryId === filters.categoryId)
+                    ?.categoryName ?? 'All')
+                : 'All categories'}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Categories</SelectItem>
-            {categories.map((c) => (
-              <SelectItem key={c.categoryId} value={c.categoryId}>
-                {c.categoryName}
+            <SelectItem value="all">All categories</SelectItem>
+            {categories.map((category) => (
+              <SelectItem key={category.categoryId} value={category.categoryId}>
+                {category.categoryName}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
-      {/* Supermarket */}
       <div className="space-y-1.5">
-        <Label className="text-xs text-muted-foreground">Supermarket</Label>
+        <Label className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          Supermarket
+        </Label>
         <Select
           value={filters.supermarketId ?? 'all'}
-          onValueChange={(v) =>
-            onChange({ supermarketId: v === 'all' ? undefined : (v ?? undefined) })
+          onValueChange={(value) =>
+            onChange({ supermarketId: value === 'all' ? undefined : (value ?? undefined) })
           }
         >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="All Supermarkets">
+          <SelectTrigger className="h-11 w-full rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8">
+            <SelectValue placeholder="All supermarkets">
               {filters.supermarketId
-                ? (supermarkets.find((s) => s.supermarketId === filters.supermarketId)?.name ??
-                  'All')
-                : 'All Supermarkets'}
+                ? (supermarkets.find(
+                    (supermarket) => supermarket.supermarketId === filters.supermarketId,
+                  )?.name ?? 'All')
+                : 'All supermarkets'}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Supermarkets</SelectItem>
-            {supermarkets.map((s) => (
-              <SelectItem key={s.supermarketId} value={s.supermarketId}>
-                {s.name}
+            <SelectItem value="all">All supermarkets</SelectItem>
+            {supermarkets.map((supermarket) => (
+              <SelectItem key={supermarket.supermarketId} value={supermarket.supermarketId}>
+                {supermarket.name}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
-      {/* Aid Program */}
       <div className="space-y-1.5">
-        <Label className="text-xs text-muted-foreground">Aid Program</Label>
+        <Label className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          Aid program
+        </Label>
         <Select
           value={filters.aidProgramId ?? 'all'}
-          onValueChange={(v) =>
-            onChange({ aidProgramId: v === 'all' ? undefined : (v ?? undefined) })
+          onValueChange={(value) =>
+            onChange({ aidProgramId: value === 'all' ? undefined : (value ?? undefined) })
           }
         >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="All Programs">
+          <SelectTrigger className="h-11 w-full rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8">
+            <SelectValue placeholder="All programs">
               {filters.aidProgramId
-                ? (aidPrograms.find((p) => p.aidProgramId === filters.aidProgramId)?.name ?? 'All')
-                : 'All Programs'}
+                ? (aidPrograms.find((program) => program.aidProgramId === filters.aidProgramId)
+                    ?.name ?? 'All')
+                : 'All programs'}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Programs</SelectItem>
-            {aidPrograms.map((p) => (
-              <SelectItem key={p.aidProgramId} value={p.aidProgramId}>
-                {p.name}
+            <SelectItem value="all">All programs</SelectItem>
+            {aidPrograms.map((program) => (
+              <SelectItem key={program.aidProgramId} value={program.aidProgramId}>
+                {program.name}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
-      {/* Price Range */}
       <div className="space-y-1.5">
-        <Label className="text-xs text-muted-foreground">Price Range (RM)</Label>
+        <Label className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          Price range (RM)
+        </Label>
         <div className="flex items-center gap-2">
           <Input
             type="number"
@@ -135,43 +142,44 @@ export function SearchFilters({ filters, onChange, onReset }: SearchFiltersProps
             step="0.01"
             placeholder="Min"
             value={filters.minPrice ?? ''}
-            onChange={(e) =>
-              onChange({ minPrice: e.target.value ? Number(e.target.value) : undefined })
+            onChange={(event) =>
+              onChange({ minPrice: event.target.value ? Number(event.target.value) : undefined })
             }
-            className="h-8"
+            className="h-11 rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8"
           />
-          <span className="text-muted-foreground text-xs">–</span>
+          <span className="text-xs text-muted-foreground">to</span>
           <Input
             type="number"
             min="0"
             step="0.01"
             placeholder="Max"
             value={filters.maxPrice ?? ''}
-            onChange={(e) =>
-              onChange({ maxPrice: e.target.value ? Number(e.target.value) : undefined })
+            onChange={(event) =>
+              onChange({ maxPrice: event.target.value ? Number(event.target.value) : undefined })
             }
-            className="h-8"
+            className="h-11 rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8"
           />
         </div>
       </div>
 
-      {/* Sort */}
       <div className="space-y-1.5">
-        <Label className="text-xs text-muted-foreground">Sort By</Label>
+        <Label className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          Sort by
+        </Label>
         <Select
           value={filters.sort ?? 'relevance'}
-          onValueChange={(v) =>
-            onChange({ sort: v === 'relevance' ? undefined : (v ?? undefined) })
+          onValueChange={(value) =>
+            onChange({ sort: value === 'relevance' ? undefined : (value ?? undefined) })
           }
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="h-11 w-full rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8">
             <SelectValue placeholder="Relevance">
               {
                 {
                   relevance: 'Relevance',
                   'price-asc': 'Price: Low to High',
                   'price-desc': 'Price: High to Low',
-                  name: 'Name: A–Z',
+                  name: 'Name: A-Z',
                 }[filters.sort ?? 'relevance']
               }
             </SelectValue>
@@ -180,18 +188,17 @@ export function SearchFilters({ filters, onChange, onReset }: SearchFiltersProps
             <SelectItem value="relevance">Relevance</SelectItem>
             <SelectItem value="price-asc">Price: Low to High</SelectItem>
             <SelectItem value="price-desc">Price: High to Low</SelectItem>
-            <SelectItem value="name">Name: A–Z</SelectItem>
+            <SelectItem value="name">Name: A-Z</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
-      {/* Reset */}
-      {hasFilters && (
-        <Button variant="ghost" size="sm" className="w-full" onClick={onReset}>
-          <X className="size-3.5 mr-1.5" />
-          Clear Filters
+      {hasFilters ? (
+        <Button variant="ghost" size="sm" className="w-full rounded-[1rem]" onClick={onReset}>
+          <X className="mr-1.5 size-3.5" />
+          Clear filters
         </Button>
-      )}
+      ) : null}
     </div>
   );
 }

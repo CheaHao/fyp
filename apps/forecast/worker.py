@@ -19,8 +19,8 @@ or by the NestJS cron scheduler (FORECAST_CRON env var, default: weekly Sunday 2
 Model selection strategy per tier:
     rich     (>= 90 pts)  -> Prophet (primary) + ETS (baseline)  = 6 rows/product
     moderate (>= 20 pts)  -> Prophet (primary) + ETS (baseline)  = 6 rows/product
-    sparse   (>= 10 pts)  -> ETS only                            = 3 rows/product
-    insufficient (< 10)   -> skipped
+    sparse   (>= 2 pts)   -> ETS only                            = 3 rows/product
+    insufficient (< 2)    -> skipped
 
 If Prophet fails for a product, ETS still runs as a fallback. A product is
 only counted as "failed" if both models error out and zero rows are produced.

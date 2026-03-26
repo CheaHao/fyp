@@ -93,8 +93,8 @@ def classify_tier(n: int) -> str:
     Mapping (thresholds defined in config.py):
         >= 90 days  → "rich"         (Prophet + ETS)
         >= 20 days  → "moderate"     (Prophet + ETS)
-        >= 10 days  → "sparse"       (ETS only)
-        <  10 days  → "insufficient" (skipped)
+        >= 2 days   → "sparse"       (ETS only)
+        <  2 days   → "insufficient" (skipped)
     """
     if n >= TIER_RICH:
         return TIER_RICH_LABEL

@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { MapPin, List, Map as MapIcon, ChevronRight, Clock, Navigation } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { ChevronRight, Clock, List, Map as MapIcon, MapPin, Navigation } from 'lucide-react';
+
+import { ConsumerPageHeader, ConsumerSection } from '@/components/consumer/page-header';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Select,
   SelectContent,
@@ -15,33 +16,35 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useStores } from '@/hooks/use-retailers';
-import { useSupermarkets } from '@/hooks/use-retailers';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useStores, useSupermarkets } from '@/hooks/use-retailers';
+import { formatNumber } from '@/lib/utils';
 
-const StoreMap = dynamic(() => import('@/components/consumer/store-map').then((m) => m.StoreMap), {
+const StoreMap = dynamic(() => import('@/components/consumer/store-map').then((mod) => mod.StoreMap), {
   ssr: false,
-  loading: () => <Skeleton className="h-100 w-full rounded-lg" />,
+  loading: () => <Skeleton className="h-[34rem] w-full rounded-[1.75rem]" />,
 });
 
 export default function StoresPage() {
-  const [supermarketId, setSupermarketId] = useState('');
+  const [supermarketId, setSupermarketId] = useState('all');
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [view, setView] = useState<'map' | 'list'>('map');
 
   const { data: supermarketsData } = useSupermarkets({ limit: 100 });
   const { data: storesData, isLoading } = useStores({
     limit: 200,
-    supermarketId: supermarketId || undefined,
+    supermarketId: supermarketId === 'all' ? undefined : supermarketId,
   });
 
   const supermarkets = supermarketsData?.data ?? [];
   const stores = storesData?.data ?? [];
+  const mappedStores = stores.filter((store) => store.lat != null && store.lon != null).length;
 
-  const supermarketNames = useMemo(() => {
-    const map = new Map<string, string>();
-    supermarkets.forEach((s) => map.set(s.supermarketId, s.name));
-    return map;
-  }, [supermarkets]);
+  const supermarketNames = new Map(
+    supermarkets.map((supermarket) => [supermarket.supermarketId, supermarket.name]),
+  );
+
+  const selectedStore = stores.find((store) => store.storeId === selectedStoreId);
 
   const handleMarkerClick = useCallback((storeId: string) => {
     setSelectedStoreId(storeId);
@@ -49,147 +52,167 @@ export default function StoresPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Store Locator</h1>
-          <p className="text-muted-foreground text-sm md:text-base mt-1">Find stores near you</p>
+      <ConsumerPageHeader
+        badge="Store map"
+        title="Explore your retail network visually"
+        description="The store experience now feels more map-first and polished, while still letting you switch to a cleaner list when you want quick scanning."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant={view === 'map' ? 'default' : 'outline'} size="lg" onClick={() => setView('map')}>
+              <MapIcon className="size-4" />
+              Map
+            </Button>
+            <Button variant={view === 'list' ? 'default' : 'outline'} size="lg" onClick={() => setView('list')}>
+              <List className="size-4" />
+              List
+            </Button>
+          </div>
+        }
+        stats={[
+          {
+            label: 'Stores',
+            value: formatNumber(stores.length),
+            hint: 'Locations returned for the current supermarket filter.',
+            icon: MapPin,
+            tone: 'primary',
+          },
+          {
+            label: 'Chains',
+            value: formatNumber(supermarkets.length),
+            hint: 'Retail groups currently available in the selector.',
+            icon: Navigation,
+            tone: 'sky',
+          },
+          {
+            label: 'Mapped stores',
+            value: formatNumber(mappedStores),
+            hint: 'Locations ready to render directly on the map.',
+            icon: MapIcon,
+            tone: 'mint',
+          },
+        ]}
+      >
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-xl text-sm leading-6 text-muted-foreground">
+            Filter by supermarket to focus on one chain or keep everything visible for a broader
+            location sweep.
+          </div>
+          <Select value={supermarketId} onValueChange={setSupermarketId}>
+            <SelectTrigger className="w-full rounded-[1.2rem] border-white/70 bg-white/88 shadow-sm sm:w-72">
+              <SelectValue placeholder="All supermarkets" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All supermarkets</SelectItem>
+              {supermarkets.map((supermarket) => (
+                <SelectItem key={supermarket.supermarketId} value={supermarket.supermarketId}>
+                  {supermarket.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant={view === 'map' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setView('map')}
-          >
-            <MapIcon className="size-4 mr-1" />
-            Map
-          </Button>
-          <Button
-            variant={view === 'list' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setView('list')}
-          >
-            <List className="size-4 mr-1" />
-            List
-          </Button>
-        </div>
-      </div>
+      </ConsumerPageHeader>
 
-      {/* Filters */}
-      <div className="flex items-center gap-3">
-        <Select value={supermarketId} onValueChange={setSupermarketId}>
-          <SelectTrigger className="w-55">
-            <SelectValue placeholder="All Supermarkets" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All Supermarkets</SelectItem>
-            {supermarkets.map((s) => (
-              <SelectItem key={s.supermarketId} value={s.supermarketId}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <span className="text-sm text-muted-foreground">
-          {stores.length} store{stores.length !== 1 ? 's' : ''}
-        </span>
-      </div>
+      <ConsumerSection
+        title={view === 'map' ? 'Map view' : 'Store list'}
+        description={
+          view === 'map'
+            ? 'Browse geographic coverage and tap a marker to inspect the selected store.'
+            : 'Scan locations in a more compact list format.'
+        }
+      >
+        {isLoading ? (
+          <Skeleton className="h-[34rem] w-full rounded-[1.75rem]" />
+        ) : view === 'map' ? (
+          <div className="space-y-4">
+            <StoreMap
+              stores={stores}
+              selectedStoreId={selectedStoreId}
+              onMarkerClick={handleMarkerClick}
+            />
 
-      {isLoading ? (
-        <Skeleton className="h-100 w-full rounded-lg" />
-      ) : view === 'map' ? (
-        <div className="space-y-4">
-          <StoreMap
-            stores={stores}
-            selectedStoreId={selectedStoreId}
-            onMarkerClick={handleMarkerClick}
-          />
-
-          {/* Selected store detail */}
-          {selectedStoreId &&
-            (() => {
-              const store = stores.find((s) => s.storeId === selectedStoreId);
-              if (!store) return null;
-              return (
-                <Card className="border-primary/30 rounded-2xl shadow-sm">
+            {selectedStore ? (
+              <Card className="rounded-[1.5rem] border-primary/20 bg-primary/6 shadow-sm">
+                <CardContent className="py-5">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-semibold">{selectedStore.name}</h3>
+                        <Badge variant="outline" className="rounded-full text-[10px] uppercase">
+                          {supermarketNames.get(selectedStore.supermarketId) ?? 'Unknown'}
+                        </Badge>
+                      </div>
+                      {selectedStore.address ? (
+                        <p className="text-sm leading-6 text-muted-foreground">
+                          {selectedStore.address}
+                        </p>
+                      ) : null}
+                      {selectedStore.openingHours ? (
+                        <p className="flex items-center gap-1 text-sm text-muted-foreground">
+                          <Clock className="size-3.5" />
+                          {selectedStore.openingHours}
+                        </p>
+                      ) : null}
+                    </div>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/stores/${selectedStore.storeId}`}>
+                        View store
+                        <ChevronRight className="size-3.5" />
+                      </Link>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
+          </div>
+        ) : stores.length === 0 ? (
+          <div className="rounded-[1.75rem] border border-dashed border-primary/20 bg-primary/6 px-6 py-16 text-center">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-white/80 shadow-sm dark:bg-white/10">
+              <MapPin className="size-7 text-muted-foreground/70" />
+            </div>
+            <p className="mt-5 text-lg font-semibold">No stores found</p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Try a different supermarket filter or switch back to the full network.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {stores.map((store) => (
+              <Link key={store.storeId} href={`/stores/${store.storeId}`}>
+                <Card className="rounded-[1.5rem] border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.6))] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/6">
                   <CardContent className="py-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-medium">{store.name}</h3>
-                          <Badge variant="outline" className="text-[10px]">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-semibold">{store.name}</h3>
+                          <Badge variant="outline" className="rounded-full text-[10px] uppercase">
                             {supermarketNames.get(store.supermarketId) ?? 'Unknown'}
                           </Badge>
                         </div>
-                        {store.address && (
-                          <p className="text-sm text-muted-foreground mt-1">{store.address}</p>
-                        )}
-                        {store.openingHours && (
-                          <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                            <Clock className="size-3" />
+                        {store.address ? (
+                          <p className="text-sm leading-6 text-muted-foreground">{store.address}</p>
+                        ) : null}
+                        {store.openingHours ? (
+                          <p className="flex items-center gap-1 text-sm text-muted-foreground">
+                            <Clock className="size-3.5" />
                             {store.openingHours}
                           </p>
-                        )}
+                        ) : null}
                       </div>
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={`/stores/${store.storeId}`}>
-                          View
-                          <ChevronRight className="size-3 ml-1" />
-                        </Link>
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })()}
-        </div>
-      ) : (
-        /* List view */
-        <div className="space-y-2">
-          {stores.length === 0 ? (
-            <div className="text-center py-20">
-              <div className="flex items-center justify-center size-16 rounded-full bg-muted mx-auto">
-                <MapPin className="size-7 text-muted-foreground/60" />
-              </div>
-              <p className="mt-4 font-medium text-foreground">No stores found</p>
-              <p className="mt-1 text-sm text-muted-foreground">Try changing your filter.</p>
-            </div>
-          ) : (
-            stores.map((store) => (
-              <Link key={store.storeId} href={`/stores/${store.storeId}`}>
-                <Card className="hover:border-primary/40 hover:shadow-md transition-all cursor-pointer rounded-xl">
-                  <CardContent className="py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-medium truncate">{store.name}</h3>
-                        <Badge variant="outline" className="text-[10px] shrink-0">
-                          {supermarketNames.get(store.supermarketId) ?? 'Unknown'}
-                        </Badge>
+                        {store.lat != null && store.lon != null ? (
+                          <Navigation className="size-4 text-muted-foreground" />
+                        ) : null}
+                        <ChevronRight className="size-4 text-muted-foreground" />
                       </div>
-                      {store.address && (
-                        <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                          {store.address}
-                        </p>
-                      )}
-                      {store.openingHours && (
-                        <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-                          <Clock className="size-3" />
-                          {store.openingHours}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {store.lat != null && store.lon != null && (
-                        <Navigation className="size-3.5 text-muted-foreground" />
-                      )}
-                      <ChevronRight className="size-4 text-muted-foreground" />
                     </div>
                   </CardContent>
                 </Card>
               </Link>
-            ))
-          )}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </ConsumerSection>
     </div>
   );
 }

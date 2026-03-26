@@ -2,18 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Plus, Bell, BellOff, Trash2 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
+import { Bell, BellOff, Plus, Sparkles, Trash2 } from 'lucide-react';
+
+import { AlertForm } from '@/components/consumer/alert-form';
+import { ConsumerPageHeader, ConsumerSection } from '@/components/consumer/page-header';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,13 +17,24 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   useAlertRules,
   useCreateAlertRule,
-  useUpdateAlertRule,
   useDeleteAlertRule,
+  useUpdateAlertRule,
 } from '@/hooks/use-alerts';
-import { AlertForm } from '@/components/consumer/alert-form';
+import { formatNumber, formatPrice } from '@/lib/utils';
 import type { CreateAlertRuleInput } from '@/types';
 
 export default function AlertsPage() {
@@ -45,6 +48,8 @@ export default function AlertsPage() {
   const rules = data?.data ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / 20);
+  const active = rules.filter((rule) => rule.isActive).length;
+  const triggered = rules.filter((rule) => rule.lastTriggeredAt).length;
 
   const toggleActive = (ruleId: string, isActive: boolean) => {
     updateAlert.mutate({ id: ruleId, data: { isActive: !isActive } });
@@ -52,155 +57,199 @@ export default function AlertsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Price Alerts</h1>
-          <p className="text-muted-foreground text-sm md:text-base mt-1">
-            Get notified when prices change
-          </p>
+      <ConsumerPageHeader
+        badge="Price alerts"
+        title="Keep a polished watchlist"
+        description="Alerts are now easier to scan and manage. Review active rules, pause them when your basket changes, and jump into detail pages from a cleaner watchlist."
+        actions={
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <DialogTrigger asChild>
+              <Button size="lg">
+                <Plus className="size-4" />
+                New alert
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Create price alert</DialogTitle>
+              </DialogHeader>
+              <AlertForm
+                mode="create"
+                isPending={createAlert.isPending}
+                onSubmit={(formData) =>
+                  createAlert.mutate(formData as CreateAlertRuleInput, {
+                    onSuccess: () => setCreateOpen(false),
+                  })
+                }
+                onCancel={() => setCreateOpen(false)}
+              />
+            </DialogContent>
+          </Dialog>
+        }
+        stats={[
+          {
+            label: 'Total alerts',
+            value: formatNumber(total),
+            hint: 'Every watch rule currently saved in your account.',
+            icon: Bell,
+            tone: 'primary',
+          },
+          {
+            label: 'Active now',
+            value: formatNumber(active),
+            hint: 'Rules that will trigger when pricing matches your condition.',
+            icon: Sparkles,
+            tone: 'mint',
+          },
+          {
+            label: 'Recently triggered',
+            value: formatNumber(triggered),
+            hint: 'Rules with at least one trigger on record.',
+            icon: BellOff,
+            tone: 'amber',
+          },
+        ]}
+      >
+        <div className="rounded-[1.5rem] border border-white/70 bg-white/72 p-4 text-sm leading-6 text-muted-foreground dark:border-white/10 dark:bg-white/6">
+          Set lower targets for staples you can wait on, and use higher-threshold alerts only for
+          products where sudden price increases matter to your weekly budget.
         </div>
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <Plus className="size-4 mr-1.5" />
-              New Alert
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Create Price Alert</DialogTitle>
-            </DialogHeader>
-            <AlertForm
-              mode="create"
-              isPending={createAlert.isPending}
-              onSubmit={(data) =>
-                createAlert.mutate(data as CreateAlertRuleInput, {
-                  onSuccess: () => setCreateOpen(false),
-                })
-              }
-              onCancel={() => setCreateOpen(false)}
-            />
-          </DialogContent>
-        </Dialog>
-      </div>
+      </ConsumerPageHeader>
 
-      {isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-lg" />
-          ))}
-        </div>
-      ) : rules.length === 0 ? (
-        <div className="text-center py-20">
-          <div className="flex items-center justify-center size-16 rounded-full bg-muted mx-auto">
-            <Bell className="size-7 text-muted-foreground/60" />
+      <ConsumerSection
+        title="Your watchlist"
+        description="A more visual overview of every product you’re tracking."
+      >
+        {isLoading ? (
+          <div className="space-y-3">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <Skeleton key={index} className="h-28 rounded-[1.5rem]" />
+            ))}
           </div>
-          <p className="mt-4 font-medium text-foreground">No alerts yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Set up price alerts to track your favourite products.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {rules.map((rule) => (
-            <Card
-              key={rule.alertRuleId}
-              className="group rounded-2xl shadow-sm hover:shadow-md transition-all"
-            >
-              <CardContent className="py-4">
-                <div className="flex items-center justify-between">
-                  <Link href={`/alerts/${rule.alertRuleId}`} className="flex-1 min-w-0">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium truncate">
-                          {rule.productName ?? 'Unknown product'}
-                        </p>
+        ) : rules.length === 0 ? (
+          <div className="rounded-[1.75rem] border border-dashed border-primary/20 bg-primary/6 px-6 py-16 text-center">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-white/80 shadow-sm dark:bg-white/10">
+              <Bell className="size-7 text-muted-foreground/70" />
+            </div>
+            <p className="mt-5 text-lg font-semibold">No alerts yet</p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Add a watch rule to be notified when an important product price moves.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {rules.map((rule) => (
+              <Card
+                key={rule.alertRuleId}
+                className="group rounded-[1.6rem] border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.6))] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/6"
+              >
+                <CardContent className="py-5">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <Link href={`/alerts/${rule.alertRuleId}`} className="min-w-0 flex-1 space-y-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-base font-semibold">{rule.productName ?? 'Unknown product'}</p>
                         <Badge
                           variant={rule.isActive ? 'default' : 'secondary'}
-                          className="text-[10px]"
+                          className="rounded-full text-[10px] uppercase"
                         >
                           {rule.isActive ? 'Active' : 'Paused'}
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Alert when price {rule.direction === 'BELOW' ? 'drops below' : 'goes above'}{' '}
-                        <span className="font-medium">RM{Number(rule.targetPrice).toFixed(2)}</span>
-                        {rule.lastTriggeredAt && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-[1rem] bg-muted/45 px-3 py-2">
+                          <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                            Target
+                          </p>
+                          <p className="mt-1 text-sm font-medium">
+                            {rule.direction === 'BELOW' ? 'Below' : 'Above'}{' '}
+                            {formatPrice(Number(rule.targetPrice))}
+                          </p>
+                        </div>
+                        <div className="rounded-[1rem] bg-muted/45 px-3 py-2">
+                          <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                            Last trigger
+                          </p>
+                          <p className="mt-1 text-sm font-medium">
+                            {rule.lastTriggeredAt
+                              ? new Date(rule.lastTriggeredAt).toLocaleDateString('en-MY')
+                              : 'Not triggered yet'}
+                          </p>
+                        </div>
+                      </div>
+                    </Link>
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => toggleActive(rule.alertRuleId, rule.isActive)}
+                        disabled={updateAlert.isPending}
+                      >
+                        {rule.isActive ? (
                           <>
-                            {' · '}
-                            Last triggered{' '}
-                            {new Date(rule.lastTriggeredAt).toLocaleDateString('en-MY')}
+                            <BellOff className="size-3.5" />
+                            Pause
+                          </>
+                        ) : (
+                          <>
+                            <Bell className="size-3.5" />
+                            Resume
                           </>
                         )}
-                      </p>
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="icon-sm" className="rounded-full">
+                            <Trash2 className="size-3.5 text-destructive" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete alert?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently remove this price alert.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => deleteAlert.mutate(rule.alertRuleId)}>
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </div>
-                  </Link>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                      onClick={() => toggleActive(rule.alertRuleId, rule.isActive)}
-                      disabled={updateAlert.isPending}
-                    >
-                      {rule.isActive ? (
-                        <BellOff className="size-4 text-muted-foreground" />
-                      ) : (
-                        <Bell className="size-4 text-muted-foreground" />
-                      )}
-                    </Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="size-8">
-                          <Trash2 className="size-3.5 text-destructive" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Delete alert?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            This will permanently remove this price alert.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => deleteAlert.mutate(rule.alertRuleId)}>
-                            Delete
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            ))}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 pt-4">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                Previous
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                Page {page} of {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage(page + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+            {totalPages > 1 ? (
+              <div className="flex items-center justify-center gap-2 pt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage(page - 1)}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {page} of {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        )}
+      </ConsumerSection>
     </div>
   );
 }
