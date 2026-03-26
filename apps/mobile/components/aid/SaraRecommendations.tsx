@@ -64,9 +64,16 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
       const cartName = `SARA Basket ${now.toLocaleDateString('en-MY', { day: '2-digit', month: 'short', year: 'numeric' })}`;
       const cart = await createCart.mutateAsync({ name: cartName });
       for (const product of products) {
-        await addCartItem.mutateAsync({ cartId: cart.cartId, productId: product.productId, quantity: 1 });
+        await addCartItem.mutateAsync({
+          cartId: cart.cartId,
+          productId: product.productId,
+          quantity: 1,
+        });
       }
-      Alert.alert('Cart created', `"${cartName}" with ${products.length} items has been added to your carts.`);
+      Alert.alert(
+        'Cart created',
+        `"${cartName}" with ${products.length} items has been added to your carts.`,
+      );
     } catch (err) {
       Alert.alert('Error', 'Failed to create cart. Please try again.');
       if (__DEV__) console.error('[SaraRecommendations] add to cart error:', err);
@@ -204,8 +211,8 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
         <View className="items-center py-8 mt-4">
           <ShoppingBag size={36} color={theme.colors.textTertiary} />
           <Text className="text-[14px] leading-[19px] text-gray-400 dark:text-gray-500 mt-3 text-center px-6">
-            Set your budget, cooking style, supermarket, dietary needs, and priority — then tap
-            "Get Recommendations"
+            Set your budget, cooking style, supermarket, dietary needs, and priority — then tap "Get
+            Recommendations"
           </Text>
         </View>
       )}

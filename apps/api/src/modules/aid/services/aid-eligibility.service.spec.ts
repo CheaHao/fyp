@@ -158,9 +158,9 @@ describe('AidEligibilityService', () => {
       productsService.findById.mockResolvedValue({} as any);
       productEligibilityRepo.findByProgramAndProduct.mockResolvedValue(mockProductEligibility);
 
-      await expect(
-        service.createProductEligibility(programId, { productId }),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.createProductEligibility(programId, { productId })).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('should invalidate cache on create', async () => {
@@ -220,11 +220,9 @@ describe('AidEligibilityService', () => {
         eligible: false,
       });
 
-      const result = await service.updateProductEligibility(
-        programId,
-        productEligibilityId,
-        { eligible: false },
-      );
+      const result = await service.updateProductEligibility(programId, productEligibilityId, {
+        eligible: false,
+      });
 
       expect(result.eligible).toBe(false);
     });
@@ -316,9 +314,7 @@ describe('AidEligibilityService', () => {
     it('should query and cache when no cache', async () => {
       programsService.getOrThrow.mockResolvedValue(mockProgram);
       redis.get.mockResolvedValue(null);
-      supermarketEligibilityRepo.findByProgramId.mockResolvedValue([
-        mockSupermarketEligibility,
-      ]);
+      supermarketEligibilityRepo.findByProgramId.mockResolvedValue([mockSupermarketEligibility]);
 
       const result = await service.findSupermarketEligibility(programId);
 

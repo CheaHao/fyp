@@ -111,11 +111,9 @@ describe('AidEligibilityController', () => {
       const updated = { ...mockProductEligibility, eligible: false };
       service.updateProductEligibility.mockResolvedValue(updated);
 
-      const result = await controller.updateProductEligibility(
-        programId,
-        productEligibilityId,
-        { eligible: false },
-      );
+      const result = await controller.updateProductEligibility(programId, productEligibilityId, {
+        eligible: false,
+      });
 
       expect(result.eligible).toBe(false);
     });

@@ -476,9 +476,7 @@ export class SaraRecommendationService {
         : '';
 
     const supermarketFilter =
-      supermarketId === 'all'
-        ? ''
-        : `AND pl.supermarket_id = '${supermarketId}'`;
+      supermarketId === 'all' ? '' : `AND pl.supermarket_id = '${supermarketId}'`;
 
     const result = await this.db.execute<ProductCandidateRow>(
       sql.raw(`
@@ -576,9 +574,7 @@ export class SaraRecommendationService {
     if (categoryIds.length === 0) return [];
     const catIds = categoryIds.map((id) => `'${id}'`).join(',');
     const supermarketFilter =
-      supermarketId === 'all'
-        ? ''
-        : `AND pl.supermarket_id = '${supermarketId}'`;
+      supermarketId === 'all' ? '' : `AND pl.supermarket_id = '${supermarketId}'`;
 
     const result = await this.db.execute<CheapestInCategoryRow>(
       sql.raw(`

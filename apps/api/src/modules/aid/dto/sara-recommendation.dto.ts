@@ -1,4 +1,17 @@
-import { IsNotEmpty, IsString, IsNumber, IsArray, IsEnum, IsIn, IsOptional, Min, Validate, ValidatorConstraint, ValidatorConstraintInterface, ValidationArguments } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsNumber,
+  IsArray,
+  IsEnum,
+  IsIn,
+  IsOptional,
+  Min,
+  Validate,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
+  ValidationArguments,
+} from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { CookingStyle, DietaryTag, RecommendationPriority } from '@valuetrack/shared-types';
 
@@ -41,7 +54,7 @@ export class SaraBasketRecommendationDto {
 
   @IsArray()
   @IsString({ each: true })
-  @Transform(({ value }) => (value ?? []))
+  @Transform(({ value }) => value ?? [])
   @IsOptional()
   categoryIds?: string[];
 }

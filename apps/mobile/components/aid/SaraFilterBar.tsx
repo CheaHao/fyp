@@ -1,13 +1,16 @@
 import React, { useCallback, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { ChevronDown, RotateCcw, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import type {
-  DietaryTag,
-  RecommendationPriority,
-  SaraBasketFilters,
-  Category,
-} from '@/types';
+import type { DietaryTag, RecommendationPriority, SaraBasketFilters, Category } from '@/types';
 
 // ─── Options ────────────────────────────────────────────────────────────────
 
@@ -40,7 +43,9 @@ interface SaraFilterBarProps {
 function SectionLabel({ label, filled }: { label: string; filled: boolean }) {
   return (
     <View className="flex-row items-center gap-1 mb-2">
-      <View className={`w-2 h-2 rounded-full ${filled ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-slate-600'}`} />
+      <View
+        className={`w-2 h-2 rounded-full ${filled ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-slate-600'}`}
+      />
       <Text className="text-[13px] leading-[18px] font-semibold text-gray-700 dark:text-gray-300">
         {label}
       </Text>
@@ -193,9 +198,7 @@ export function SaraFilterBar({
 
   const toggleDietary = (tag: DietaryTag) => {
     const current = filters.dietaryTags ?? [];
-    const next = current.includes(tag)
-      ? current.filter((t) => t !== tag)
-      : [...current, tag];
+    const next = current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag];
     onFiltersChange({ ...filters, dietaryTags: next });
   };
 
@@ -220,7 +223,8 @@ export function SaraFilterBar({
   const supermarketLabel =
     filters.supermarketId === 'all'
       ? 'All Supermarkets'
-      : supermarkets.find((s) => s.supermarketId === filters.supermarketId)?.name ?? 'Select supermarket';
+      : (supermarkets.find((s) => s.supermarketId === filters.supermarketId)?.name ??
+        'Select supermarket');
 
   return (
     <>
@@ -241,7 +245,10 @@ export function SaraFilterBar({
         </View>
 
         {/* 1. Budget */}
-        <SectionLabel label="Budget (total basket)" filled={filters.budget != null && filters.budget > 0} />
+        <SectionLabel
+          label="Budget (total basket)"
+          filled={filters.budget != null && filters.budget > 0}
+        />
         <View className="flex-row flex-wrap mb-1">
           {BUDGET_PRESETS.map((amount) => (
             <Chip
@@ -376,16 +383,12 @@ export function SaraFilterBar({
         >
           <View
             className={`py-3 rounded-xl items-center ${
-              allFilled && !isPending
-                ? 'bg-primary-500'
-                : 'bg-gray-200 dark:bg-slate-700'
+              allFilled && !isPending ? 'bg-primary-500' : 'bg-gray-200 dark:bg-slate-700'
             }`}
           >
             <Text
               className={`text-[15px] font-semibold ${
-                allFilled && !isPending
-                  ? 'text-white'
-                  : 'text-gray-400 dark:text-gray-500'
+                allFilled && !isPending ? 'text-white' : 'text-gray-400 dark:text-gray-500'
               }`}
             >
               {isPending ? 'Finding best products…' : 'Get Recommendations'}
@@ -456,9 +459,7 @@ export function SaraFilterBar({
             </View>
           ) : null}
           {categories.length > 0 && (filters.categoryIds?.length ?? 0) > 0 ? (
-            <Pressable
-              onPress={() => onFiltersChange({ ...filters, categoryIds: [] })}
-            >
+            <Pressable onPress={() => onFiltersChange({ ...filters, categoryIds: [] })}>
               <View className="px-5 py-3 border-t border-gray-200 dark:border-slate-700">
                 <Text className="text-[14px] text-red-500 font-medium text-center">
                   Clear selection (use all)
