@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { NewJobRun } from '@modules/jobs/interfaces';
 import { StopRequestedError } from './errors/stop-requested.error';
 
@@ -33,13 +33,27 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
   /** Map of BullMQ job ID → job_runs record ID for lifecycle tracking */
   private readonly runIdMap = new Map<string, string>();
 
+  private _currentJobRunId?: string;
+
   // JobsService persists lifecycle events to the application's job-run tables,
   // giving operators durable visibility beyond transient worker logs.
   constructor(
     protected readonly jobsService: JobsService,
     protected readonly jobStopRequestsService: JobStopRequestsService,
+    protected readonly jobLoggerService: JobLoggerService,
   ) {
     super();
+  }
+
+  protected async logToJob(level: string, message: string): Promise<void> {
+    const jobRunId = this.currentJobRunId;
+    if (jobRunId) {
+      await this.jobLoggerService.log(jobRunId, level, message);
+    }
+  }
+
+  protected get currentJobRunId(): string | undefined {
+    return this._currentJobRunId;
   }
 
   // ─── Lifecycle Hooks ────────────────────────────────────────────────────
@@ -48,42 +62,43 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
   // actually starts processing the BullMQ job.
   @OnWorkerEvent('active')
   async onActive(job: Job): Promise<void> {
-    // Log immediately at activation time so operators can correlate worker
-    // activity with BullMQ retries and queue state changes.
     this.logger.log(`Job active: ${job.id} [${job.name}] attempt #${job.attemptsMade + 1}`);
 
     try {
       // ── Stale-run recovery ───────────────────────────────────────────
-      // Mark any previous 'running' rows on this queue as 'stopped'.
-      // This handles the case where the worker crashed or restarted after
-      // onActive created a 'running' record but before onCompleted/onFailed
-      // could update it. Without this, those rows stay 'running' forever.
       await this.jobsService.stopStaleRuns(job.queueName);
 
-      // Capture the normalized metadata needed to create a `job_runs` record as
-      // soon as BullMQ starts processing the job.
-      const runData: NewJobRun = {
-        // Persist the BullMQ job name so dashboards can distinguish scheduled
-        // jobs, manual triggers, and processor-specific operations.
-        jobName: job.name,
-        jobType: this.getJobType(),
-        // Jobs may be created manually or by schedulers; default to scheduled
-        // when the payload does not say otherwise.
-        triggerType: (job.data?.triggerType as string) ?? 'scheduled',
-        queueName: job.queueName,
-        // BullMQ tracks attempts starting from zero, so we convert to the
-        // human-friendly attempt number used in logs and reporting.
-        attemptNumber: job.attemptsMade + 1,
-        status: 'running',
-        startedAt: new Date(),
-        // Some jobs are user-triggered while others are system-triggered.
-        userId: (job.data?.userId as string) ?? null,
-      };
+      // If the controller pre-created a job_runs record (status=pending),
+      // just transition it to running. Otherwise create a new one (fallback
+      // for scheduled jobs or external triggers).
+      const preCreatedRunId = job.data?.jobRunId as string | undefined;
 
-      const run = await this.jobsService.createRun(runData);
-      // Cache the created run id so later lifecycle hooks can update the same
-      // database row on completion or failure.
-      this.runIdMap.set(job.id!, run.jobRunId);
+      if (preCreatedRunId) {
+        await this.jobsService.startRun(preCreatedRunId, job.id);
+        this.runIdMap.set(job.id!, preCreatedRunId);
+      } else {
+        const runData: NewJobRun = {
+          jobName: job.name,
+          jobType: this.getJobType(),
+          triggerType: (job.data?.triggerType as string) ?? 'scheduled',
+          queueName: job.queueName,
+          attemptNumber: job.attemptsMade + 1,
+          status: 'running',
+          startedAt: new Date(),
+          bullmqJobId: job.id ?? null,
+          userId: (job.data?.userId as string) ?? null,
+        };
+
+        const run = await this.jobsService.createRun(runData);
+        this.runIdMap.set(job.id!, run.jobRunId);
+      }
+
+      this._currentJobRunId = preCreatedRunId || this.runIdMap.get(job.id!);
+      await this.jobLoggerService.log(
+        this._currentJobRunId!,
+        'info',
+        `Job ${job.name} started (attempt #${job.attemptsMade + 1})`,
+      );
     } catch (error) {
       this.logger.error(`Failed to create job_runs record for job ${job.id}`, error);
     }
@@ -100,6 +115,12 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
     const runId = this.runIdMap.get(job.id!);
     if (runId) {
       try {
+        await this.jobLoggerService.log(
+          runId,
+          'info',
+          `Job completed successfully in ${durationMs}ms`,
+        );
+        await this.jobLoggerService.flush();
         // Mark the persisted job run as successful once BullMQ confirms the
         // terminal completed state.
         await this.jobsService.completeRun(runId, durationMs);
@@ -109,6 +130,7 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
       }
       // Remove the in-memory mapping once the lifecycle is fully resolved.
       this.runIdMap.delete(job.id!);
+      this._currentJobRunId = undefined;
     }
     // If no run id exists, the active hook likely failed earlier; the worker
     // still finishes the BullMQ job without throwing from bookkeeping code.
@@ -128,6 +150,8 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
     const runId = this.runIdMap.get(job.id!);
     if (runId) {
       try {
+        await this.jobLoggerService.log(runId, 'error', `Job failed: ${error.message}`);
+        await this.jobLoggerService.flush();
         if (error instanceof StopRequestedError) {
           await this.jobsService.stopRun(runId, durationMs, error.message);
         } else {
@@ -141,6 +165,7 @@ export abstract class BaseWorkerProcessor extends WorkerHost {
       }
       // Clear the mapping after the terminal failure state is recorded.
       this.runIdMap.delete(job.id!);
+      this._currentJobRunId = undefined;
     }
     // Missing run ids are tolerated here for the same reason as completion:
     // lifecycle persistence should never mask the real job failure.

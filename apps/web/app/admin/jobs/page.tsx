@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ColumnDef } from '@tanstack/react-table';
 import { format } from 'date-fns';
-import { Eye } from 'lucide-react';
+import { Eye, Square } from 'lucide-react';
 
 import { PageHeader } from '@/components/admin/page-header';
 import { DataTable } from '@/components/admin/data-table';
@@ -16,9 +16,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useJobs, useJob } from '@/hooks/use-jobs';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useJobs, useJob, useJobLogs, useStopJob } from '@/hooks/use-jobs';
 import { formatDuration } from '@/lib/utils';
+import { toast } from 'sonner';
 import type { JobRun } from '@/types';
 
 // Filter options matching the PostgreSQL job_status enum.
@@ -38,8 +39,11 @@ export default function JobsPage() {
   });
   const jobs = data?.data ?? [];
 
-  const { data: detailRes, isLoading: detailLoading, error: detailError } = useJob(detailId ?? '');
-  const detail = detailRes?.data;
+  const { data: detail, isLoading: detailLoading, error: detailError } = useJob(detailId ?? '');
+
+  const stopJob = useStopJob();
+  const isRunning = detail?.status === 'running' || detail?.status === 'pending';
+  const { data: logs } = useJobLogs(detailId ?? '', !!detailId);
 
   const columns: ColumnDef<JobRun>[] = [
     {
@@ -87,14 +91,31 @@ export default function JobsPage() {
     {
       id: 'actions',
       cell: ({ row }) => (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8"
-          onClick={() => setDetailId(row.original.jobRunId)}
-        >
-          <Eye className="size-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={() => setDetailId(row.original.jobRunId)}
+          >
+            <Eye className="size-4" />
+          </Button>
+          {(row.original.status === 'running' || row.original.status === 'pending') && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 text-red-600 hover:text-red-700"
+              onClick={() => {
+                stopJob.mutate(row.original.jobRunId, {
+                  onSuccess: () => toast.success('Stop requested'),
+                  onError: (err: any) => toast.error(err.message || 'Failed to stop job'),
+                });
+              }}
+            >
+              <Square className="size-4" />
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
@@ -124,7 +145,7 @@ export default function JobsPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All types</SelectItem>
-            <SelectItem value="scrape">scrape</SelectItem>
+            <SelectItem value="ingestion">ingestion</SelectItem>
             <SelectItem value="seed">seed</SelectItem>
             <SelectItem value="forecast">forecast</SelectItem>
             <SelectItem value="import">import</SelectItem>
@@ -142,16 +163,16 @@ export default function JobsPage() {
         onPageChange={(p) => setPage(p + 1)}
       />
 
-      {/* Job Detail Dialog */}
-      <Dialog open={!!detailId} onOpenChange={(open) => !open && setDetailId(null)}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Job Details</DialogTitle>
-          </DialogHeader>
+      {/* Job Detail Sheet */}
+      <Sheet open={!!detailId} onOpenChange={(open) => !open && setDetailId(null)}>
+        <SheetContent className="sm:max-w-lg overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>Job Details</SheetTitle>
+          </SheetHeader>
           {detailLoading ? (
             <p className="text-muted-foreground text-sm">Loading…</p>
           ) : detail ? (
-            <>
+            <div className="space-y-6 pt-4">
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 <dt className="text-muted-foreground">Job Name</dt>
                 <dd className="font-medium">{detail.jobName}</dd>
@@ -192,22 +213,80 @@ export default function JobsPage() {
                   </>
                 )}
               </dl>
+
+              {(detail.status === 'running' || detail.status === 'pending') && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => {
+                    stopJob.mutate(detail.jobRunId, {
+                      onSuccess: () => toast.success('Stop requested'),
+                      onError: (err) => toast.error(err.message || 'Failed to stop job'),
+                    });
+                  }}
+                  disabled={stopJob.isPending}
+                >
+                  <Square className="mr-2 size-4" />
+                  {stopJob.isPending ? 'Stopping…' : 'Stop Job'}
+                </Button>
+              )}
+
               {detail.errorStack && (
-                <div className="mt-4 space-y-1">
+                <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground">Error Stack</p>
-                  <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all">
+                  <pre className="max-h-48 overflow-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all">
                     {detail.errorStack}
                   </pre>
                 </div>
               )}
-            </>
+
+              {/* Job Logs */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-muted-foreground">Logs</p>
+                  {isRunning && (
+                    <span className="text-xs text-muted-foreground animate-pulse">
+                      Live updating…
+                    </span>
+                  )}
+                </div>
+                <div className="max-h-80 overflow-auto rounded-md border bg-muted/50 p-2 space-y-1">
+                  {logs && logs.length > 0 ? (
+                    logs.map((log) => (
+                      <div key={log.logId} className="flex gap-2 text-xs font-mono">
+                        <span className="shrink-0 text-muted-foreground">
+                          {format(new Date(log.timestamp), 'HH:mm:ss.SSS')}
+                        </span>
+                        <span
+                          className={`shrink-0 w-12 text-center rounded px-1 ${
+                            log.level === 'error'
+                              ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                              : log.level === 'warn'
+                                ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
+                                : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+                          }`}
+                        >
+                          {log.level}
+                        </span>
+                        <span className="break-all">{log.message}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-muted-foreground py-4 text-center">
+                      No logs available
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
           ) : (
             <p className="text-muted-foreground text-sm">
               {detailError ? detailError.message : 'Not found.'}
             </p>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

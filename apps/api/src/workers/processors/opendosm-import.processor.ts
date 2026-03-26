@@ -1,8 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { QueueName } from '@valuetrack/shared-types';
-import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { JobType, QueueName } from '@valuetrack/shared-types';
+import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { ImportsService } from '@modules/imports/services';
 import { BaseWorkerProcessor } from '../base-worker.processor';
 
@@ -19,9 +19,10 @@ export class OpendosmImportProcessor extends BaseWorkerProcessor {
   constructor(
     jobsService: JobsService,
     jobStopRequestsService: JobStopRequestsService,
+    jobLoggerService: JobLoggerService,
     private readonly importsService: ImportsService,
   ) {
-    super(jobsService, jobStopRequestsService);
+    super(jobsService, jobStopRequestsService, jobLoggerService);
   }
 
   /**
@@ -38,6 +39,6 @@ export class OpendosmImportProcessor extends BaseWorkerProcessor {
   // Used by the shared base processor when it writes job-run metadata.
   // This job type becomes the durable category stored in the job-runs table.
   protected getJobType(): string {
-    return 'opendosm_import';
+    return JobType.IMPORT;
   }
 }

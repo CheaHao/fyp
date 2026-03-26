@@ -133,11 +133,7 @@ export default function IngestionPage() {
     }
   }
 
-  const supermarketSelect = (
-    value: string,
-    onChange: (v: string) => void,
-    disabled = false,
-  ) => (
+  const supermarketSelect = (value: string, onChange: (v: string) => void, disabled = false) => (
     <Select value={value} onValueChange={(v) => onChange(v === 'all' ? '' : (v ?? ''))}>
       <SelectTrigger className="w-full" disabled={disabled}>
         <SelectValue placeholder="All Supermarkets" />
@@ -231,7 +227,9 @@ export default function IngestionPage() {
               <Database className="size-4" />
               Seed Products
             </CardTitle>
-            <CardDescription>Discover and seed new products from scraped data</CardDescription>
+            <CardDescription>
+              Runs automatically after scraping. Use manual trigger for one-off reseeds.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {supermarketSelect(seedSupermarket, setSeedSupermarket)}

@@ -1,11 +1,12 @@
 import { Controller, Post, Body, Get, NotFoundException, UseGuards } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { QueueName } from '@valuetrack/shared-types';
+import { QueueName, JobType, TriggerType } from '@valuetrack/shared-types';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
-import { JobStopRequestsService } from '@modules/jobs/services';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { TriggerIngestionDto, TriggerSeedDto } from '../dto';
 import { IngestionService, ProductSeedingService } from '../services';
 
@@ -32,6 +33,7 @@ export class IngestionController {
     private readonly ingestionService: IngestionService,
     private readonly productSeedingService: ProductSeedingService,
     private readonly jobStopRequestsService: JobStopRequestsService,
+    private readonly jobsService: JobsService,
     @InjectQueue(QueueName.INGESTION) private readonly ingestionQueue: Queue,
   ) {}
 
@@ -55,18 +57,33 @@ export class IngestionController {
    */
   @Post('trigger')
   @Roles('admin')
-  async triggerIngestion(@Body() dto: TriggerIngestionDto) {
+  async triggerIngestion(@Body() dto: TriggerIngestionDto, @CurrentUser('userId') userId: string) {
+    // Create a job_runs record at enqueue time so it's tracked even before the worker picks it up.
+    const run = await this.jobsService.createRun({
+      jobName: 'ingestion-manual',
+      jobType: JobType.INGESTION,
+      triggerType: TriggerType.MANUAL,
+      queueName: QueueName.INGESTION,
+      status: 'pending',
+      userId,
+    });
+
     // Enqueue the job into Redis. The worker container listens on this queue.
-    // 'ingestion-manual' is the job name — used for logging and job_runs tracking.
     const job = await this.ingestionQueue.add('ingestion-manual', {
       supermarketId: dto.supermarketId,
-      triggerType: 'manual',
+      triggerType: TriggerType.MANUAL,
+      userId,
+      jobRunId: run.jobRunId,
     });
+
+    // Back-fill the BullMQ job ID onto the pre-created record.
+    await this.jobsService.updateRunBullmqJobId(run.jobRunId, job.id!);
 
     // Return immediately — scraping happens asynchronously in the worker.
     return {
       message: 'Ingestion job queued',
       jobId: job.id,
+      jobRunId: run.jobRunId,
       supermarketId: dto.supermarketId ?? 'all',
     };
   }
@@ -105,20 +122,36 @@ export class IngestionController {
   }
 
   /**
-   * Trigger the one-time product seeding pipeline.
+   * Trigger the product seeding pipeline as an async BullMQ job.
    * Seeds baseline retailer as canonical products, then matches
    * remaining retailers against those products.
+   * Now runs automatically after scraping too — see IngestionProcessor.
    */
   @Post('seed')
   @Roles('admin')
-  async triggerSeed(@Body() dto: TriggerSeedDto) {
-    const adapterMap = this.ingestionService.getAdapterMap();
+  async triggerSeed(@Body() dto: TriggerSeedDto, @CurrentUser('userId') userId: string) {
+    const run = await this.jobsService.createRun({
+      jobName: 'seed-manual',
+      jobType: JobType.SEED,
+      triggerType: TriggerType.MANUAL,
+      queueName: QueueName.INGESTION,
+      status: 'pending',
+      userId,
+    });
 
-    const summaries = await this.productSeedingService.seedAll(
-      adapterMap,
-      dto.baselineSupermarketId,
-    );
+    const job = await this.ingestionQueue.add('seed-products', {
+      baselineSupermarketId: dto.baselineSupermarketId,
+      triggerType: TriggerType.MANUAL,
+      userId,
+      jobRunId: run.jobRunId,
+    });
 
-    return { message: 'Seeding complete', summaries };
+    await this.jobsService.updateRunBullmqJobId(run.jobRunId, job.id!);
+
+    return {
+      message: 'Seed job queued',
+      jobId: job.id,
+      jobRunId: run.jobRunId,
+    };
   }
 }

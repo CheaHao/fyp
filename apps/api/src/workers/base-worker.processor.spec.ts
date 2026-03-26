@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { BaseWorkerProcessor } from './base-worker.processor';
-import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { StopRequestedError } from './errors/stop-requested.error';
 
 // ─── Concrete test implementation ───────────────────────────────────────────
@@ -9,8 +9,12 @@ import { StopRequestedError } from './errors/stop-requested.error';
 class TestProcessor extends BaseWorkerProcessor {
   protected readonly logger = new Logger('TestProcessor');
 
-  constructor(jobsService: JobsService, jobStopRequestsService: JobStopRequestsService) {
-    super(jobsService, jobStopRequestsService);
+  constructor(
+    jobsService: JobsService,
+    jobStopRequestsService: JobStopRequestsService,
+    jobLoggerService: JobLoggerService,
+  ) {
+    super(jobsService, jobStopRequestsService, jobLoggerService);
   }
 
   protected getJobType(): string {
@@ -26,6 +30,7 @@ describe('BaseWorkerProcessor', () => {
   let processor: TestProcessor;
   let jobsService: jest.Mocked<JobsService>;
   let jobStopRequestsService: jest.Mocked<JobStopRequestsService>;
+  let jobLoggerService: jest.Mocked<JobLoggerService>;
 
   const jobRunId = '550e8400-e29b-41d4-a716-446655440001';
   const userId = '550e8400-e29b-41d4-a716-446655440002';
@@ -53,7 +58,13 @@ describe('BaseWorkerProcessor', () => {
       clearStopRequest: jest.fn().mockResolvedValue(undefined),
     } as any;
 
-    processor = new TestProcessor(jobsService, jobStopRequestsService);
+    jobLoggerService = {
+      log: jest.fn().mockResolvedValue(undefined),
+      flush: jest.fn().mockResolvedValue(undefined),
+      findByJobRunId: jest.fn().mockResolvedValue([]),
+    } as any;
+
+    processor = new TestProcessor(jobsService, jobStopRequestsService, jobLoggerService);
   });
 
   // ─── onActive ───────────────────────────────────────────────────────────

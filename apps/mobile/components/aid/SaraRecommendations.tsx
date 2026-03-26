@@ -1,12 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Text, TouchableOpacity, View } from 'react-native';
-import { ShoppingBag, ShoppingCart } from 'lucide-react-native';
+import { ActivityIndicator, Alert, FlatList, Text, View } from 'react-native';
+import { ShoppingBag } from 'lucide-react-native';
 import { useAidEligibleSupermarkets, useSaraRecommendations } from '@/hooks/use-aid';
 import { useCategories } from '@/hooks/use-categories';
 import { useCreateCart, useAddCartItem } from '@/hooks/use-carts';
 import { useSupermarkets } from '@/hooks/use-retailers';
 import { useTheme } from '@/lib/theme';
-import { EmptyState } from '@/components/ui';
+import { Card, Button, EmptyState } from '@/components/ui';
 import { SaraFilterBar } from './SaraFilterBar';
 import { SaraProductCard } from './SaraProductCard';
 import { formatPrice } from '@/lib/utils';
@@ -37,8 +37,8 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
       (eligibleData ?? []).filter((item) => item.eligible).map((item) => item.supermarketId),
     );
     return (supermarketsData?.data ?? [])
-      .filter((sm) => eligibleIds.has(sm.supermarketId))
-      .map((sm) => ({ supermarketId: sm.supermarketId, name: sm.name }));
+      .filter((item) => eligibleIds.has(item.supermarketId))
+      .map((item) => ({ supermarketId: item.supermarketId, name: item.name }));
   }, [result?.supermarkets, eligibleData, supermarketsData?.data]);
 
   const handleFiltersChange = useCallback((next: Partial<SaraBasketFilters>) => {
@@ -61,7 +61,11 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
     setAddingToCart(true);
     try {
       const now = new Date();
-      const cartName = `SARA Basket ${now.toLocaleDateString('en-MY', { day: '2-digit', month: 'short', year: 'numeric' })}`;
+      const cartName = `SARA Basket ${now.toLocaleDateString('en-MY', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })}`;
       const cart = await createCart.mutateAsync({ name: cartName });
       for (const product of products) {
         await addCartItem.mutateAsync({
@@ -89,133 +93,120 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
 
   const keyExtractor = useCallback((item: SaraBasketProduct) => item.productId, []);
 
-  // ─── Basket summary header ────────────────────────────────────────────
-
   const basketHeader =
     result && products.length > 0 ? (
-      <View className="flex-row items-center justify-between px-3 py-3 rounded-xl bg-primary-500/10 mb-3">
-        <View>
-          <Text className="text-[14px] leading-[19px] font-semibold text-primary-600 dark:text-primary-400">
-            Your Basket
-          </Text>
-          <Text className="text-[12px] leading-[16px] text-gray-500 dark:text-gray-400 mt-[2px]">
-            {products.length} item{products.length !== 1 ? 's' : ''} selected
-          </Text>
-        </View>
-        <View className="items-end">
-          <Text className="text-[18px] leading-[24px] font-bold text-primary-600 dark:text-primary-400">
-            {formatPrice(result.totalCost)} / {formatPrice(result.budget)}
-          </Text>
-          <Text className="text-[12px] leading-[16px] text-emerald-600 dark:text-emerald-400">
-            {formatPrice(result.remainingBudget)} remaining
-          </Text>
+      <View className="mb-3 rounded-2xl bg-primary-500/10 px-4 py-4">
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1">
+            <Text className="text-[14px] font-semibold text-primary-600 dark:text-primary-400">
+              Suggested basket
+            </Text>
+            <Text className="mt-1 text-[12px] leading-[17px] text-gray-500 dark:text-gray-400">
+              {products.length} item{products.length !== 1 ? 's' : ''} selected
+            </Text>
+          </View>
+          <View className="items-end">
+            <Text className="text-[18px] font-bold text-primary-600 dark:text-primary-400">
+              {formatPrice(result.totalCost)}
+            </Text>
+            <Text className="mt-1 text-[12px] text-emerald-600 dark:text-emerald-400">
+              {formatPrice(result.remainingBudget)} left from {formatPrice(result.budget)}
+            </Text>
+          </View>
         </View>
       </View>
     ) : null;
 
-  // ─── Render ───────────────────────────────────────────────────────────
-
   return (
     <View className="mt-4">
-      {/* Section header */}
-      <View className="flex-row items-center gap-2 mb-1">
-        <ShoppingBag size={18} color={theme.colors.primary} />
-        <Text className="text-lg leading-6 font-semibold text-gray-900 dark:text-gray-50">
-          Smart Basket Builder
-        </Text>
-      </View>
-      <Text className="text-[13px] leading-[18px] text-gray-500 dark:text-gray-400 mb-2">
-        Set all filters below, then tap "Get Recommendations" to build your basket
-      </Text>
-
-      {/* Filters + submit button */}
-      <SaraFilterBar
-        filters={filters}
-        supermarkets={supermarkets}
-        categories={categoriesData?.data ?? []}
-        onFiltersChange={handleFiltersChange}
-        onSubmit={handleSubmit}
-        isPending={isPending}
-      />
-
-      {/* Content */}
-      {isPending ? (
-        <View className="items-center justify-center py-10">
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text className="text-[13px] text-gray-400 dark:text-gray-500 mt-3">
-            Finding the best products for your budget…
-          </Text>
+      <Card elevated style={{ backgroundColor: theme.colors.surface }}>
+        <View className="flex-row items-start justify-between gap-4">
+          <View className="flex-1">
+            <View className="self-start rounded-full bg-primary-500/10 px-3 py-1.5">
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.4px] text-primary-600 dark:text-primary-400">
+                Basket Planner
+              </Text>
+            </View>
+            <Text className="mt-3 text-lg font-semibold text-gray-900 dark:text-gray-50">
+              Smart Basket Builder
+            </Text>
+            <Text className="mt-2 text-[13px] leading-[18px] text-gray-500 dark:text-gray-400">
+              Choose your budget, supermarket, and priority first. Add dietary or category filters
+              if you want a more tailored basket.
+            </Text>
+          </View>
+          <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary-500/10">
+            <ShoppingBag size={20} color={theme.colors.primary} />
+          </View>
         </View>
-      ) : isError ? (
-        <View className="mt-4">
+
+        <SaraFilterBar
+          filters={filters}
+          supermarkets={supermarkets}
+          categories={categoriesData?.data ?? []}
+          onFiltersChange={handleFiltersChange}
+          onSubmit={handleSubmit}
+          isPending={isPending}
+        />
+        {isPending ? (
+          <View className="items-center justify-center py-10">
+            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <Text className="mt-3 text-[13px] text-gray-400 dark:text-gray-500">
+              Finding the best products for your budget...
+            </Text>
+          </View>
+        ) : isError ? (
           <EmptyState
             title="Something went wrong"
             description={
-              (error as any)?.message
-                ? `${(error as any).message}`
+              (error as { message?: string } | undefined)?.message
+                ? `${(error as { message?: string }).message}`
                 : 'Unable to load recommendations. Tap to retry.'
             }
             action={
               <Text
                 onPress={() => reset()}
-                className="text-primary-500 dark:text-primary-400 font-semibold"
+                className="font-semibold text-primary-500 dark:text-primary-400"
               >
                 Retry
               </Text>
             }
           />
-        </View>
-      ) : result ? (
-        products.length === 0 ? (
-          <View className="mt-4">
+        ) : result ? (
+          products.length === 0 ? (
             <EmptyState
               icon={<ShoppingBag size={32} color={theme.colors.textTertiary} />}
               title="No products found"
-              description="No SARA-eligible products match your filters at this supermarket. Try adjusting your budget or cooking style."
+              description="No SARA-eligible products match these filters right now. Try widening your supermarket or category selection."
             />
-          </View>
+          ) : (
+            <View className="mt-4">
+              {basketHeader}
+              <FlatList
+                data={products}
+                renderItem={renderItem}
+                keyExtractor={keyExtractor}
+                scrollEnabled={false}
+                contentContainerStyle={{ paddingTop: 4 }}
+              />
+              <Button
+                title="Add All to New Cart"
+                onPress={handleAddAllToCart}
+                loading={addingToCart}
+                disabled={addingToCart}
+                fullWidth
+                style={{ marginTop: 4 }}
+              />
+            </View>
+          )
         ) : (
-          <View className="mt-4">
-            {basketHeader}
-            <FlatList
-              data={products}
-              renderItem={renderItem}
-              keyExtractor={keyExtractor}
-              scrollEnabled={false}
-              contentContainerStyle={{ paddingTop: 4 }}
-            />
-            <TouchableOpacity
-              onPress={handleAddAllToCart}
-              disabled={addingToCart}
-              activeOpacity={0.8}
-              className="mt-4"
-            >
-              <View
-                className={`flex-row items-center justify-center gap-2 py-3 rounded-xl ${
-                  addingToCart ? 'bg-gray-200 dark:bg-slate-700' : 'bg-emerald-500'
-                }`}
-              >
-                <ShoppingCart size={18} color={addingToCart ? '#9CA3AF' : '#FFFFFF'} />
-                <Text
-                  className={`text-[15px] font-semibold ${
-                    addingToCart ? 'text-gray-400 dark:text-gray-500' : 'text-white'
-                  }`}
-                >
-                  {addingToCart ? 'Adding to cart…' : 'Add All to New Cart'}
-                </Text>
-              </View>
-            </TouchableOpacity>
+          <View className="mt-4 rounded-2xl border border-dashed border-gray-200 px-5 py-6 dark:border-slate-700">
+            <Text className="text-center text-[13px] leading-[18px] text-gray-500 dark:text-gray-400">
+              Your recommended basket will appear here after you run the builder.
+            </Text>
           </View>
-        )
-      ) : (
-        <View className="items-center py-8 mt-4">
-          <ShoppingBag size={36} color={theme.colors.textTertiary} />
-          <Text className="text-[14px] leading-[19px] text-gray-400 dark:text-gray-500 mt-3 text-center px-6">
-            Set your budget, cooking style, supermarket, dietary needs, and priority — then tap "Get
-            Recommendations"
-          </Text>
-        </View>
-      )}
+        )}
+      </Card>
     </View>
   );
 }

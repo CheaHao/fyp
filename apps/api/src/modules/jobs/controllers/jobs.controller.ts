@@ -7,8 +7,17 @@
 //   GET /jobs/:id   — single job run detail (includes error info)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Controller, Get, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import { JobsService } from '../services';
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
+  Query,
+  ParseUUIDPipe,
+  UseGuards,
+  BadRequestException,
+} from '@nestjs/common';
+import { JobsService, JobLoggerService, JobStopRequestsService } from '../services';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
@@ -18,7 +27,11 @@ import { UserRole } from '@valuetrack/shared-types';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class JobsController {
-  constructor(private readonly jobsService: JobsService) {}
+  constructor(
+    private readonly jobsService: JobsService,
+    private readonly jobLoggerService: JobLoggerService,
+    private readonly jobStopRequestsService: JobStopRequestsService,
+  ) {}
 
   @Get()
   async findAll(
@@ -35,6 +48,17 @@ export class JobsController {
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 20,
     });
+  }
+
+  @Post(':id/stop')
+  async stopJob(@Param('id', ParseUUIDPipe) id: string) {
+    return this.jobsService.stopById(id, this.jobStopRequestsService);
+  }
+
+  @Get(':id/logs')
+  async findLogs(@Param('id', ParseUUIDPipe) id: string, @Query('since') since?: string) {
+    const sinceDate = since ? new Date(since) : undefined;
+    return this.jobLoggerService.findByJobRunId(id, sinceDate);
   }
 
   @Get(':id')

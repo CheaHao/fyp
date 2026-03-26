@@ -18,10 +18,11 @@
 // Maps DB rows to JobRunResponseDto for API responses.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { JobRunsRepository } from '../repositories';
 import { JobRunResponseDto } from '../dto';
 import { JobRun, NewJobRun } from '../interfaces';
+import { JobStopRequestsService } from './job-stop-requests.service';
 
 @Injectable()
 export class JobsService {
@@ -57,6 +58,19 @@ export class JobsService {
     return run;
   }
 
+  async updateRunBullmqJobId(jobRunId: string, bullmqJobId: string): Promise<void> {
+    await this.jobRunsRepo.update(jobRunId, { bullmqJobId });
+  }
+
+  async startRun(id: string, bullmqJobId?: string): Promise<void> {
+    await this.jobRunsRepo.update(id, {
+      status: 'running',
+      startedAt: new Date(),
+      ...(bullmqJobId ? { bullmqJobId } : {}),
+    });
+    this.logger.log(`Job run started: ${id}`);
+  }
+
   async completeRun(id: string, durationMs: number): Promise<void> {
     await this.jobRunsRepo.update(id, {
       status: 'completed',
@@ -81,6 +95,38 @@ export class JobsService {
   }
 
   // ─── Query Methods ──────────────────────────────────────────────────────
+
+  async stopById(
+    jobRunId: string,
+    stopRequestsService: JobStopRequestsService,
+  ): Promise<{ message: string }> {
+    const run = await this.jobRunsRepo.findById(jobRunId);
+    if (!run) {
+      throw new NotFoundException(`Job run ${jobRunId} not found`);
+    }
+
+    if (run.status !== 'running' && run.status !== 'pending') {
+      throw new BadRequestException(
+        `Cannot stop job with status '${run.status}'. Only running or pending jobs can be stopped.`,
+      );
+    }
+
+    if (run.status === 'pending') {
+      await this.jobRunsRepo.update(jobRunId, {
+        status: 'stopped',
+        finishedAt: new Date(),
+        errorSummary: 'Stopped by admin before processing started',
+      });
+      return { message: `Pending job ${jobRunId} stopped` };
+    }
+
+    if (!run.bullmqJobId) {
+      throw new BadRequestException('Cannot stop job: no BullMQ job ID associated');
+    }
+
+    await stopRequestsService.requestStop(run.queueName, run.bullmqJobId);
+    return { message: `Stop requested for job ${jobRunId}` };
+  }
 
   async stopRun(id: string, durationMs: number, reason: string): Promise<void> {
     await this.jobRunsRepo.update(id, {
@@ -117,10 +163,15 @@ export class JobsService {
     return this.toResponseDto(run);
   }
 
+  async getQueueStats(period: string) {
+    return this.jobRunsRepo.getQueueStats(period);
+  }
+
   private toResponseDto(run: JobRun): JobRunResponseDto {
     return {
       jobRunId: run.jobRunId,
       userId: run.userId,
+      bullmqJobId: run.bullmqJobId ?? null,
       jobName: run.jobName,
       jobType: run.jobType,
       triggerType: run.triggerType,

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { STALE_TIME_LIST, DEFAULT_PAGE_SIZE } from '@/lib/constants';
-import type { PaginatedResponse, ApiResponse, JobRun, QueueHealth, PaginatedParams } from '@/types';
+import type { PaginatedResponse, JobRun, JobLog, QueueHealth, PaginatedParams } from '@/types';
 
 // ── Jobs ──
 
@@ -16,6 +16,7 @@ const jobKeys = {
     },
   ) => [...jobKeys.lists(), params] as const,
   detail: (id: string) => [...jobKeys.all, 'detail', id] as const,
+  logs: (id: string) => [...jobKeys.all, 'logs', id] as const,
 };
 
 export function useJobs(
@@ -45,8 +46,27 @@ export function useJobs(
 export function useJob(id: string) {
   return useQuery({
     queryKey: jobKeys.detail(id),
-    queryFn: () => apiClient.get<ApiResponse<JobRun>>(`/jobs/${id}`),
+    queryFn: () => apiClient.get<JobRun>(`/jobs/${id}`),
     enabled: !!id,
+  });
+}
+
+export function useJobLogs(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: jobKeys.logs(id),
+    queryFn: () => apiClient.get<JobLog[]>(`/jobs/${id}/logs`),
+    enabled: !!id && enabled,
+    refetchInterval: enabled ? 2000 : false,
+  });
+}
+
+export function useStopJob() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (jobRunId: string) => apiClient.post<{ message: string }>(`/jobs/${jobRunId}/stop`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: jobKeys.all });
+    },
   });
 }
 
@@ -54,6 +74,7 @@ export function useJob(id: string) {
 
 const queueKeys = {
   all: ['queues'] as const,
+  stats: (period: string) => ['queues', 'stats', period] as const,
 };
 
 export function useQueues() {
@@ -61,5 +82,18 @@ export function useQueues() {
     queryKey: queueKeys.all,
     queryFn: () => apiClient.get<{ queues: QueueHealth[] }>('/admin/queues'),
     refetchInterval: 10_000,
+  });
+}
+
+export function useQueueStats(period: string) {
+  return useQuery({
+    queryKey: queueKeys.stats(period),
+    queryFn: () =>
+      apiClient.get<{
+        perQueue: { queueName: string; status: string; count: number }[];
+        timeSeries: { bucket: string; queueName: string; count: number }[];
+        recentFailures: { queueName: string; errorSummary: string | null; createdAt: string }[];
+      }>(`/admin/queues/stats?period=${period}`),
+    staleTime: 30_000,
   });
 }

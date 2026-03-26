@@ -9,11 +9,11 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Package, Trash2 } from 'lucide-react-native';
+import { Minus, Package, Plus, Trash2 } from 'lucide-react-native';
 import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import { useRemoveCartItem, useUpdateCartItem } from '@/hooks/use-carts';
 import { useCategories } from '@/hooks/use-categories';
-import { Card, Button } from '@/components/ui';
+import { Card } from '@/components/ui';
 import { useProduct } from '@/hooks/use-products';
 import { API_BASE_URL } from '@/lib/constants';
 import type { CartItem } from '@/types';
@@ -77,7 +77,7 @@ export function CartItemRow({ cartId, item, categoryName }: CartItemRowProps) {
       ]}
       elevated
     >
-      <View style={styles.topRow}>
+      <View style={styles.row}>
         <TouchableOpacity
           activeOpacity={0.75}
           onPress={() => router.push(`/product/${item.productId}`)}
@@ -114,18 +114,6 @@ export function CartItemRow({ cartId, item, categoryName }: CartItemRowProps) {
             >
               {product?.name ?? 'Product'}
             </Text>
-            {product?.brand ? (
-              <Text
-                numberOfLines={1}
-                style={[
-                  typography.caption,
-                  styles.metaText,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                {product.brand}
-              </Text>
-            ) : null}
             {displayCategoryName ? (
               <Text
                 numberOfLines={1}
@@ -140,106 +128,103 @@ export function CartItemRow({ cartId, item, categoryName }: CartItemRowProps) {
             ) : null}
           </View>
         </TouchableOpacity>
-        <TouchableOpacity
-          onPress={handleDelete}
-          hitSlop={8}
-          disabled={removeItem.isPending}
-          style={[
-            styles.deleteButton,
-            {
-              backgroundColor: theme.colors.destructive + '10',
-              borderColor: theme.colors.destructive + '20',
-            },
-          ]}
-        >
-          {removeItem.isPending ? (
-            <ActivityIndicator size="small" color={theme.colors.destructive} />
-          ) : (
-            <Trash2 size={18} color={theme.colors.destructive} />
-          )}
-        </TouchableOpacity>
-      </View>
-
-      <View
-        style={[
-          styles.quantityRow,
-          { borderTopColor: theme.colors.borderLight },
-        ]}
-      >
-        <View>
-          <Text
-            style={[typography.captionMedium, styles.quantityLabel, { color: theme.colors.textSecondary }]}
-          >
-            Quantity
-          </Text>
-          <Text style={[typography.bodySemibold, styles.quantityValue, { color: theme.colors.text }]}>
-            {item.quantity}
-          </Text>
-        </View>
         <View
           style={[
-            styles.quantityControls,
+            styles.actionsColumn,
             {
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.background,
+              borderLeftColor: theme.colors.borderLight,
             },
           ]}
         >
-          <Button
-            title="−"
-            variant="ghost"
-            size="sm"
-            disabled={item.quantity <= 1 || updateItem.isPending}
-            onPress={() =>
-              updateItem.mutate({
-                cartId,
-                itemId: item.cartItemId,
-                quantity: item.quantity - 1,
-              })
-            }
+          <TouchableOpacity
+            onPress={handleDelete}
+            hitSlop={8}
+            disabled={removeItem.isPending}
             style={[
-              styles.adjustButton,
+              styles.deleteButton,
               {
-                borderColor: theme.colors.border,
-                backgroundColor: theme.colors.surface,
-              },
-            ]}
-            textStyle={styles.adjustButtonText}
-          />
-          <View
-            style={[
-              styles.quantityBadge,
-              {
-                borderColor: theme.colors.border,
-                backgroundColor: theme.colors.surface,
+                backgroundColor: theme.colors.destructive + '10',
+                borderColor: theme.colors.destructive + '20',
               },
             ]}
           >
-            <Text style={[typography.bodySemibold, styles.quantityValue, { color: theme.colors.text }]}>
-              {item.quantity}
-            </Text>
-          </View>
-          <Button
-            title="+"
-            variant="ghost"
-            size="sm"
-            disabled={updateItem.isPending}
-            onPress={() =>
-              updateItem.mutate({
-                cartId,
-                itemId: item.cartItemId,
-                quantity: item.quantity + 1,
-              })
-            }
+            {removeItem.isPending ? (
+              <ActivityIndicator size="small" color={theme.colors.destructive} />
+            ) : (
+              <Trash2 size={16} color={theme.colors.destructive} />
+            )}
+          </TouchableOpacity>
+          <View
             style={[
-              styles.adjustButton,
+              styles.quantityControls,
               {
                 borderColor: theme.colors.border,
-                backgroundColor: theme.colors.surface,
+                backgroundColor: theme.colors.background,
               },
             ]}
-            textStyle={styles.adjustButtonText}
-          />
+          >
+            <TouchableOpacity
+              activeOpacity={0.7}
+              disabled={item.quantity <= 1 || updateItem.isPending}
+              onPress={() =>
+                updateItem.mutate({
+                  cartId,
+                  itemId: item.cartItemId,
+                  quantity: item.quantity - 1,
+                })
+              }
+              style={[
+                styles.adjustButton,
+                {
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface,
+                  opacity: item.quantity <= 1 || updateItem.isPending ? 0.5 : 1,
+                },
+              ]}
+            >
+              <Minus size={14} color={theme.colors.text} />
+            </TouchableOpacity>
+            <View
+              style={[
+                styles.quantityBadge,
+                {
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  typography.bodySemibold,
+                  styles.quantityValue,
+                  { color: theme.colors.text },
+                ]}
+              >
+                {item.quantity}
+              </Text>
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              disabled={updateItem.isPending}
+              onPress={() =>
+                updateItem.mutate({
+                  cartId,
+                  itemId: item.cartItemId,
+                  quantity: item.quantity + 1,
+                })
+              }
+              style={[
+                styles.adjustButton,
+                {
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface,
+                  opacity: updateItem.isPending ? 0.5 : 1,
+                },
+              ]}
+            >
+              <Plus size={14} color={theme.colors.text} />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     </Card>
@@ -248,27 +233,26 @@ export function CartItemRow({ cartId, item, categoryName }: CartItemRowProps) {
 
 const styles = StyleSheet.create({
   card: {
-    padding: spacing.md,
-    borderRadius: radius.xl,
+    padding: spacing.sm,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    gap: spacing.sm,
   },
-  topRow: {
+  row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
+    alignItems: 'stretch',
+    gap: spacing.sm,
   },
   productPressable: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 64,
+    gap: spacing.sm,
+    minHeight: 56,
   },
   imageWrapper: {
-    width: 60,
-    height: 60,
-    borderRadius: radius.lg,
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -280,62 +264,53 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   productName: {
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 18,
   },
   metaText: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 14,
   },
   deleteButton: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     borderRadius: radius.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quantityRow: {
-    flexDirection: 'row',
+  actionsColumn: {
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  quantityLabel: {
-    fontSize: 12,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
+    gap: spacing.xs,
+    paddingLeft: spacing.sm,
+    marginLeft: spacing.xs,
+    borderLeftWidth: StyleSheet.hairlineWidth,
   },
   quantityValue: {
-    fontSize: 18,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 18,
   },
   quantityControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     padding: spacing.xs,
     borderWidth: 1,
     borderRadius: radius.md,
   },
   adjustButton: {
-    width: 36,
-    height: 36,
+    width: 28,
+    height: 28,
     borderRadius: radius.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 0,
   },
-  adjustButtonText: {
-    fontSize: 18,
-    lineHeight: 18,
-  },
   quantityBadge: {
-    minWidth: 44,
-    height: 36,
+    minWidth: 32,
+    height: 28,
     borderRadius: radius.md,
     borderWidth: 1,
     alignItems: 'center',

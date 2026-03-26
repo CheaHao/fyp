@@ -6,13 +6,13 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '@database/database.module';
 import { JobsController } from './controllers';
-import { JobStopRequestsService, JobsService } from './services';
+import { JobStopRequestsService, JobsService, JobLoggerService } from './services';
 import { JobRunsRepository } from './repositories';
 
 @Module({
   imports: [DatabaseModule],
   controllers: [JobsController],
-  providers: [JobsService, JobRunsRepository, JobStopRequestsService],
-  exports: [JobsService, JobStopRequestsService],
+  providers: [JobsService, JobRunsRepository, JobStopRequestsService, JobLoggerService],
+  exports: [JobsService, JobStopRequestsService, JobLoggerService],
 })
 export class JobsModule {}

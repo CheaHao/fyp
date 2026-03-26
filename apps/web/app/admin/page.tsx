@@ -1,7 +1,18 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { GitCompare, Search, FileUp, Activity, Database, Server } from 'lucide-react';
+import {
+  GitCompare,
+  Search,
+  FileUp,
+  Activity,
+  Database,
+  Server,
+  CheckCircle2,
+  XCircle,
+  Clock,
+} from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
 import { apiClient } from '@/lib/api-client';
@@ -11,6 +22,7 @@ import { StatCard } from '@/components/admin/stat-card';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useQueueStats } from '@/hooks/use-jobs';
 import type {
   PaginatedResponse,
   OpendosmImport,
@@ -18,7 +30,6 @@ import type {
   DiscoveredProduct,
   JobRun,
   HealthStatus,
-  QueueHealth,
 } from '@/types';
 
 function useKpi() {
@@ -61,19 +72,41 @@ function useHealth() {
   });
 }
 
-function useQueueHealth() {
-  return useQuery({
-    queryKey: ['queues'],
-    queryFn: () => apiClient.get<{ queues: QueueHealth[] }>('/admin/queues'),
-    refetchInterval: 10_000,
-  });
-}
-
 export default function DashboardPage() {
   const kpi = useKpi();
   const recentJobs = useRecentJobs();
   const health = useHealth();
-  const queues = useQueueHealth();
+  const { data: statsData, isLoading: queuesLoading } = useQueueStats('24h');
+
+  const queueCards = useMemo(() => {
+    if (!statsData?.perQueue) return [];
+    const map = new Map<
+      string,
+      { name: string; completed: number; failed: number; running: number; total: number }
+    >();
+    for (const row of statsData.perQueue) {
+      if (!map.has(row.queueName)) {
+        map.set(row.queueName, {
+          name: row.queueName,
+          completed: 0,
+          failed: 0,
+          running: 0,
+          total: 0,
+        });
+      }
+      const q = map.get(row.queueName)!;
+      q.total += row.count;
+      if (row.status === 'completed') q.completed += row.count;
+      else if (row.status === 'failed') q.failed += row.count;
+      else if (row.status === 'running') q.running += row.count;
+    }
+    for (const name of ['import', 'ingestion', 'alert', 'forecast']) {
+      if (!map.has(name)) {
+        map.set(name, { name, completed: 0, failed: 0, running: 0, total: 0 });
+      }
+    }
+    return Array.from(map.values());
+  }, [statsData?.perQueue]);
 
   return (
     <div className="space-y-6">
@@ -111,38 +144,80 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {/* Queue Health */}
+        {/* Queue Health (Last 24 hours) */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Queue Health</CardTitle>
+            <CardTitle className="text-base">
+              Queue Health
+              <span className="ml-2 text-xs font-normal text-muted-foreground">Last 24 hours</span>
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            {queues.isLoading ? (
+            {queuesLoading ? (
               <div className="space-y-3">
                 {[1, 2, 3, 4].map((i) => (
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
-            ) : queues.data?.queues?.length ? (
+            ) : queueCards.length > 0 ? (
               <div className="grid gap-3 sm:grid-cols-2">
-                {queues.data.queues.map((q) => (
+                {queueCards.map((q) => (
                   <div key={q.name} className="rounded-lg border p-3 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium capitalize">{q.name}</span>
                       <StatusBadge
-                        status={q.failed > 0 ? 'failed' : q.waiting > 5 ? 'pending' : 'active'}
+                        status={
+                          q.failed > 0
+                            ? 'failed'
+                            : q.running > 0
+                              ? 'running'
+                              : q.total > 0
+                                ? 'completed'
+                                : 'pending'
+                        }
                       />
                     </div>
+                    {q.total > 0 && (
+                      <div className="flex h-1.5 overflow-hidden rounded-full bg-muted">
+                        {q.completed > 0 && (
+                          <div
+                            className="bg-green-500"
+                            style={{ width: `${(q.completed / q.total) * 100}%` }}
+                          />
+                        )}
+                        {q.running > 0 && (
+                          <div
+                            className="bg-blue-500"
+                            style={{ width: `${(q.running / q.total) * 100}%` }}
+                          />
+                        )}
+                        {q.failed > 0 && (
+                          <div
+                            className="bg-red-500"
+                            style={{ width: `${(q.failed / q.total) * 100}%` }}
+                          />
+                        )}
+                      </div>
+                    )}
                     <div className="grid grid-cols-3 gap-1 text-xs text-muted-foreground">
-                      <span>Wait: {q.waiting}</span>
-                      <span>Active: {q.active}</span>
-                      <span>Failed: {q.failed}</span>
+                      <span className="flex items-center gap-1">
+                        <CheckCircle2 className="size-3 text-green-500" />
+                        {q.completed}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="size-3 text-blue-500" />
+                        {q.running}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <XCircle className="size-3 text-red-500" />
+                        {q.failed}
+                      </span>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No queue data available.</p>
+              <p className="text-sm text-muted-foreground">No job data in the last 24 hours.</p>
             )}
           </CardContent>
         </Card>

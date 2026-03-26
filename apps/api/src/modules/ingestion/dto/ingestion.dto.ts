@@ -100,10 +100,48 @@ export class DiscoveredProductResponseDto {
   imageUrl!: string | null;
   status!: string;
   matchCandidateProductId!: string | null;
+  matchCandidateName!: string | null;
+  matchCandidateBrand!: string | null;
   discoveredAt!: Date;
   reviewedAt!: Date | null;
   createdAt!: Date;
   updatedAt!: Date;
+}
+
+/** Body for PUT /discovered-products/:id — update a discovered product. */
+export class UpdateDiscoveredProductDto {
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  name?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  brand?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  price?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  categoryHint?: string;
+
+  @IsString()
+  @IsOptional()
+  sourceUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  imageUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  barcode?: string;
 }
 
 /** Body for POST /discovered-products/:id/convert — convert to a new canonical product. */

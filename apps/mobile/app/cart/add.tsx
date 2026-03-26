@@ -12,7 +12,7 @@ import {
   Image,
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronDown, ChevronUp, Package, Plus, ShoppingCart } from 'lucide-react-native';
+import { Package, Plus, ShoppingCart } from 'lucide-react-native';
 import { useTheme, typography, spacing, radius, shadows } from '@/lib/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProduct } from '@/hooks/use-products';
@@ -46,7 +46,13 @@ function CartItemPreviewRow({ productId, quantity }: { productId: string; quanti
   );
 }
 
-function CartItemsPreview({ cartId }: { cartId: string }) {
+function CartItemsPreview({
+  cartId,
+  hideEmptyState = false,
+}: {
+  cartId: string;
+  hideEmptyState?: boolean;
+}) {
   const theme = useTheme();
   const { data: cart, isLoading } = useCart(cartId);
   const items = cart?.items ?? [];
@@ -60,6 +66,7 @@ function CartItemsPreview({ cartId }: { cartId: string }) {
   }
 
   if (items.length === 0) {
+    if (hideEmptyState) return null;
     return (
       <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
         No products in this cart yet.
@@ -94,7 +101,6 @@ export default function AddToCartModal() {
   const [newCartName, setNewCartName] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedCartId, setSelectedCartId] = useState<string | null>(null);
-  const [expandedCartId, setExpandedCartId] = useState<string | null>(null);
   const [productImageError, setProductImageError] = useState(false);
 
   const activeCarts = useMemo(
@@ -321,37 +327,21 @@ export default function AddToCartModal() {
             ) : (
               <View style={styles.cartList}>
                 {activeCarts.map((cart) => {
-                  const isExpanded = expandedCartId === cart.cartId;
                   const isCurrentCartLoading =
                     addCartItem.isPending && selectedCartId === cart.cartId;
 
                   return (
                     <Card
                       key={cart.cartId}
-                      style={
-                        [
-                          styles.cartCard,
-                          {
-                            borderColor: isExpanded
-                              ? theme.colors.primary
-                              : theme.colors.borderLight,
-                            backgroundColor: isExpanded
-                              ? theme.colors.primary + '08'
-                              : theme.colors.background,
-                          },
-                        ] as any
-                      }
+                      style={[
+                        styles.cartCard,
+                        {
+                          borderColor: theme.colors.borderLight,
+                          backgroundColor: theme.colors.surface,
+                        },
+                      ]}
                     >
-                      <TouchableOpacity
-                        onPress={() =>
-                          setExpandedCartId((current) =>
-                            current === cart.cartId ? null : cart.cartId,
-                          )
-                        }
-                        activeOpacity={0.75}
-                        disabled={isSubmitting}
-                        style={styles.cartCardRow}
-                      >
+                      <View style={styles.cartCardRow}>
                         <View style={styles.cartCopy}>
                           <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
                             Active cart
@@ -360,49 +350,38 @@ export default function AddToCartModal() {
                             {cart.name}
                           </Text>
                           <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                            {isExpanded ? 'Cart items below' : 'Tap to review cart items'}
+                            Review items below, then add in one tap
                           </Text>
                         </View>
-                        <View
+                        <TouchableOpacity
+                          onPress={() => finishAddToCart(cart)}
+                          disabled={isSubmitting}
+                          activeOpacity={0.8}
                           style={[
-                            styles.cartChevronWrap,
+                            styles.cartAction,
                             {
-                              backgroundColor: isExpanded
-                                ? theme.colors.primary + '14'
-                                : theme.colors.surface,
+                              backgroundColor: theme.colors.primary + '12',
+                              borderColor: theme.colors.primary + '20',
+                              opacity: isSubmitting ? 0.6 : 1,
                             },
                           ]}
                         >
-                          {isExpanded ? (
-                            <ChevronUp size={18} color={theme.colors.primary} />
+                          {isCurrentCartLoading ? (
+                            <ActivityIndicator size="small" color={theme.colors.primary} />
                           ) : (
-                            <ChevronDown size={18} color={theme.colors.primary} />
+                            <Text style={[typography.captionMedium, { color: theme.colors.primary }]}>
+                              Use cart
+                            </Text>
                           )}
-                        </View>
-                      </TouchableOpacity>
+                        </TouchableOpacity>
+                      </View>
 
-                      {isExpanded ? (
-                        <View
-                          style={[
-                            styles.expandedSection,
-                            { borderTopColor: theme.colors.borderLight },
-                          ]}
-                        >
-                          <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                            Current items
-                          </Text>
-                          <CartItemsPreview cartId={cart.cartId} />
-                          <Button
-                            title="Add to This Cart"
-                            onPress={() => finishAddToCart(cart)}
-                            loading={isCurrentCartLoading}
-                            disabled={isSubmitting}
-                            size="lg"
-                            fullWidth
-                            style={{ height: 60 }}
-                          />
-                        </View>
-                      ) : null}
+                      <View style={styles.cartPreview}>
+                        <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                          Current items
+                        </Text>
+                        <CartItemsPreview cartId={cart.cartId} hideEmptyState />
+                      </View>
                     </Card>
                   );
                 })}
@@ -510,11 +489,21 @@ const styles = StyleSheet.create({
   cartCard: {
     borderWidth: 1,
     ...shadows.sm,
+    gap: spacing.sm,
   },
   cartCardRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+  },
+  cartAction: {
+    borderWidth: 1,
+    borderRadius: radius.full,
+    minWidth: 82,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
   },
   cartCopy: {
     flex: 1,
@@ -525,18 +514,9 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: '600',
   },
-  cartChevronWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  expandedSection: {
-    borderTopWidth: 1,
+  cartPreview: {
     marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   itemsLoading: {
     alignItems: 'center',

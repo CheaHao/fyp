@@ -1,10 +1,11 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { UserRole, QueueName, QueueHealthStats } from '@valuetrack/shared-types';
+import { JobsService } from '@modules/jobs/services';
 
 // Admin-only queue observability endpoint. This lets the API process inspect
 // worker health without needing to run any jobs itself.
@@ -21,7 +22,13 @@ export class QueueAdminController {
     @InjectQueue(QueueName.INGESTION) private readonly ingestionQueue: Queue,
     @InjectQueue(QueueName.ALERT) private readonly alertQueue: Queue,
     @InjectQueue(QueueName.FORECAST) private readonly forecastQueue: Queue,
+    private readonly jobsService: JobsService,
   ) {}
+
+  @Get('stats')
+  async getQueueStats(@Query('period') period?: string) {
+    return this.jobsService.getQueueStats(period || '7d');
+  }
 
   /**
    * Return a lightweight health snapshot for every registered queue. The UI can

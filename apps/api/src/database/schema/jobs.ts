@@ -43,6 +43,7 @@ export const jobRuns = pgTable('job_runs', {
   userId: uuid('user_id').references(() => users.userId, {
     onDelete: 'set null',
   }),
+  bullmqJobId: varchar('bullmq_job_id', { length: 100 }),
   jobName: varchar('job_name', { length: 255 }).notNull(),
   jobType: varchar('job_type', { length: 50 }).notNull(),
   triggerType: varchar('trigger_type', { length: 50 }).notNull(),
@@ -55,6 +56,19 @@ export const jobRuns = pgTable('job_runs', {
   errorSummary: text('error_summary'),
   errorStack: text('error_stack'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── Job Logs ───────────────────────────────────────────────────────────────//
+// Append-only log entries emitted by workers during job execution.
+// Workers write structured progress messages; the admin dashboard streams them.
+export const jobLogs = pgTable('job_logs', {
+  logId: uuid('log_id').primaryKey().defaultRandom(),
+  jobRunId: uuid('job_run_id')
+    .notNull()
+    .references(() => jobRuns.jobRunId, { onDelete: 'cascade' }),
+  timestamp: timestamp('timestamp', { withTimezone: true }).notNull().defaultNow(),
+  level: varchar('level', { length: 10 }).notNull().default('info'),
+  message: text('message').notNull(),
 });
 
 // ─── OpenDOSM Imports ───────────────────────────────────────────────────────//

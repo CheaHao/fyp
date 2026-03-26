@@ -1,9 +1,9 @@
 import { Logger } from '@nestjs/common';
-import { Processor } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
-import { QueueName } from '@valuetrack/shared-types';
-import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
-import { IngestionService } from '@modules/ingestion/services';
+import { InjectQueue, OnWorkerEvent, Processor } from '@nestjs/bullmq';
+import { Job, Queue } from 'bullmq';
+import { JobType, QueueName } from '@valuetrack/shared-types';
+import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { IngestionService, ProductSeedingService } from '@modules/ingestion/services';
 import { IngestionJobData } from '@modules/ingestion/interfaces';
 import { BaseWorkerProcessor } from '../base-worker.processor';
 import { StopRequestedError } from '../errors/stop-requested.error';
@@ -31,9 +31,12 @@ export class IngestionProcessor extends BaseWorkerProcessor {
   constructor(
     jobsService: JobsService,
     jobStopRequestsService: JobStopRequestsService,
+    jobLoggerService: JobLoggerService,
     private readonly ingestionService: IngestionService,
+    private readonly productSeedingService: ProductSeedingService,
+    @InjectQueue(QueueName.INGESTION) private readonly ingestionQueue: Queue,
   ) {
-    super(jobsService, jobStopRequestsService);
+    super(jobsService, jobStopRequestsService, jobLoggerService);
   }
 
   /**
@@ -41,6 +44,10 @@ export class IngestionProcessor extends BaseWorkerProcessor {
    * registered adapters depending on the queued payload.
    */
   async process(job: Job<IngestionJobData>): Promise<void> {
+    if (job.name === 'seed-products') {
+      return this.processSeed(job);
+    }
+
     // Ingestion jobs may be scoped to one supermarket for manual retries, or
     // left empty so the service fans out across every registered adapter.
     const { supermarketId } = job.data;
@@ -54,10 +61,7 @@ export class IngestionProcessor extends BaseWorkerProcessor {
       assertCanContinue: async () => {
         if (!job.id) return;
 
-        const shouldStop = await this.jobStopRequestsService.isStopRequested(
-          job.queueName,
-          job.id,
-        );
+        const shouldStop = await this.jobStopRequestsService.isStopRequested(job.queueName, job.id);
 
         if (shouldStop) {
           await this.jobStopRequestsService.clearStopRequest(job.queueName, job.id);
@@ -75,6 +79,70 @@ export class IngestionProcessor extends BaseWorkerProcessor {
         `[${summary.adapterName}] scraped=${summary.totalScraped} updated=${summary.pricesUpdated} ` +
           `dedup=${summary.pricesSkippedDedup} discovered=${summary.discoveredNew} errors=${summary.errors.length}`,
       );
+      await this.logToJob(
+        'info',
+        `[${summary.adapterName}] scraped=${summary.totalScraped} updated=${summary.pricesUpdated} ` +
+          `dedup=${summary.pricesSkippedDedup} discovered=${summary.discoveredNew} errors=${summary.errors.length}`,
+      );
+    }
+  }
+
+  private async processSeed(job: Job<any>): Promise<void> {
+    const { baselineSupermarketId } = job.data;
+    const adapters = this.ingestionService.getAdapterMap();
+
+    this.logger.log(
+      `Processing seed job: ${job.id} (baseline=${baselineSupermarketId || 'default'})`,
+    );
+    await this.logToJob('info', `Starting product seeding pipeline`);
+
+    const summaries = await this.productSeedingService.seedAll(
+      adapters,
+      baselineSupermarketId || adapters.keys().next().value!,
+    );
+
+    for (const summary of summaries) {
+      this.logger.log(`[Seed] ${summary.adapterName}: ${JSON.stringify(summary)}`);
+      await this.logToJob(
+        'info',
+        `[Seed] ${summary.adapterName}: created=${summary.productsCreated} matched=${summary.matchedToExisting} errors=${summary.errors.length}`,
+      );
+    }
+  }
+
+  @OnWorkerEvent('completed')
+  async onCompleted(job: Job): Promise<void> {
+    await super.onCompleted(job);
+
+    // Auto-chain: after a scrape job completes, enqueue a seed job
+    if (job.name !== 'seed-products') {
+      try {
+        const adapters = this.ingestionService.getAdapterMap();
+        const baselineId = adapters.keys().next().value;
+        if (baselineId) {
+          this.logger.log(`Auto-chaining seed job after ingestion ${job.id}`);
+
+          const run = await this.jobsService.createRun({
+            jobName: 'seed-auto',
+            jobType: 'seed',
+            triggerType: 'event',
+            queueName: QueueName.INGESTION,
+            status: 'pending',
+            userId: job.data?.userId ?? null,
+          });
+
+          const seedJob = await this.ingestionQueue.add('seed-products', {
+            baselineSupermarketId: baselineId,
+            triggerType: 'event',
+            userId: job.data?.userId ?? null,
+            jobRunId: run.jobRunId,
+          });
+
+          await this.jobsService.updateRunBullmqJobId(run.jobRunId, seedJob.id!);
+        }
+      } catch (error) {
+        this.logger.error(`Failed to auto-chain seed job after ingestion ${job.id}`, error);
+      }
     }
   }
 
@@ -82,6 +150,6 @@ export class IngestionProcessor extends BaseWorkerProcessor {
   // Keeping the type string here lets the shared base class stay generic while
   // still storing meaningful job categories in persistence.
   protected getJobType(): string {
-    return 'ingestion';
+    return JobType.INGESTION;
   }
 }

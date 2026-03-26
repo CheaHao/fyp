@@ -277,6 +277,8 @@ export interface DiscoveredProduct {
   imageUrl: string | null;
   status: string;
   matchCandidateProductId: string | null;
+  matchCandidateName: string | null;
+  matchCandidateBrand: string | null;
   discoveredAt: string;
   reviewedAt: string | null;
   createdAt: string;
@@ -288,6 +290,7 @@ export interface DiscoveredProduct {
 export interface JobRun {
   jobRunId: string;
   userId: string | null;
+  bullmqJobId: string | null;
   jobName: string;
   jobType: string;
   triggerType: string;
@@ -300,6 +303,14 @@ export interface JobRun {
   errorSummary: string | null;
   errorStack: string | null;
   createdAt: string;
+}
+
+export interface JobLog {
+  logId: string;
+  jobRunId: string;
+  timestamp: string;
+  level: string;
+  message: string;
 }
 
 // --- Queues ---

@@ -6,10 +6,7 @@ import { DiscoveredProductsController } from './discovered-products.controller';
 import { DiscoveredProductsRepository } from '../repositories';
 import { DiscoveredProductConversionService } from '../services';
 import { DiscoveredProductStatus } from '@valuetrack/shared-types';
-import {
-  DiscoveredProductQueryDto,
-  UpdateDiscoveredProductStatusDto,
-} from '../dto';
+import { DiscoveredProductQueryDto, UpdateDiscoveredProductStatusDto } from '../dto';
 
 const mockDiscoveredProduct = {
   discoveredProductId: 'dp-1',
@@ -29,6 +26,8 @@ const mockDiscoveredProduct = {
   reviewedAt: null,
   createdAt: new Date('2024-01-01'),
   updatedAt: new Date('2024-01-01'),
+  matchCandidateName: null,
+  matchCandidateBrand: null,
 };
 
 describe('DiscoveredProductsController', () => {
@@ -43,8 +42,11 @@ describe('DiscoveredProductsController', () => {
           provide: DiscoveredProductsRepository,
           useValue: {
             findByStatus: jest.fn(),
+            findPaginated: jest.fn(),
             findById: jest.fn(),
             updateStatus: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn(),
           },
         },
         {

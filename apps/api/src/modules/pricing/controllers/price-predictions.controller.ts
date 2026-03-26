@@ -15,13 +15,14 @@ import {
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { QueueName } from '@valuetrack/shared-types';
-import { JobStopRequestsService } from '@modules/jobs/services';
+import { QueueName, JobType, TriggerType } from '@valuetrack/shared-types';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { PricePredictionsService } from '../services';
 import { CreatePricePredictionDto, TriggerForecastDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
 
 /**
  * REST controller for price predictions (forecast results).
@@ -43,6 +44,7 @@ export class PricePredictionsController {
   constructor(
     private readonly pricePredictionsService: PricePredictionsService,
     private readonly jobStopRequestsService: JobStopRequestsService,
+    private readonly jobsService: JobsService,
     /** BullMQ queue handle for enqueuing forecast jobs to Redis. */
     @InjectQueue(QueueName.FORECAST) private readonly forecastQueue: Queue,
   ) {}
@@ -131,15 +133,31 @@ export class PricePredictionsController {
    */
   @Post('forecast/trigger')
   @Roles('admin')
-  async triggerForecast(@Body() dto: TriggerForecastDto) {
+  async triggerForecast(@Body() dto: TriggerForecastDto, @CurrentUser('userId') userId: string) {
+    // Create job_runs record at enqueue time so forecast jobs are always tracked,
+    // regardless of whether NestJS or Python picks up the BullMQ job.
+    const run = await this.jobsService.createRun({
+      jobName: 'forecast-manual',
+      jobType: JobType.FORECAST,
+      triggerType: TriggerType.MANUAL,
+      queueName: QueueName.FORECAST,
+      status: 'pending',
+      userId,
+    });
+
     const job = await this.forecastQueue.add('forecast-manual', {
       productIds: dto.productIds,
-      triggerType: 'manual',
+      triggerType: TriggerType.MANUAL,
+      userId,
+      jobRunId: run.jobRunId,
     });
+
+    await this.jobsService.updateRunBullmqJobId(run.jobRunId, job.id!);
 
     return {
       message: 'Forecast job queued',
       jobId: job.id,
+      jobRunId: run.jobRunId,
       products: dto.productIds?.length ?? 'all',
     };
   }

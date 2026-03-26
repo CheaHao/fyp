@@ -44,6 +44,7 @@ from data import (
 from models.prophet_model import PredictionRow, train_prophet
 from models.ets_model import train_ets
 from writer import write_predictions
+from job_logger import log_to_job
 
 logger = logging.getLogger(__name__)
 STOP_REQUEST_PREFIX = "jobs:stop-request"
@@ -87,6 +88,7 @@ async def process_forecast_job(job, token):
     try:
         data = job.data or {}
         product_ids: Optional[List[str]] = data.get("productIds")
+        job_run_id: Optional[str] = data.get("jobRunId")
 
         # Timestamp shared by all predictions in this batch, so downstream
         # consumers can identify which rows were generated together.
@@ -97,16 +99,21 @@ async def process_forecast_job(job, token):
             job.id,
             f"{len(product_ids)} specified" if product_ids else "ALL",
         )
+        log_to_job(job_run_id, "info", f"Starting forecast job {job.id}")
 
         await ensure_job_not_stopped(job.id)
 
         # Stage 1: Data extraction
         await job.updateProgress(5)
+        log_to_job(job_run_id, "info", "Stage 1: Extracting price data...")
         products = extract_all_products(product_ids)
 
         if not products:
             logger.warning("No products with price history found")
+            log_to_job(job_run_id, "warn", "No products with price history found")
             return {"predicted": 0, "skipped": 0, "failed": 0}
+
+        log_to_job(job_run_id, "info", f"Found {len(products)} products for forecasting")
 
         # Stage 2: Model training and prediction
         all_predictions: List[PredictionRow] = []
@@ -155,6 +162,7 @@ async def process_forecast_job(job, token):
 
         # Stage 3: Database write-back
         await job.updateProgress(95)
+        log_to_job(job_run_id, "info", f"Stage 3: Writing {len(all_predictions)} prediction rows to DB...")
         rows_written = write_predictions(all_predictions)
         await job.updateProgress(100)
 
@@ -167,9 +175,11 @@ async def process_forecast_job(job, token):
             "rows_written": rows_written,
         }
         logger.info("Forecast job %s complete: %s", job.id, summary)
+        log_to_job(job_run_id, "info", f"Forecast complete: {predicted} predicted, {skipped} skipped, {failed} failed, {rows_written} rows written")
         return summary
     except StopRequestedError:
         logger.warning("Forecast job %s stopped by admin request", job.id)
+        log_to_job(job_run_id, "warn", "Forecast stopped by admin request")
         raise
     finally:
         if job.id:

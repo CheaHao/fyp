@@ -1,13 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { OpendosmImportProcessor } from './opendosm-import.processor';
-import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { ImportsService } from '@modules/imports/services';
 
 describe('OpendosmImportProcessor', () => {
   let processor: OpendosmImportProcessor;
   let jobsService: jest.Mocked<JobsService>;
   let jobStopRequestsService: jest.Mocked<JobStopRequestsService>;
+  let jobLoggerService: jest.Mocked<JobLoggerService>;
   let importsService: jest.Mocked<ImportsService>;
 
   const importId = '550e8400-e29b-41d4-a716-446655440010';
@@ -39,7 +40,18 @@ describe('OpendosmImportProcessor', () => {
       processImportJob: jest.fn().mockResolvedValue(undefined),
     } as any;
 
-    processor = new OpendosmImportProcessor(jobsService, jobStopRequestsService, importsService);
+    jobLoggerService = {
+      log: jest.fn(),
+      flush: jest.fn().mockResolvedValue(undefined),
+      findByJobRunId: jest.fn().mockResolvedValue([]),
+    } as any;
+
+    processor = new OpendosmImportProcessor(
+      jobsService,
+      jobStopRequestsService,
+      jobLoggerService,
+      importsService,
+    );
   });
 
   it('should be defined', () => {
@@ -61,9 +73,9 @@ describe('OpendosmImportProcessor', () => {
   });
 
   describe('getJobType', () => {
-    it('should return opendosm_import', () => {
+    it('should return import', () => {
       // Access protected method via bracket notation
-      expect((processor as any).getJobType()).toBe('opendosm_import');
+      expect((processor as any).getJobType()).toBe('import');
     });
   });
 
@@ -74,7 +86,7 @@ describe('OpendosmImportProcessor', () => {
       expect(jobsService.createRun).toHaveBeenCalledWith(
         expect.objectContaining({
           jobName: 'opendosm-pricecatcher',
-          jobType: 'opendosm_import',
+          jobType: 'import',
           triggerType: 'manual',
           queueName: 'import',
         }),

@@ -3,6 +3,7 @@ export {
   TriggerIngestionDto,
   TriggerSeedDto,
   UpdateDiscoveredProductStatusDto,
+  UpdateDiscoveredProductDto,
   DiscoveredProductQueryDto,
   DiscoveredProductResponseDto,
   ConvertDiscoveredProductDto,

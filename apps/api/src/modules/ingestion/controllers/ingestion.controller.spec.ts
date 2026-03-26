@@ -3,12 +3,13 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { QueueName } from '@valuetrack/shared-types';
 import { NotFoundException } from '@nestjs/common';
 import { IngestionController } from './ingestion.controller';
-import { JobStopRequestsService } from '@modules/jobs/services';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { IngestionService, ProductSeedingService } from '../services';
 
 describe('IngestionController', () => {
   let controller: IngestionController;
   let ingestionService: jest.Mocked<IngestionService>;
+  let jobsService: jest.Mocked<JobsService>;
   let stopRequestsService: jest.Mocked<JobStopRequestsService>;
   let mockQueue: {
     add: jest.Mock;
@@ -44,6 +45,13 @@ describe('IngestionController', () => {
           },
         },
         {
+          provide: JobsService,
+          useValue: {
+            createRun: jest.fn().mockResolvedValue({ jobRunId: 'run-1' }),
+            updateRunBullmqJobId: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
           provide: getQueueToken(QueueName.INGESTION),
           useValue: mockQueue,
         },
@@ -52,6 +60,7 @@ describe('IngestionController', () => {
 
     controller = module.get<IngestionController>(IngestionController);
     ingestionService = module.get(IngestionService);
+    jobsService = module.get(JobsService);
     stopRequestsService = module.get(JobStopRequestsService);
   });
 
@@ -61,31 +70,44 @@ describe('IngestionController', () => {
 
   describe('triggerIngestion', () => {
     it('should queue an ingestion job for a specific supermarket', async () => {
-      const result = await controller.triggerIngestion({
-        supermarketId: 'sm-1',
-      });
+      const result = await controller.triggerIngestion(
+        {
+          supermarketId: 'sm-1',
+        },
+        'user-1',
+      );
 
-      expect(mockQueue.add).toHaveBeenCalledWith('ingestion-manual', {
-        supermarketId: 'sm-1',
-        triggerType: 'manual',
-      });
+      expect(jobsService.createRun).toHaveBeenCalled();
+      expect(mockQueue.add).toHaveBeenCalledWith(
+        'ingestion-manual',
+        expect.objectContaining({
+          supermarketId: 'sm-1',
+          triggerType: 'manual',
+        }),
+      );
       expect(result).toEqual({
         message: 'Ingestion job queued',
         jobId: 'job-123',
+        jobRunId: 'run-1',
         supermarketId: 'sm-1',
       });
     });
 
     it('should queue an ingestion job for all supermarkets when none specified', async () => {
-      const result = await controller.triggerIngestion({});
+      const result = await controller.triggerIngestion({}, 'user-1');
 
-      expect(mockQueue.add).toHaveBeenCalledWith('ingestion-manual', {
-        supermarketId: undefined,
-        triggerType: 'manual',
-      });
+      expect(jobsService.createRun).toHaveBeenCalled();
+      expect(mockQueue.add).toHaveBeenCalledWith(
+        'ingestion-manual',
+        expect.objectContaining({
+          supermarketId: undefined,
+          triggerType: 'manual',
+        }),
+      );
       expect(result).toEqual({
         message: 'Ingestion job queued',
         jobId: 'job-123',
+        jobRunId: 'run-1',
         supermarketId: 'all',
       });
     });

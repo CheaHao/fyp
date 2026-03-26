@@ -3,6 +3,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { QueueName } from '@valuetrack/shared-types';
 import { QueueAdminController } from './controllers';
 import { DEFAULT_JOB_OPTIONS } from './constants';
+import { JobsModule } from '@modules/jobs/jobs.module';
 
 /**
  * API-side module that registers BullMQ queues for admin stats.
@@ -11,6 +12,7 @@ import { DEFAULT_JOB_OPTIONS } from './constants';
  */
 @Module({
   imports: [
+    JobsModule,
     // Register queue handles only; this module is for observability endpoints,
     // not background job execution.
     BullModule.registerQueue(

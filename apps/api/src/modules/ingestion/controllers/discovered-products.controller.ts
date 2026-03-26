@@ -7,13 +7,15 @@
 // approve, or dismiss each item before it becomes a canonical product listing.
 //
 // Endpoints:
-//   GET   /discovered-products               — paginated list filtered by status
-//   GET   /discovered-products/:id            — single product detail
-//   PATCH /discovered-products/:id/status      — approve / dismiss a product
-//   POST  /discovered-products/:id/convert     — convert to new canonical product
-//   POST  /discovered-products/:id/link        — link to existing canonical product
-//   POST  /discovered-products/bulk-convert    — batch convert multiple products
-//   POST  /discovered-products/bulk-link       — batch link multiple products
+//   GET    /discovered-products               — paginated list filtered by status
+//   GET    /discovered-products/:id            — single product detail
+//   PUT    /discovered-products/:id            — update a discovered product
+//   DELETE /discovered-products/:id            — delete a discovered product
+//   PATCH  /discovered-products/:id/status     — approve / dismiss a product
+//   POST   /discovered-products/:id/convert    — convert to new canonical product
+//   POST   /discovered-products/:id/link       — link to existing canonical product
+//   POST   /discovered-products/bulk-convert   — batch convert multiple products
+//   POST   /discovered-products/bulk-link      — batch link multiple products
 //
 // All endpoints require admin role (JWT + RolesGuard).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -22,6 +24,8 @@ import {
   Controller,
   Get,
   Post,
+  Put,
+  Delete,
   Patch,
   Param,
   Query,
@@ -37,6 +41,7 @@ import { DiscoveredProductsRepository } from '../repositories';
 import { DiscoveredProductConversionService } from '../services';
 import {
   UpdateDiscoveredProductStatusDto,
+  UpdateDiscoveredProductDto,
   DiscoveredProductQueryDto,
   DiscoveredProductResponseDto,
   ConvertDiscoveredProductDto,
@@ -58,15 +63,14 @@ export class DiscoveredProductsController {
   /** List discovered products, defaulting to PENDING status for the review queue. */
   @Get()
   async findAll(@Query() query: DiscoveredProductQueryDto) {
-    const status = query.status ?? DiscoveredProductStatus.PENDING;
+    const status = query.status;
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    const { data, total } = await this.discoveredProductsRepository.findByStatus(
-      status,
-      page,
-      limit,
-    );
+    // If no status filter (or "all"), return all statuses
+    const { data, total } = status
+      ? await this.discoveredProductsRepository.findByStatus(status, page, limit)
+      : await this.discoveredProductsRepository.findPaginated(page, limit);
 
     return {
       data: data.map((d) => this.toResponseDto(d)),
@@ -94,7 +98,27 @@ export class DiscoveredProductsController {
     if (!dp) {
       throw new NotFoundException(`Discovered product ${id} not found`);
     }
-    return this.toResponseDto(dp);
+    return this.toResponseDto({ ...dp, matchCandidateName: null, matchCandidateBrand: null });
+  }
+
+  /** Update a discovered product's editable fields. */
+  @Put(':id')
+  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateDiscoveredProductDto) {
+    const updated = await this.discoveredProductsRepository.update(id, dto);
+    if (!updated) {
+      throw new NotFoundException(`Discovered product ${id} not found`);
+    }
+    return this.toResponseDto({ ...updated, matchCandidateName: null, matchCandidateBrand: null });
+  }
+
+  /** Delete a discovered product. */
+  @Delete(':id')
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    const deleted = await this.discoveredProductsRepository.delete(id);
+    if (!deleted) {
+      throw new NotFoundException(`Discovered product ${id} not found`);
+    }
+    return { message: 'Discovered product deleted' };
   }
 
   /** Transition a discovered product to approved or dismissed. */
@@ -107,7 +131,7 @@ export class DiscoveredProductsController {
     if (!updated) {
       throw new NotFoundException(`Discovered product ${id} not found`);
     }
-    return this.toResponseDto(updated);
+    return this.toResponseDto({ ...updated, matchCandidateName: null, matchCandidateBrand: null });
   }
 
   /** Convert a discovered product into a new canonical product + listing. */
@@ -134,6 +158,8 @@ export class DiscoveredProductsController {
     categoryHint: string | null;
     imageUrl: string | null;
     matchCandidateProductId: string | null;
+    matchCandidateName: string | null;
+    matchCandidateBrand: string | null;
     status: string;
     discoveredAt: Date;
     reviewedAt: Date | null;
@@ -151,6 +177,8 @@ export class DiscoveredProductsController {
       categoryHint: dp.categoryHint,
       imageUrl: dp.imageUrl,
       matchCandidateProductId: dp.matchCandidateProductId,
+      matchCandidateName: dp.matchCandidateName,
+      matchCandidateBrand: dp.matchCandidateBrand,
       status: dp.status,
       discoveredAt: dp.discoveredAt,
       reviewedAt: dp.reviewedAt,

@@ -55,3 +55,34 @@ export function useLinkDiscoveredProduct() {
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
   });
 }
+
+export function useUpdateDiscoveredProduct() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: {
+        name?: string;
+        brand?: string;
+        price?: string;
+        categoryHint?: string;
+        sourceUrl?: string;
+        imageUrl?: string;
+        barcode?: string;
+      };
+    }) => apiClient.put<ApiResponse<DiscoveredProduct>>(`/discovered-products/${id}`, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
+  });
+}
+
+export function useDeleteDiscoveredProduct() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient.delete<ApiResponse<{ message: string }>>(`/discovered-products/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
+  });
+}

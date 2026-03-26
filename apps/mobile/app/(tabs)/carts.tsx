@@ -23,7 +23,6 @@ import { useCarts, useCreateCart, useCart, useUpdateCart, useDeleteCart } from '
 import { Card, Button, EmptyState, Input } from '@/components/ui';
 import { formatDate } from '@/lib/utils';
 import { CartItemRow } from '@/components/cart/cart-item-row';
-import { Swipeable } from 'react-native-gesture-handler';
 import type { Cart } from '@/types';
 
 function CartItemsDropdown({ cartId }: { cartId: string }) {
@@ -91,57 +90,49 @@ function CartCard({
   isDeleting: boolean;
 }) {
   const theme = useTheme();
-  const renderRightActions = () => (
-    <TouchableOpacity
-      onPress={onDelete}
-      activeOpacity={0.85}
-      disabled={isDeleting}
-      style={{
-        width: 92,
-        marginVertical: 6,
-        marginLeft: spacing.sm,
-        borderRadius: 18,
-        backgroundColor: theme.colors.destructive,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: isDeleting ? 0.7 : 1,
-      }}
-    >
-      <Trash2 size={18} color="#fff" />
-      <Text style={[typography.captionMedium, { color: '#fff', marginTop: 2 }]}>Delete</Text>
-    </TouchableOpacity>
-  );
 
   return (
-    <Swipeable renderRightActions={renderRightActions} overshootRight={false}>
-      <Card style={{ padding: 16, borderRadius: 20 }} elevated>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-          <TouchableOpacity
-            onPress={onSelect}
-            activeOpacity={0.75}
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
+      <TouchableOpacity
+        onPress={onSelect}
+        activeOpacity={0.75}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: selected }}
+        style={{
+          width: 28,
+          height: 28,
+          borderRadius: 14,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: theme.colors.background,
+          borderWidth: 1.5,
+          borderColor: selected ? theme.colors.primary : theme.colors.border,
+          marginTop: 14,
+        }}
+      >
+        {selected ? (
+          <View
             style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: 'transparent',
-              borderWidth: 1.5,
-              borderColor: selected ? theme.colors.primary : theme.colors.border,
+              width: 14,
+              height: 14,
+              borderRadius: 7,
+              backgroundColor: theme.colors.primary,
             }}
-          >
-            {selected ? (
-              <View
-                style={{
-                  width: 14,
-                  height: 14,
-                  borderRadius: 7,
-                  backgroundColor: theme.colors.primary,
-                }}
-              />
-            ) : null}
-          </TouchableOpacity>
-
+          />
+        ) : null}
+      </TouchableOpacity>
+      <Card
+        style={{
+          flex: 1,
+          padding: 16,
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: selected ? theme.colors.primary : theme.colors.border,
+          backgroundColor: selected ? theme.colors.primary + '08' : theme.colors.surface,
+        }}
+        elevated
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
           <View style={{ flex: 1, gap: 4 }}>
             {editing ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -174,7 +165,10 @@ function CartCard({
               </View>
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                <Text style={[typography.bodyMedium, { color: theme.colors.text, flex: 1 }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[typography.bodyMedium, { color: theme.colors.text, flex: 1 }]}
+                >
                   {item.name}
                 </Text>
                 <TouchableOpacity
@@ -192,6 +186,24 @@ function CartCard({
                   }}
                 >
                   <PencilLine size={15} color={theme.colors.textSecondary} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={onDelete}
+                  activeOpacity={0.75}
+                  disabled={isDeleting}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 999,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: theme.colors.destructive + '10',
+                    borderWidth: 1,
+                    borderColor: theme.colors.destructive + '20',
+                    opacity: isDeleting ? 0.7 : 1,
+                  }}
+                >
+                  <Trash2 size={15} color={theme.colors.destructive} />
                 </TouchableOpacity>
               </View>
             )}
@@ -223,7 +235,7 @@ function CartCard({
         </View>
         {expanded && <CartItemsDropdown cartId={item.cartId} />}
       </Card>
-    </Swipeable>
+    </View>
   );
 }
 

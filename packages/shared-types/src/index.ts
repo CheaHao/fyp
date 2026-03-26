@@ -26,6 +26,7 @@ export enum JobStatus {
 
 export enum JobType {
   INGESTION = 'ingestion',
+  SEED = 'seed',
   FORECAST = 'forecast',
   ALERT = 'alert',
   IMPORT = 'import',

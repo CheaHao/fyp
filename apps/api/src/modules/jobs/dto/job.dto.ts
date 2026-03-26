@@ -11,6 +11,7 @@ import { JobStatus, JobType, TriggerType } from '@valuetrack/shared-types';
 export class JobRunResponseDto {
   jobRunId!: string;
   userId!: string | null;
+  bullmqJobId!: string | null;
   jobName!: string;
   jobType!: string;
   triggerType!: string;

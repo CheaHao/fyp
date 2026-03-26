@@ -12,6 +12,7 @@ import {
   Alert,
   TouchableOpacity,
   Image,
+  TextInput,
   type ImageSourcePropType,
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -24,15 +25,16 @@ import {
   MapPin,
   Package,
   Store,
+  X,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart, useCartComparison, useDeleteCart } from '@/hooks/use-carts';
 import { useProductsByIds } from '@/hooks/use-products';
 import { useCreateSpending } from '@/hooks/use-spending';
 import { useStores } from '@/hooks/use-retailers';
-import { Card, Badge, Button, Input, EmptyState, PriceText } from '@/components/ui';
+import { Card, Button, Input, EmptyState, PriceText } from '@/components/ui';
 import { API_BASE_URL } from '@/lib/constants';
-import { calculateDistanceKm, formatDistanceKm } from '@/lib/utils';
+import { calculateDistanceKm, formatDistanceKm, formatPrice } from '@/lib/utils';
 import { useTheme, typography, spacing, radius, shadows } from '@/lib/theme';
 import type { CartComparisonItem, CartComparisonRetailer, CreateSpendingInput } from '@/types';
 
@@ -60,6 +62,10 @@ function normalizeRouteParam(value: string | string[] | undefined) {
 
 function roundMoney(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function formatItemLabel(count: number, noun = 'item') {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 function getPrimaryComparisonItem(items: CartComparisonItem[], productId: string) {
@@ -125,7 +131,10 @@ export default function CartCompareScreen() {
   const { data: productMap, isLoading: productsLoading } = useProductsByIds(
     cartItems.map((item) => item.productId),
   );
-  const cartProductCount = useMemo(() => new Set(cartItems.map((item) => item.productId)).size, [cartItems]);
+  const cartProductCount = useMemo(
+    () => new Set(cartItems.map((item) => item.productId)).size,
+    [cartItems],
+  );
 
   useEffect(() => {
     let active = true;
@@ -246,7 +255,9 @@ export default function CartCompareScreen() {
         imageUrl: productMeta.imageUrl,
         quantity: String(cartItem.quantity),
         totalPrice:
-          comparisonItem?.available && comparisonItem.price != null ? String(comparisonItem.price) : '',
+          comparisonItem?.available && comparisonItem.price != null
+            ? String(comparisonItem.price)
+            : '',
         available: !!comparisonItem?.available,
       };
     });
@@ -353,7 +364,8 @@ export default function CartCompareScreen() {
 
     for (const cartItem of cartItems) {
       const hasAvailableListing = retailer.items.some(
-        (comparisonItem) => comparisonItem.productId === cartItem.productId && comparisonItem.available,
+        (comparisonItem) =>
+          comparisonItem.productId === cartItem.productId && comparisonItem.available,
       );
 
       if (hasAvailableListing) {
@@ -368,11 +380,17 @@ export default function CartCompareScreen() {
   };
 
   const completeRetailers = useMemo(
-    () => visibleRetailers.filter((retailer) => getCoverageCounts(retailer).availableCount >= cartProductCount),
+    () =>
+      visibleRetailers.filter(
+        (retailer) => getCoverageCounts(retailer).availableCount >= cartProductCount,
+      ),
     [cartProductCount, visibleRetailers],
   );
   const incompleteRetailers = useMemo(
-    () => visibleRetailers.filter((retailer) => getCoverageCounts(retailer).availableCount < cartProductCount),
+    () =>
+      visibleRetailers.filter(
+        (retailer) => getCoverageCounts(retailer).availableCount < cartProductCount,
+      ),
     [cartProductCount, visibleRetailers],
   );
 
@@ -384,7 +402,8 @@ export default function CartCompareScreen() {
     }
 
     const nextSelected =
-      selectedSupermarketId && visibleRetailers.some((retailer) => retailer.supermarketId === selectedSupermarketId)
+      selectedSupermarketId &&
+      visibleRetailers.some((retailer) => retailer.supermarketId === selectedSupermarketId)
         ? selectedSupermarketId
         : visibleRetailers[0].supermarketId;
 
@@ -397,7 +416,8 @@ export default function CartCompareScreen() {
   }, [selectedSupermarketId, visibleRetailers]);
 
   const selectedRetailer = useMemo(
-    () => visibleRetailers.find((retailer) => retailer.supermarketId === selectedSupermarketId) ?? null,
+    () =>
+      visibleRetailers.find((retailer) => retailer.supermarketId === selectedSupermarketId) ?? null,
     [selectedSupermarketId, visibleRetailers],
   );
 
@@ -405,15 +425,21 @@ export default function CartCompareScreen() {
     if (!selectedRetailer?.nearestStoreId) return null;
     return stores.find((store) => store.storeId === selectedRetailer.nearestStoreId) ?? null;
   }, [selectedRetailer, stores]);
+  const selectedCoverage = selectedRetailer ? getCoverageCounts(selectedRetailer) : null;
 
-  const renderRetailerCard = (retailer: RetailerView, sectionLabel: 'Complete' | 'Incomplete') => {
+  const renderRetailerCard = (retailer: RetailerView) => {
     const isSelected = retailer.supermarketId === selectedSupermarketId;
     const isExpanded = expandedRetailerId === retailer.supermarketId;
     const coverageCounts = getCoverageCounts(retailer);
+    const isComplete = coverageCounts.availableCount >= coverageCounts.totalItems;
+    const missingCount = Math.max(coverageCounts.totalItems - coverageCounts.availableCount, 0);
     const distanceLabel =
       retailer.distanceKm != null ? formatDistanceKm(retailer.distanceKm) : 'Distance unavailable';
     const storeLabel = retailer.nearestStoreName ?? retailer.supermarketName;
-    const coverageLabel = `${coverageCounts.availableCount}/${coverageCounts.totalItems}`;
+    const coverageLabel = isComplete
+      ? 'Full cart available'
+      : `${formatItemLabel(missingCount, 'item')} missing`;
+    const coverageDetail = `${coverageCounts.availableCount}/${coverageCounts.totalItems} items matched`;
     const availableItems = cartItems
       .map((cartItem) => {
         const comparisonItem = getPrimaryComparisonItem(retailer.items, cartItem.productId);
@@ -452,80 +478,44 @@ export default function CartCompareScreen() {
       imageUrl: string | null;
       quantity: number;
     }>;
+    const allItemCount = availableItems.length + unavailableItems.length;
+    const radioLabel = isSelected ? 'Selected store' : 'Select store';
+    const toggleExpanded = () => toggleRetailerExpanded(retailer.supermarketId);
+    const selectRetailer = () => setSelectedSupermarketId(retailer.supermarketId);
     const supermarketImage = getSupermarketImage(retailer.supermarketName);
 
     return (
-      <TouchableOpacity
-        key={retailer.supermarketId}
-        activeOpacity={0.85}
-        onPress={() => {
-          setSelectedSupermarketId(retailer.supermarketId);
-          toggleRetailerExpanded(retailer.supermarketId);
-        }}
-        style={styles.retailerTouchable}
-      >
-        <Card
-          style={[
-            styles.retailerCard,
-            {
-              borderColor: isSelected ? theme.colors.primary : theme.colors.borderLight,
-              backgroundColor: '#FFFFFF',
-            },
-            isSelected && {
-              borderColor: theme.colors.primary,
-              borderWidth: 2,
-            },
-          ] as any}
+      <View key={retailer.supermarketId} style={styles.retailerRow}>
+        <TouchableOpacity
+          accessibilityRole="radio"
+          accessibilityState={{ checked: isSelected }}
+          accessibilityLabel={radioLabel}
+          activeOpacity={0.8}
+          onPress={selectRetailer}
+          style={styles.radioWrap}
         >
-          <View style={styles.cardBadgeRow}>
-            <View
-              style={[
-                styles.cardBadge,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.borderLight,
-                },
-              ]}
-            >
-              <MapPin size={13} color={theme.colors.textTertiary} />
-              <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                {distanceLabel}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.cardBadge,
-                {
-                  backgroundColor: theme.colors.background,
-                  borderColor:
-                    sectionLabel === 'Complete'
-                      ? theme.colors.success + '22'
-                      : theme.colors.warning + '22',
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  typography.small,
-                  {
-                    color: sectionLabel === 'Complete' ? theme.colors.success : theme.colors.warning,
-                    fontWeight: '600',
-                  },
-                ]}
-              >
-                {coverageLabel}
-              </Text>
-            </View>
-          </View>
-
+          {isSelected ? (
+            <CheckCircle2 size={22} color={theme.colors.primary} />
+          ) : (
+            <Circle size={22} color={theme.colors.textTertiary} />
+          )}
+        </TouchableOpacity>
+        <Card
+          style={
+            [
+              styles.retailerCard,
+              {
+                borderColor: isSelected ? theme.colors.primary : theme.colors.borderLight,
+                backgroundColor: theme.colors.background,
+              },
+              isSelected && {
+                borderColor: theme.colors.primary,
+                borderWidth: 2,
+              },
+            ] as any
+          }
+        >
           <View style={styles.cardTopRow}>
-            <View style={styles.selectorWrap}>
-              {isSelected ? (
-                <CheckCircle2 size={22} color={theme.colors.success} />
-              ) : (
-                <Circle size={22} color={theme.colors.textTertiary} />
-              )}
-            </View>
             {supermarketImage ? (
               <Image source={supermarketImage} style={styles.supermarketImage} resizeMode="cover" />
             ) : (
@@ -551,62 +541,109 @@ export default function CartCompareScreen() {
                   >
                     {storeLabel}
                   </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}
-                  >
-                    {retailer.supermarketName}
-                  </Text>
+                  {storeLabel !== retailer.supermarketName ? (
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        typography.caption,
+                        { color: theme.colors.textSecondary, marginTop: 2 },
+                      ]}
+                    >
+                      {retailer.supermarketName}
+                    </Text>
+                  ) : null}
                 </View>
                 <View style={styles.priceStack}>
-                  <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-                    Estimated total
+                  <Text style={[typography.small, { color: theme.colors.textTertiary }]}>From</Text>
+                  <Text style={[typography.bodySemibold, { color: theme.colors.primary }]}>
+                    RM {retailer.totalCost.toFixed(2)}
                   </Text>
-                  <View
+                </View>
+              </View>
+
+              <View style={styles.cardMetaRow}>
+                <View
+                  style={[
+                    styles.statusPill,
+                    {
+                      backgroundColor: isComplete
+                        ? theme.colors.success + '10'
+                        : theme.colors.warning + '10',
+                      borderColor: isComplete
+                        ? theme.colors.success + '22'
+                        : theme.colors.warning + '22',
+                    },
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.pricePill,
+                      typography.small,
                       {
-                        backgroundColor: theme.colors.background,
-                        borderColor: theme.colors.primary + '18',
+                        color: isComplete ? theme.colors.success : theme.colors.warning,
+                        fontWeight: '600',
                       },
                     ]}
                   >
-                    <Text style={[typography.bodySemibold, { color: theme.colors.primary }]}>
-                      RM {retailer.totalCost.toFixed(2)}
-                    </Text>
-                  </View>
-                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                    Tap to {isExpanded ? 'collapse' : 'expand'}
+                    {coverageLabel}
                   </Text>
-                  <View style={styles.expandIconWrap}>
+                </View>
+                <View
+                  style={[
+                    styles.cardBadge,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  <MapPin size={13} color={theme.colors.textTertiary} />
+                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                    {distanceLabel}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.cardBottomRow}>
+                <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                  {coverageDetail}
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={toggleExpanded}
+                  style={styles.expandRow}
+                >
+                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                    {isExpanded ? 'Hide items' : 'View items'}
+                  </Text>
+                  <View
+                    style={[
+                      styles.expandIconWrap,
+                      {
+                        backgroundColor: theme.colors.surface,
+                        borderColor: theme.colors.borderLight,
+                      },
+                    ]}
+                  >
                     {isExpanded ? (
-                      <ChevronUp size={18} color={theme.colors.textSecondary} />
+                      <ChevronUp size={16} color={theme.colors.textSecondary} />
                     ) : (
-                      <ChevronDown size={18} color={theme.colors.textSecondary} />
+                      <ChevronDown size={16} color={theme.colors.textSecondary} />
                     )}
                   </View>
-                </View>
+                </TouchableOpacity>
               </View>
             </View>
           </View>
 
           {isExpanded && (
             <View style={styles.dropdownContent}>
-              <View
-                style={[
-                  styles.dropdownSection,
-                  {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.success + '16',
-                  },
-                ]}
-              >
+              <View style={styles.itemGroup}>
                 <View style={styles.dropdownHeadingRow}>
-                  <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
+                  <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
                     Available
                   </Text>
                   <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-                    {availableItems.length} item{availableItems.length === 1 ? '' : 's'}
+                    {formatItemLabel(availableItems.length)}
                   </Text>
                 </View>
                 {availableItems.length > 0 ? (
@@ -620,27 +657,19 @@ export default function CartCompareScreen() {
                     />
                   ))
                 ) : (
-                  <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
+                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
                     No available items.
                   </Text>
                 )}
               </View>
 
-              <View
-                style={[
-                  styles.dropdownSection,
-                  {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.warning + '16',
-                  },
-                ]}
-              >
+              <View style={styles.itemGroup}>
                 <View style={styles.dropdownHeadingRow}>
-                  <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
-                    Not available
+                  <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
+                    Unavailable
                   </Text>
                   <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-                    {unavailableItems.length} item{unavailableItems.length === 1 ? '' : 's'}
+                    {formatItemLabel(unavailableItems.length)}
                   </Text>
                 </View>
                 {unavailableItems.length > 0 ? (
@@ -655,7 +684,7 @@ export default function CartCompareScreen() {
                     />
                   ))
                 ) : (
-                  <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
+                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
                     Everything in the cart is available.
                   </Text>
                 )}
@@ -663,7 +692,7 @@ export default function CartCompareScreen() {
             </View>
           )}
         </Card>
-      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -680,14 +709,14 @@ export default function CartCompareScreen() {
   if (!comparison.length) {
     return (
       <>
-        <Stack.Screen options={{ title: cart?.name ? `Compare: ${cart.name}` : 'Compare Prices' }} />
+        <Stack.Screen
+          options={{ title: cart?.name ? `Compare: ${cart.name}` : 'Compare Prices' }}
+        />
         <EmptyState
           icon={<Store size={48} color={theme.colors.textTertiary} />}
           title="No comparison data yet"
           description="Add items to your cart to compare supermarkets and record spending."
-          action={
-            <Button title="Back to Cart" onPress={() => router.back()} variant="outline" />
-          }
+          action={<Button title="Back to Cart" onPress={() => router.back()} variant="outline" />}
         />
       </>
     );
@@ -701,47 +730,19 @@ export default function CartCompareScreen() {
           contentContainerStyle={[styles.content, { paddingBottom: 132 + insets.bottom }]}
           showsVerticalScrollIndicator={false}
         >
-          <Card style={styles.headerCard}>
-            <View style={styles.headerTopRow}>
+          <Card style={styles.filterCard}>
+            <View style={styles.filterHeaderRow}>
               <View style={{ flex: 1 }}>
-                <Text style={[typography.h2, { color: theme.colors.text }]}>
-                  {cart?.name ?? 'Cart comparison'}
+                <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
+                  Sort results
                 </Text>
                 <Text
-                  style={[
-                    typography.caption,
-                    { color: theme.colors.textSecondary, marginTop: 4, lineHeight: 18 },
-                  ]}
+                  style={[typography.small, { color: theme.colors.textSecondary, marginTop: 2 }]}
                 >
-                  Compare nearby supermarkets, inspect availability, then record the real purchase.
+                  {sortMode === 'best_price' ? 'Cheapest options first.' : 'Nearest options first.'}
                 </Text>
               </View>
             </View>
-
-            <View style={styles.radiusRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.small, { color: theme.colors.textTertiary, marginBottom: spacing.xs }]}>
-                  Radius (km)
-                </Text>
-                <Input
-                  value={radiusInput}
-                  onChangeText={setRadiusInput}
-                  keyboardType="decimal-pad"
-                  placeholder="15"
-                />
-              </View>
-            </View>
-
-            <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-              {canSortByDistance
-                ? `Showing stores within ${radiusKm} km.`
-                : locationDenied
-                  ? 'Location is off, so distance sorting is unavailable.'
-                : 'Turn on location to sort by distance.'}
-            </Text>
-          </Card>
-
-          <View style={styles.toggleWrap}>
             <View style={[styles.segmentedRow, { backgroundColor: theme.colors.surface }]}>
               <TouchableOpacity
                 activeOpacity={0.85}
@@ -759,7 +760,10 @@ export default function CartCompareScreen() {
                   style={[
                     typography.captionMedium,
                     {
-                      color: sortMode === 'best_price' ? theme.colors.primary : theme.colors.textSecondary,
+                      color:
+                        sortMode === 'best_price'
+                          ? theme.colors.primary
+                          : theme.colors.textSecondary,
                     },
                   ]}
                 >
@@ -774,11 +778,12 @@ export default function CartCompareScreen() {
                 style={[
                   styles.segmentButton,
                   !canSortByDistance && { opacity: 0.45 },
-                  sortMode === 'distance' && canSortByDistance && {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.border,
-                    ...shadows.sm,
-                  },
+                  sortMode === 'distance' &&
+                    canSortByDistance && {
+                      backgroundColor: theme.colors.background,
+                      borderColor: theme.colors.border,
+                      ...shadows.sm,
+                    },
                 ]}
               >
                 <Text
@@ -796,20 +801,52 @@ export default function CartCompareScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
+            {canSortByDistance ? (
+              <View style={styles.radiusRow}>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      typography.small,
+                      { color: theme.colors.textTertiary, marginBottom: spacing.xs },
+                    ]}
+                  >
+                    Distance filter (km)
+                  </Text>
+                  <Input
+                    value={radiusInput}
+                    onChangeText={setRadiusInput}
+                    keyboardType="decimal-pad"
+                    placeholder="15"
+                  />
+                </View>
+                <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                  Showing supermarkets within {radiusKm} km.
+                </Text>
+              </View>
+            ) : (
+              <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                {locationDenied
+                  ? 'Location is off, so distance sorting is unavailable.'
+                  : 'Turn on location to sort and filter by distance.'}
+              </Text>
+            )}
+          </Card>
 
-          <View style={[styles.sectionPanel, styles.sectionPanelComplete]}>
+          <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderText}>
-                <Text style={[typography.h3, { color: theme.colors.text }]}>Complete cart</Text>
+                <Text style={[typography.h3, { color: theme.colors.text }]}>Full matches</Text>
                 <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  Every item in your cart is available at these supermarkets.
+                  These supermarkets can fulfill the whole cart.
                 </Text>
               </View>
               <View
                 style={[
                   styles.sectionCountBadge,
-                  { backgroundColor: theme.colors.background, borderColor: theme.colors.success + '24' },
+                  {
+                    backgroundColor: theme.colors.background,
+                    borderColor: theme.colors.success + '24',
+                  },
                 ]}
               >
                 <Text style={[typography.captionMedium, { color: theme.colors.success }]}>
@@ -820,20 +857,9 @@ export default function CartCompareScreen() {
 
             <View style={styles.sectionList}>
               {completeRetailers.length > 0 ? (
-                completeRetailers.map((retailer) => renderRetailerCard(retailer, 'Complete'))
+                completeRetailers.map((retailer) => renderRetailerCard(retailer))
               ) : (
                 <View style={styles.emptyCallout}>
-                  <View style={[styles.emptyCalloutIcon, { backgroundColor: theme.colors.primary + '10' }]}>
-                    <Store size={18} color={theme.colors.primary} />
-                  </View>
-                  <Text
-                    style={[
-                      typography.bodySemibold,
-                      { color: theme.colors.text, textAlign: 'center' },
-                    ]}
-                  >
-                    No supermarkets have a complete cart match.
-                  </Text>
                   <Text
                     style={[
                       typography.caption,
@@ -845,25 +871,28 @@ export default function CartCompareScreen() {
                       },
                     ]}
                   >
-                    Check the incomplete section for the closest match.
+                    No matches with full cart availability.
                   </Text>
                 </View>
               )}
             </View>
           </View>
 
-          <View style={[styles.sectionPanel, styles.sectionPanelIncomplete]}>
+          <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderText}>
-                <Text style={[typography.h3, { color: theme.colors.text }]}>Incomplete cart</Text>
+                <Text style={[typography.h3, { color: theme.colors.text }]}>Partial matches</Text>
                 <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  Good fallback options when one or more products are missing.
+                  Fallback options when one or more products are missing.
                 </Text>
               </View>
               <View
                 style={[
                   styles.sectionCountBadge,
-                  { backgroundColor: theme.colors.background, borderColor: theme.colors.warning + '24' },
+                  {
+                    backgroundColor: theme.colors.background,
+                    borderColor: theme.colors.warning + '24',
+                  },
                 ]}
               >
                 <Text style={[typography.captionMedium, { color: theme.colors.warning }]}>
@@ -874,10 +903,15 @@ export default function CartCompareScreen() {
 
             <View style={styles.sectionList}>
               {incompleteRetailers.length > 0 ? (
-                incompleteRetailers.map((retailer) => renderRetailerCard(retailer, 'Incomplete'))
+                incompleteRetailers.map((retailer) => renderRetailerCard(retailer))
               ) : (
                 <View style={styles.emptyCallout}>
-                  <View style={[styles.emptyCalloutIcon, { backgroundColor: theme.colors.warning + '10' }]}>
+                  <View
+                    style={[
+                      styles.emptyCalloutIcon,
+                      { backgroundColor: theme.colors.warning + '10' },
+                    ]}
+                  >
                     <Store size={18} color={theme.colors.warning} />
                   </View>
                   <Text
@@ -907,16 +941,27 @@ export default function CartCompareScreen() {
           <View style={styles.footerSummary}>
             <View style={{ flex: 1 }}>
               <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                Selected supermarket
+                Selected store
               </Text>
               <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
-                {selectedRetailer?.supermarketName ?? 'Select a supermarket'}
+                {selectedRetailer?.nearestStoreName ??
+                  selectedRetailer?.supermarketName ??
+                  'Select a supermarket'}
               </Text>
+              {selectedRetailer ? (
+                <Text
+                  style={[typography.small, { color: theme.colors.textSecondary, marginTop: 2 }]}
+                >
+                  {selectedCoverage?.availableCount === cartProductCount
+                    ? `All ${formatItemLabel(cartProductCount)} available`
+                    : `${selectedCoverage?.availableCount ?? 0}/${cartProductCount} items available`}
+                </Text>
+              ) : null}
             </View>
             {selectedRetailer && (
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  Estimated total
+                  Total
                 </Text>
                 <PriceText amount={selectedRetailer.totalCost} size="md" />
               </View>
@@ -924,10 +969,12 @@ export default function CartCompareScreen() {
           </View>
 
           <Button
-            title="Proceed to Record Spending"
+            title="Record Spending"
             onPress={openRecordModal}
             disabled={!selectedRetailer}
             fullWidth
+            size="lg"
+            style={styles.footerButton}
           />
         </View>
 
@@ -938,25 +985,40 @@ export default function CartCompareScreen() {
           onRequestClose={() => setRecordModalVisible(false)}
         >
           <View style={styles.modalBackdrop}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={() => setRecordModalVisible(false)} />
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setRecordModalVisible(false)}
+            />
             <KeyboardAvoidingView
               style={styles.modalShell}
               behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             >
               <View
-                style={[
-                  styles.modalCard,
-                  {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.border,
-                    ...shadows.lg,
-                  },
-                ] as any}
+                style={
+                  [
+                    styles.modalCard,
+                    {
+                      backgroundColor: theme.colors.background,
+                      borderColor: theme.colors.border,
+                      ...shadows.lg,
+                    },
+                  ] as any
+                }
               >
+                <View style={[styles.modalHandle, { backgroundColor: theme.colors.border }]} />
                 <View style={styles.modalHeader}>
                   <View style={styles.modalHeaderText}>
-                    <Text style={[typography.h3, { color: theme.colors.text }]}>
+                    <Text
+                      style={[
+                        typography.small,
+                        styles.modalEyebrow,
+                        { color: theme.colors.primary },
+                      ]}
+                    >
                       Record spending
+                    </Text>
+                    <Text style={[typography.h3, { color: theme.colors.text, marginTop: 4 }]}>
+                      Review paid amounts
                     </Text>
                     <Text
                       style={[
@@ -964,7 +1026,7 @@ export default function CartCompareScreen() {
                         { color: theme.colors.textSecondary, marginTop: 4, lineHeight: 18 },
                       ]}
                     >
-                      Confirm the quantity and final amount for each item before saving it to history.
+                      Edit only what changed, then save it to spending history.
                     </Text>
                   </View>
                   <TouchableOpacity
@@ -977,52 +1039,52 @@ export default function CartCompareScreen() {
                       },
                     ]}
                   >
-                    <Text style={[typography.captionMedium, { color: theme.colors.primary }]}>
-                      Close
-                    </Text>
+                    <X size={16} color={theme.colors.textSecondary} />
                   </TouchableOpacity>
                 </View>
 
                 <View
                   style={[
-                    styles.modalHero,
+                    styles.modalSummaryCard,
                     {
-                      backgroundColor: theme.colors.primary + '08',
-                      borderColor: theme.colors.primary + '18',
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.borderLight,
                     },
                   ]}
                 >
-                  <View style={styles.modalHeroRow}>
+                  <View style={styles.modalSummaryTopRow}>
                     <View
                       style={[
-                        styles.modalHeroIcon,
+                        styles.modalSummaryIcon,
                         {
-                          backgroundColor: theme.colors.background,
-                          borderColor: theme.colors.primary + '18',
+                          backgroundColor: theme.colors.primary + '12',
                         },
                       ]}
                     >
-                      <Store size={18} color={theme.colors.primary} />
+                      <Store size={16} color={theme.colors.primary} />
                     </View>
-                    <View style={styles.modalHeroText}>
-                      <Text style={[typography.captionMedium, { color: theme.colors.textSecondary }]}>
-                        Selected supermarket
+                    <View style={[styles.modalSummaryText]}>
+                      <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                        Supermarket
                       </Text>
                       <Text
                         numberOfLines={2}
-                        style={[typography.bodySemibold, { color: theme.colors.text, marginTop: 2 }]}
+                        style={[
+                          typography.bodySemibold,
+                          { color: theme.colors.text, marginTop: 2 },
+                        ]}
                       >
                         {selectedRetailer?.supermarketName ?? 'Selected supermarket'}
                       </Text>
                     </View>
                   </View>
-                  <View style={styles.modalHeroMeta}>
+                  <View style={styles.modalSummaryMeta}>
                     <View
                       style={[
-                        styles.modalInfoPill,
+                        styles.modalMetaPill,
                         {
                           backgroundColor: theme.colors.background,
-                          borderColor: theme.colors.primary + '18',
+                          borderColor: theme.colors.borderLight,
                         },
                       ]}
                     >
@@ -1033,23 +1095,24 @@ export default function CartCompareScreen() {
                     </View>
                     <View
                       style={[
-                        styles.modalInfoPill,
+                        styles.modalMetaPill,
                         {
                           backgroundColor: theme.colors.background,
-                          borderColor: theme.colors.primary + '18',
+                          borderColor: theme.colors.borderLight,
                         },
                       ]}
                     >
                       <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                        Est. RM {selectedRetailer?.totalCost.toFixed(2) ?? '0.00'}
+                        Estimated {formatPrice(selectedRetailer?.totalCost ?? 0)}
                       </Text>
                     </View>
                   </View>
                 </View>
 
                 <ScrollView
-                  contentContainerStyle={{ paddingBottom: spacing.lg }}
+                  contentContainerStyle={styles.modalScrollContent}
                   showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
                 >
                   {draftItems.map((item, index) => {
                     return (
@@ -1075,10 +1138,17 @@ export default function CartCompareScreen() {
                     },
                   ]}
                 >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[typography.h3, { color: theme.colors.text }]}>Total</Text>
-                    <Text style={[typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
-                      Final amount to add into spending history.
+                  <View style={styles.modalTotalText}>
+                    <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
+                      Total to save
+                    </Text>
+                    <Text
+                      style={[
+                        typography.small,
+                        { color: theme.colors.textSecondary, marginTop: 2 },
+                      ]}
+                    >
+                      Final amount that will be added to your spending history.
                     </Text>
                   </View>
                   <PriceText amount={draftTotal} size="lg" />
@@ -1089,6 +1159,8 @@ export default function CartCompareScreen() {
                   onPress={handleRecordSpending}
                   loading={createSpending.isPending || deleteCart.isPending}
                   fullWidth
+                  size="lg"
+                  style={styles.footerButton}
                 />
               </View>
             </KeyboardAvoidingView>
@@ -1114,13 +1186,41 @@ const styles = StyleSheet.create({
   },
   headerCard: {
     padding: spacing.xl,
-    gap: spacing.lg,
+    gap: spacing.md,
   },
-  toggleWrap: {
-    marginTop: 2,
+  headerEyebrow: {
+    ...typography.small,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   headerTopRow: {
     alignItems: 'flex-start',
+  },
+  headerMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  headerMetaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radius.full,
+    borderWidth: 1,
+  },
+  filterCard: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  filterHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  sectionBlock: {
+    gap: spacing.md,
   },
   segmentedRow: {
     flexDirection: 'row',
@@ -1130,7 +1230,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   radiusRow: {
-    marginTop: -4,
+    gap: spacing.sm,
   },
   segmentButton: {
     flex: 1,
@@ -1154,43 +1254,36 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   sectionCountBadge: {
-    minWidth: 42,
-    height: 42,
+    minWidth: 34,
+    height: 34,
     borderRadius: radius.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
-  sectionPanel: {
-    borderWidth: 1,
-    borderRadius: 28,
-    padding: spacing.lg,
-    gap: spacing.lg,
-    ...shadows.sm,
-  },
-  sectionPanelComplete: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
-  },
-  sectionPanelIncomplete: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-  },
   sectionList: {
     gap: spacing.sm,
   },
-  retailerTouchable: {
-    borderRadius: 16,
+  retailerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  radioWrap: {
+    width: 28,
+    alignItems: 'center',
+    paddingTop: spacing.lg,
   },
   retailerCard: {
+    flex: 1,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.md,
     gap: spacing.md,
-    borderRadius: 22,
+    borderRadius: 20,
     borderWidth: 1,
   },
-  cardBadgeRow: {
+  cardMetaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.xs,
@@ -1207,11 +1300,10 @@ const styles = StyleSheet.create({
   cardTopRow: {
     flexDirection: 'row',
     gap: spacing.md,
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   cardTitleBlock: {
     flex: 1,
-    gap: 4,
     minWidth: 0,
   },
   cardTextBlock: {
@@ -1222,6 +1314,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.sm,
+  },
+  cardBottomRow: {
+    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
   },
   emptySectionCard: {
     padding: spacing.lg,
@@ -1244,13 +1343,17 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   footerSummary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+  },
+  footerButton: {
+    minHeight: 58,
+    borderRadius: radius.xl,
   },
   modalBackdrop: {
     flex: 1,
@@ -1268,54 +1371,64 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: spacing.lg,
   },
+  modalHandle: {
+    alignSelf: 'center',
+    width: 44,
+    height: 5,
+    borderRadius: radius.full,
+    marginBottom: spacing.md,
+  },
   modalHeader: {
     flexDirection: 'row',
     gap: spacing.md,
     alignItems: 'flex-start',
     marginBottom: spacing.sm,
   },
+  modalEyebrow: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
   modalHeaderText: {
     flex: 1,
     minWidth: 0,
   },
   modalCloseButton: {
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
+    width: 36,
+    height: 36,
     borderRadius: radius.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalHero: {
+  modalSummaryCard: {
     borderWidth: 1,
-    borderRadius: 22,
+    borderRadius: 20,
     padding: spacing.md,
     gap: spacing.md,
     marginBottom: spacing.md,
   },
-  modalHeroRow: {
+  modalSummaryTopRow: {
     flexDirection: 'row',
     gap: spacing.md,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
-  modalHeroIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.full,
-    borderWidth: 1,
+  modalSummaryIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalHeroText: {
+  modalSummaryText: {
     flex: 1,
     minWidth: 0,
   },
-  modalHeroMeta: {
+  modalSummaryMeta: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
-  modalInfoPill: {
+  modalMetaPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1325,55 +1438,60 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   draftCard: {
-    padding: spacing.lg,
+    padding: spacing.md,
     marginBottom: spacing.sm,
     gap: spacing.sm,
-    borderRadius: 20,
+    borderRadius: 18,
   },
   draftHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   draftRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
-  draftFooter: {
+  draftStatusRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  draftStatusPill: {
+    borderRadius: radius.full,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  modalScrollContent: {
+    paddingBottom: spacing.sm,
   },
   modalTotalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     paddingTop: spacing.md,
     marginBottom: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     gap: spacing.md,
   },
+  modalTotalText: {
+    flex: 1,
+  },
   supermarketImage: {
-    width: 56,
-    height: 56,
+    width: 52,
+    height: 52,
     borderRadius: radius.md,
     flexShrink: 0,
   },
   supermarketPlaceholder: {
-    width: 56,
-    height: 56,
+    width: 52,
+    height: 52,
     borderRadius: radius.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    flexShrink: 0,
-  },
-  selectorWrap: {
-    width: 24,
-    alignItems: 'center',
-    paddingTop: 4,
     flexShrink: 0,
   },
   selectionRow: {
@@ -1391,22 +1509,28 @@ const styles = StyleSheet.create({
   priceStack: {
     alignItems: 'flex-end',
     justifyContent: 'flex-start',
-    gap: 6,
-    minWidth: 98,
+    gap: 2,
+    minWidth: 92,
     flexShrink: 0,
   },
-  pricePill: {
+  statusPill: {
     borderRadius: radius.full,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   expandIconWrap: {
-    width: 30,
-    height: 30,
+    width: 28,
+    height: 28,
     borderRadius: radius.full,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  expandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   dropdownContent: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -1414,12 +1538,8 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     gap: spacing.md,
   },
-  dropdownSection: {
+  itemGroup: {
     gap: spacing.sm,
-    marginBottom: 0,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: spacing.md,
   },
   dropdownHeadingRow: {
     flexDirection: 'row',
@@ -1470,22 +1590,31 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   draftImage: {
-    width: 60,
-    height: 60,
-    borderRadius: radius.lg,
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
     flexShrink: 0,
     overflow: 'hidden',
   },
   draftTextBlock: {
     flex: 1,
     minWidth: 0,
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
-  draftMetaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.sm,
+  draftFieldWrap: {
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
+  },
+  draftFieldLabel: {
+    ...typography.small,
+  },
+  draftFieldInput: {
+    height: 42,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    ...typography.captionMedium,
   },
 });
 
@@ -1527,7 +1656,11 @@ function ComparisonProductRow({
           <View
             style={[
               styles.productPlaceholder,
-              { backgroundColor: theme.colors.primary + '12', borderWidth: 1, borderColor: theme.colors.primary + '18' },
+              {
+                backgroundColor: theme.colors.primary + '12',
+                borderWidth: 1,
+                borderColor: theme.colors.primary + '18',
+              },
             ]}
           >
             <Package size={16} color={theme.colors.primary} />
@@ -1537,21 +1670,25 @@ function ComparisonProductRow({
           <Text numberOfLines={3} style={[typography.captionMedium, { color: theme.colors.text }]}>
             {productName}
           </Text>
-          <Text style={[typography.small, { color: theme.colors.textSecondary }]}>Qty: {quantity}</Text>
+          <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+            Qty: {quantity}
+          </Text>
         </View>
       </View>
       <View style={styles.productRight}>
-        <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-          {unavailable ? 'Status' : 'Total'}
-        </Text>
         <Text
           style={[
             typography.captionMedium,
             { color: unavailable ? theme.colors.warning : theme.colors.primary },
           ]}
         >
-          {unavailable ? 'Not available' : price != null ? `RM ${price.toFixed(2)}` : 'RM -'}
+          {unavailable ? 'Unavailable' : price != null ? `RM ${price.toFixed(2)}` : 'RM -'}
         </Text>
+        {!unavailable ? (
+          <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
+            Estimated total
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -1583,8 +1720,8 @@ function DraftProductRow({
     <Card
       style={{
         ...styles.draftCard,
-        borderColor: available ? theme.colors.success + '20' : theme.colors.warning + '20',
-        backgroundColor: available ? theme.colors.success + '05' : theme.colors.warning + '05',
+        borderColor: available ? theme.colors.borderLight : theme.colors.warning + '25',
+        backgroundColor: theme.colors.background,
       }}
     >
       <View style={styles.draftHeader}>
@@ -1612,58 +1749,112 @@ function DraftProductRow({
           </View>
         )}
         <View style={styles.draftTextBlock}>
-          <Text
-            numberOfLines={4}
-            style={[typography.bodyMedium, { color: theme.colors.text }]}
-          >
+          <Text numberOfLines={3} style={[typography.captionMedium, { color: theme.colors.text }]}>
             {productName}
           </Text>
-          <View style={styles.draftMetaRow}>
-            <Badge
-              label={available ? 'Available' : 'Not available'}
-              variant={available ? 'success' : 'warning'}
-            />
+          <View style={styles.draftStatusRow}>
+            <View
+              style={[
+                styles.draftStatusPill,
+                {
+                  backgroundColor: available
+                    ? theme.colors.primary + '10'
+                    : theme.colors.warning + '10',
+                  borderColor: available
+                    ? theme.colors.primary + '18'
+                    : theme.colors.warning + '20',
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  typography.small,
+                  {
+                    color: available ? theme.colors.primary : theme.colors.warning,
+                    fontWeight: '600',
+                  },
+                ]}
+              >
+                {available ? 'Matched' : 'Optional'}
+              </Text>
+            </View>
             <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-              {available ? 'Price suggested from comparison' : 'Fill this in only if purchased'}
+              {available
+                ? 'Uses the compared store price as a starting point.'
+                : 'Leave blank if you did not buy this item.'}
             </Text>
           </View>
         </View>
       </View>
 
       <View style={styles.draftRow}>
-        <Input
+        <DraftField
           label="Qty"
           value={quantity}
           onChangeText={onQuantityChange}
           keyboardType="numeric"
-          containerStyle={{ flex: 1, minWidth: 110 }}
+          placeholder="0"
         />
-        <Input
-          label="Total Price (RM)"
+        <DraftField
+          label="Paid (RM)"
           value={totalPrice}
           onChangeText={onTotalPriceChange}
           keyboardType="decimal-pad"
           placeholder="0.00"
-          containerStyle={{ flex: 2, minWidth: 170 }}
         />
       </View>
 
-      <View style={styles.draftFooter}>
-        <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
-          Line total: {lineTotal > 0 ? `RM ${lineTotal.toFixed(2)}` : 'RM 0.00'}
-        </Text>
+      {lineTotal > 0 ? (
         <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-          {available ? 'Ready to save' : 'Optional'}
+          Saving {formatPrice(lineTotal)} for this item
         </Text>
-      </View>
+      ) : null}
     </Card>
+  );
+}
+
+function DraftField({
+  label,
+  value,
+  onChangeText,
+  keyboardType,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  keyboardType?: 'numeric' | 'decimal-pad';
+  placeholder?: string;
+}) {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.draftFieldWrap}>
+      <Text style={[styles.draftFieldLabel, { color: theme.colors.textSecondary }]}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType={keyboardType}
+        placeholder={placeholder}
+        placeholderTextColor={theme.colors.textTertiary}
+        style={[
+          styles.draftFieldInput,
+          {
+            color: theme.colors.text,
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      />
+    </View>
   );
 }
 
 function getSupermarketImage(supermarketName: string): ImageSourcePropType | null {
   const normalizedName = supermarketName.trim().toLowerCase();
   if (normalizedName.includes('aeon')) return SUPERMARKET_IMAGES.aeon;
-  if (normalizedName.includes('jaya') && normalizedName.includes('grocer')) return SUPERMARKET_IMAGES['jaya grocer'];
+  if (normalizedName.includes('jaya') && normalizedName.includes('grocer'))
+    return SUPERMARKET_IMAGES['jaya grocer'];
   if (normalizedName.includes('lotus')) return SUPERMARKET_IMAGES["lotus's"];
   if (normalizedName.includes('midas')) return SUPERMARKET_IMAGES['midas mart'];
   if (normalizedName.includes('mydin')) return SUPERMARKET_IMAGES.mydin;
