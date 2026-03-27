@@ -22,11 +22,12 @@ import {
   ChevronDown,
   ChevronUp,
   MapPin,
+  Info,
 } from 'lucide-react-native';
 import { subDays, format } from 'date-fns';
 import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import { useProduct } from '@/hooks/use-products';
-import { useCurrentPrices, usePriceHistories, useLatestPrediction } from '@/hooks/use-pricing';
+import { useCurrentPrices, usePriceHistories, usePricePredictions } from '@/hooks/use-pricing';
 import { useProductListings, useStores } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
 import { Card, PriceText, EmptyState, Button } from '@/components/ui';
@@ -163,14 +164,14 @@ export default function ProductDetailScreen() {
     productId: id,
     limit: 50,
   });
-  const { data: predictionData } = useLatestPrediction(id);
+  const { data: predictionsData } = usePricePredictions(id);
   const { data: listingsRes } = useProductListings({ productId: id, limit: 50 });
   const { data: storesRes, isLoading: storesLoading } = useStores({ page: 1, limit: 1000 });
   const { data: categoriesRes } = useCategories();
 
   const product = productData;
   const prices = pricesData?.data ?? [];
-  const prediction = predictionData;
+  const predictions = predictionsData?.data ?? [];
   const listings = listingsRes?.data ?? [];
   const stores = storesRes?.data ?? [];
 
@@ -496,69 +497,76 @@ export default function ProductDetailScreen() {
 
           <Card style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              {prediction && parseFloat(prediction.pctChange) < 0 ? (
-                <TrendingDown size={18} color={theme.colors.priceDown} />
-              ) : (
-                <TrendingUp
-                  size={18}
-                  color={prediction ? theme.colors.priceUp : theme.colors.textTertiary}
-                />
-              )}
+              <TrendingUp
+                size={18}
+                color={predictions.length > 0 ? theme.colors.primary : theme.colors.textTertiary}
+              />
               <Text style={[typography.h3, { color: theme.colors.text }]}>Price Forecast</Text>
             </View>
 
-            {prediction ? (
+            {predictions.length > 0 ? (
               <>
-                <View style={styles.forecastRow}>
-                  <View style={styles.forecastItem}>
-                    <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                      Predicted Price
-                    </Text>
-                    <Text style={[typography.price, { color: theme.colors.text }]}>
-                      {formatPrice(prediction.yhat)}
-                    </Text>
-                  </View>
-                  <View style={[styles.forecastItem, { alignItems: 'flex-end' }]}>
-                    <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                      Change
-                    </Text>
-                    <Text
-                      style={[
-                        typography.price,
-                        {
-                          color:
-                            parseFloat(prediction.pctChange) < 0
-                              ? theme.colors.priceDown
-                              : theme.colors.priceUp,
-                        },
-                      ]}
-                    >
-                      {parseFloat(prediction.pctChange) > 0 ? '+' : ''}
-                      {parseFloat(prediction.pctChange).toFixed(1)}%
-                    </Text>
-                  </View>
-                </View>
+                {predictions
+                  .slice()
+                  .sort((a, b) => a.horizonDays - b.horizonDays)
+                  .map((p) => {
+                    const pct = parseFloat(p.pctChange);
+                    const isDown = pct < 0;
+                    return (
+                      <View
+                        key={p.pricePredictionId}
+                        style={[
+                          styles.forecastRow,
+                          {
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                            borderBottomColor: theme.colors.border,
+                            paddingVertical: spacing.sm,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[typography.body, { color: theme.colors.textSecondary, flex: 1 }]}
+                        >
+                          {p.horizonDays}-day
+                        </Text>
+                        <View
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+                        >
+                          {isDown ? (
+                            <TrendingDown size={14} color={theme.colors.priceDown} />
+                          ) : (
+                            <TrendingUp size={14} color={theme.colors.priceUp} />
+                          )}
+                          <Text
+                            style={[
+                              typography.price,
+                              {
+                                color: isDown ? theme.colors.priceDown : theme.colors.priceUp,
+                              },
+                            ]}
+                          >
+                            {pct > 0 ? '+' : ''}
+                            {pct.toFixed(1)}%
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
 
-                <Text
-                  style={[
-                    typography.caption,
-                    { color: theme.colors.textTertiary, marginTop: spacing.sm },
-                  ]}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    marginTop: spacing.md,
+                    gap: spacing.xs,
+                  }}
                 >
-                  Expected to{' '}
-                  <Text
-                    style={{
-                      fontWeight: '600',
-                      color:
-                        parseFloat(prediction.pctChange) < 0
-                          ? theme.colors.priceDown
-                          : theme.colors.priceUp,
-                    }}
-                  >
-                    {parseFloat(prediction.pctChange) < 0 ? 'decrease' : 'increase'}
-                  </Text>{' '}
-                  by {formatDate(prediction.targetDate)}
-                </Text>
+                  <Info size={14} color={theme.colors.textTertiary} style={{ marginTop: 2 }} />
+                  <Text style={[typography.caption, { color: theme.colors.textTertiary, flex: 1 }]}>
+                    This forecast is for reference only and is not guaranteed. Actual prices may
+                    vary.
+                  </Text>
+                </View>
               </>
             ) : (
               <Text
