@@ -8,6 +8,7 @@
 
 1. [High-Level Pipeline Overview](#1-high-level-pipeline-overview)
 2. [Database Tables & Schema](#2-database-tables--schema)
+   - [Core Table Usage](#core-table-usage) — `discovered_products`, `products`, `product_listings`
 3. [Pipeline Stages (Detailed)](#3-pipeline-stages-detailed)
 4. [Product Matching Algorithm](#4-product-matching-algorithm)
 5. [State Transitions & Lifecycle](#5-state-transitions--lifecycle)
@@ -191,6 +192,142 @@ erDiagram
 | `price_histories`     | Append-only time-series of all price observations (~8.97M+ records) | Every scrape run   |
 | `job_runs`            | Audit log for BullMQ job execution lifecycle                        | Every scrape run   |
 | `job_logs`            | Streaming progress logs from workers                                | During scrape run  |
+
+### Core Table Usage
+
+#### `discovered_products` — Staging Area for Unrecognized Items
+
+The `discovered_products` table acts as a **quarantine zone** for scraped products that cannot be automatically matched to a canonical product. It is the safety net that ensures no data is lost when the 4-step matching engine fails.
+
+**When is it written to?**
+
+A row is inserted/upserted into `discovered_products` in two scenarios during the matching pipeline:
+
+| Trigger                            | Cause                                                                        | `match_candidate_product_id`         | Status    |
+| ---------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------ | --------- |
+| **Step 2 (fuzzy, brand mismatch)** | pg_trgm found a candidate with similarity ≥ 0.3, but the brand doesn't match | Set to best candidate's `product_id` | `pending` |
+| **Step 3 (no match at all)**       | Barcode, SKU, and fuzzy name all failed — completely unknown product         | `NULL`                               | `pending` |
+
+**Key behavior:**
+
+- **UPSERT on `(supermarket_id, retailer_sku)`** — re-scraping the same product updates name, price, imageUrl etc. without creating duplicate rows
+- **Status is never overwritten by UPSERT** — once an admin sets `approved` or `dismissed`, subsequent scrapes still update the data fields but leave the status intact
+- `match_candidate_product_id` provides a **pre-filled suggestion** for admin review ("this item looks like Product X")
+- `raw_data` (JSONB) stores the full adapter response for debugging or re-processing
+
+**How does data leave this table?**
+
+```mermaid
+flowchart LR
+    DP["discovered_products<br/>(status=pending)"]
+
+    DP -->|"POST /:id/convert"| CONV["Creates NEW product<br/>+ product_listing<br/>+ price records<br/>status → approved"]
+
+    DP -->|"POST /:id/link<br/>{productId}"| LINK["Creates product_listing<br/>under existing product<br/>+ price records<br/>status → approved"]
+
+    DP -->|"PATCH /:id/status<br/>{status:'dismissed'}"| DISMISS["Marked as rejected<br/>No product created<br/>status → dismissed"]
+
+    style DP fill:#ff922b,color:#fff
+    style CONV fill:#51cf66,color:#fff
+    style LINK fill:#51cf66,color:#fff
+    style DISMISS fill:#ff6b6b,color:#fff
+```
+
+**Row count:** Variable — depends on how many new products appear between admin review cycles. Typically hundreds to low thousands during initial onboarding of a new retailer, then low single digits per run once the catalog stabilizes.
+
+---
+
+#### `products` — Canonical, Retailer-Agnostic Product Catalog
+
+The `products` table is the **single source of truth** for every product tracked by the system. It stores retailer-agnostic product data — the same "Milo 1kg" product is represented once in `products`, regardless of how many supermarkets sell it.
+
+**When are rows created?**
+
+| Source              | Method                                  | When                                                                  |
+| ------------------- | --------------------------------------- | --------------------------------------------------------------------- |
+| **Admin Convert**   | `POST /discovered-products/:id/convert` | Admin approves a discovered product → creates a new canonical product |
+| **Product Seeding** | `SeedProductsService`                   | Bulk import from curated CSV/seed data during initial setup           |
+| **Direct API**      | `POST /products`                        | Manual product creation (rare, admin-only)                            |
+
+Products are **never created automatically** by the scraping pipeline. The matching engine only reads from `products` (barcode lookup, fuzzy name match) — it never writes new rows. This ensures data quality through mandatory admin review.
+
+**How is it queried during scraping?**
+
+| Matching Step           | Query                                                                                                              | Index Used                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| **Step 0: Barcode**     | `SELECT * FROM products WHERE barcode = ?`                                                                         | Partial B-tree on `barcode WHERE barcode IS NOT NULL` |
+| **Step 2: Fuzzy name**  | `SELECT *, similarity(name, ?) AS score FROM products WHERE similarity(name, ?) > 0.3 ORDER BY score DESC LIMIT 5` | GIN trigram index on `name`                           |
+| **Step 2: Brand-aware** | `0.7 × similarity(name, ?) + 0.3 × similarity(brand, ?)` composite score                                           | GIN trigram + brand column                            |
+| **Full-text search**    | `SELECT * FROM products WHERE search_vector @@ to_tsquery(?)`                                                      | GIN index on `search_vector` (tsvector)               |
+
+**Special columns:**
+
+- **`search_vector`** (tsvector) — Automatically maintained by a PostgreSQL trigger that concatenates `name || ' ' || brand` and converts to a tsvector. Enables full-text search on the consumer-facing API (product search bar).
+- **`barcode`** (varchar) — EAN-13 or UPC code. Backfilled from `discovered_products` or `product_listings` when a barcode is first seen. Protected by a partial index for sparse data efficiency.
+- **`dietary_tags`** (text[]) — PostgreSQL array storing tags like `vegetarian`, `pescatarian`, `no_pork`, `no_beef`. Used for dietary filtering in the mobile and web apps.
+
+---
+
+#### `product_listings` — Junction Table Linking Products to Supermarkets
+
+The `product_listings` table is the **many-to-many bridge** between `products` and `supermarkets`. Each row represents "Product X is sold at Supermarket Y under SKU Z." All pricing data hangs off this table — both `current_prices` and `price_histories` reference `product_listing_id`.
+
+**Why is it separate from `products`?**
+
+The same canonical product (e.g., "Dutch Lady Full Cream Milk 1L") may be sold at multiple supermarkets under different SKUs, URLs, and pack sizes:
+
+| Supermarket     | retailer_sku       | source_url                    | Same `product_id` |
+| --------------- | ------------------ | ----------------------------- | ----------------- |
+| Jaya Grocer     | `jg-MILK-DL-1L`    | `jayagrocer.com/products/...` | `abc-123`         |
+| Lotus           | `lotus-12345`      | `lotus.com.my/item/...`       | `abc-123`         |
+| Mydin           | `mydin-DL-FM-1000` | `mydin.com.my/p/...`          | `abc-123`         |
+| OpenDOSM (DOSM) | `opendosm-42`      | —                             | `abc-123`         |
+
+Without `product_listings`, you'd have to duplicate the entire `products` row for each supermarket, and cross-retailer price comparison would be impossible.
+
+**When are rows created?**
+
+```mermaid
+flowchart TD
+    subgraph "Automatic (during scraping)"
+        A["Step 0: Barcode match<br/>Product found, but no listing<br/>at this supermarket yet"]
+        B["Step 2: Fuzzy match + brand match<br/>High confidence auto-link"]
+    end
+
+    subgraph "Admin triggered"
+        C["Convert: new product<br/>+ new listing"]
+        D["Link: existing product<br/>+ new listing"]
+    end
+
+    subgraph "OpenDOSM import"
+        E["findOrCreateForOpendosm()<br/>retailer_sku = 'opendosm-{itemCode}'"]
+    end
+
+    A --> PL["product_listings"]
+    B --> PL
+    C --> PL
+    D --> PL
+    E --> PL
+
+    style PL fill:#4a9eff,color:#fff
+```
+
+**`retailer_sku` format by source:**
+
+| Source                | Format                | Example         |
+| --------------------- | --------------------- | --------------- |
+| Jaya Grocer (Shopify) | Shopify variant ID    | `7832913625244` |
+| Lotus (BFF)           | Internal product code | `20089430`      |
+| Mydin (Magento)       | Magento SKU string    | `1001234`       |
+| OpenDOSM import       | `opendosm-{itemCode}` | `opendosm-42`   |
+
+**Relationship to pricing:**
+
+Every price observation is recorded against a `product_listing_id`, not directly against a `product_id`. This means:
+
+- `current_prices` has a **UNIQUE constraint** on `product_listing_id` — exactly one latest price per listing
+- `price_histories` has a **composite index** on `(product_listing_id, observed_at)` — efficient time-series queries
+- Cross-retailer comparison queries JOIN `product_listings` → `products` to group listings by canonical product
 
 ---
 
@@ -1133,3 +1270,322 @@ graph TD
 | `apps/api/src/database/schema/products.ts`                                         | Products, categories schema                         |
 | `apps/api/src/database/schema/pricing.ts`                                          | Current prices, price histories, predictions schema |
 | `apps/api/src/database/schema/jobs.ts`                                             | Job runs, job logs schema                           |
+
+---
+
+## Appendix: Pipeline Overview Diagram
+
+A single mid-level diagram showing the scraping pipeline end-to-end — from retailer websites through matching and admin review to the final price tables, with every database table annotated at the step where it is read or written.
+
+### Mermaid (rendered in Markdown)
+
+```mermaid
+flowchart TD
+    %% ── Trigger ──
+    ADMIN["👤 Admin / Scheduler"] -->|"POST /ingestion/trigger"| API["API Container"]
+    API -->|"INSERT job_runs\n(status=pending)"| JR[("🗄️ job_runs")]
+    API -->|"queue.add()"| REDIS["📮 BullMQ / Redis"]
+
+    %% ── Worker picks up ──
+    REDIS -->|"Job dequeued"| WORKER["Worker Container"]
+    WORKER -->|"UPDATE status=running"| JR
+
+    %% ── Scrape ──
+    WORKER --> SCRAPE["Retailer Adapters\n(Jaya Grocer, Lotus, Mydin)"]
+    SCRAPE -->|"ScrapedProduct[]"| HAS_BC{"Has\nbarcode?"}
+
+    %% ── Step 0: Barcode lookup ──
+    HAS_BC -->|"Yes"| BC_LOOKUP["Barcode lookup\nin products"]
+    BC_LOOKUP --> PROD[("🗄️ products")]
+    PROD --> BC_MATCH{"Barcode\nmatch?"}
+    BC_MATCH -->|"Yes"| LIST_EXISTS{"Listing\nexists?"}
+    LIST_EXISTS -->|"No"| CREATE_LIST0["CREATE\nproduct_listings"]
+    LIST_EXISTS -->|"Yes"| BACKFILL0["Backfill barcode\non listing"]
+    CREATE_LIST0 --> PL[("🗄️ product_listings")]
+    BACKFILL0 --> PL
+    PL --> PRICE_FLOW
+
+    BC_MATCH -->|"No"| SKU_LOOKUP
+
+    %% ── Step 1: SKU lookup ──
+    HAS_BC -->|"No"| SKU_LOOKUP["SKU + supermarket\nlookup in product_listings"]
+    SKU_LOOKUP --> PL2[("🗄️ product_listings")]
+    PL2 --> SKU_MATCH{"SKU\nmatch?"}
+    SKU_MATCH -->|"Yes"| BACKFILL1["Backfill barcode\non listing & product"]
+    BACKFILL1 --> PRICE_FLOW
+
+    %% ── Step 2: Fuzzy name match ──
+    SKU_MATCH -->|"No"| FUZZY["pg_trgm fuzzy\nname search"]
+    FUZZY --> PROD2[("🗄️ products")]
+    PROD2 --> FUZZY_MATCH{"Fuzzy\nmatch?"}
+    FUZZY_MATCH -->|"Yes"| BRAND{"Brand\nmatch?"}
+    BRAND -->|"Yes → auto-link"| CREATE_LIST2["CREATE\nproduct_listings"]
+    CREATE_LIST2 --> PL
+    CREATE_LIST2 --> PRICE_FLOW
+    BRAND -->|"No → stage\nwith candidate"| DP[("🗄️ discovered_products\n(status=pending,\nmatchCandidateProductId)")]
+
+    %% ── Step 3: No match at all ──
+    FUZZY_MATCH -->|"No"| DP
+
+    %% ── Price persistence ──
+    PRICE_FLOW["Price Persistence"]
+    PRICE_FLOW -->|"dedup check\n(already today?)"| PH[("🗄️ price_histories")]
+    PRICE_FLOW -->|"UPSERT"| CP[("🗄️ current_prices")]
+    PRICE_FLOW -->|"INSERT\nsource='scrape'"| PH
+
+    %% ── Admin review ──
+    DP -->|"Convert\n(POST /:id/convert)"| NEW_PROD["INSERT products\n+ product_listings"]
+    NEW_PROD --> PROD
+    NEW_PROD --> PL
+    NEW_PROD --> PRICE_FLOW
+
+    DP -->|"Link\n(POST /:id/link)"| NEW_LIST["INSERT\nproduct_listings"]
+    NEW_LIST --> PL
+    NEW_LIST --> PRICE_FLOW
+
+    DP -->|"Dismiss"| DISMISSED["status=dismissed\n(no further action)"]
+
+    %% ── Consumer layer ──
+    CP --> CONSUMERS["📊 Search · Compare · Charts · ML Forecasts"]
+    PH --> CONSUMERS
+
+    %% ── Styles ──
+    style REDIS fill:#dc382d,color:#fff
+    style PROD fill:#4a9eff,color:#fff
+    style PROD2 fill:#4a9eff,color:#fff
+    style PL fill:#4a9eff,color:#fff
+    style PL2 fill:#4a9eff,color:#fff
+    style DP fill:#ff922b,color:#fff
+    style CP fill:#51cf66,color:#fff
+    style PH fill:#51cf66,color:#fff
+    style DISMISSED fill:#ff6b6b,color:#fff
+    style JR fill:#868e96,color:#fff
+```
+
+### draw.io Compatible Version
+
+Copy the XML below and import into draw.io via **Extras → Edit Diagram** (or save as `.drawio` file). This uses draw.io's Mermaid plugin — paste the Mermaid code inside the `mxGraphModel` wrapper, or use **Arrange → Insert → Advanced → Mermaid** in draw.io.
+
+```xml
+<mxfile>
+  <diagram name="Scraping Pipeline" id="scraping-pipeline-overview">
+    <mxGraphModel>
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <UserObject label="Mermaid Diagram — paste the code below into draw.io's Mermaid import" id="note">
+          <mxCell vertex="1" parent="1">
+            <mxGeometry x="20" y="20" width="600" height="40" as="geometry"/>
+          </mxCell>
+        </UserObject>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
+```
+
+**draw.io Mermaid code** (paste into Arrange → Insert → Advanced → Mermaid):
+
+```text
+flowchart TD
+    ADMIN["Admin / Scheduler"] -->|"POST /ingestion/trigger"| API["API Container"]
+    API -->|"INSERT job_runs (pending)"| JR[("job_runs")]
+    API -->|"queue.add()"| REDIS["BullMQ / Redis"]
+
+    REDIS -->|"Job dequeued"| WORKER["Worker Container"]
+    WORKER -->|"UPDATE status=running"| JR
+
+    WORKER --> SCRAPE["Retailer Adapters\n(Jaya Grocer, Lotus, Mydin)"]
+    SCRAPE -->|"ScrapedProduct[]"| HAS_BC{"Has barcode?"}
+
+    HAS_BC -->|"Yes"| BC_LOOKUP["Barcode lookup\nin products"]
+    BC_LOOKUP --> PROD[("products")]
+    PROD --> BC_MATCH{"Barcode match?"}
+    BC_MATCH -->|"Yes"| LIST_EXISTS{"Listing exists?"}
+    LIST_EXISTS -->|"No"| CREATE_LIST0["CREATE product_listings"]
+    LIST_EXISTS -->|"Yes"| BACKFILL0["Backfill barcode on listing"]
+    CREATE_LIST0 --> PL[("product_listings")]
+    BACKFILL0 --> PL
+    PL --> PRICE_FLOW
+
+    BC_MATCH -->|"No"| SKU_LOOKUP
+
+    HAS_BC -->|"No"| SKU_LOOKUP["SKU + supermarket\nlookup in product_listings"]
+    SKU_LOOKUP --> PL2[("product_listings")]
+    PL2 --> SKU_MATCH{"SKU match?"}
+    SKU_MATCH -->|"Yes"| BACKFILL1["Backfill barcode\non listing & product"]
+    BACKFILL1 --> PRICE_FLOW
+
+    SKU_MATCH -->|"No"| FUZZY["pg_trgm fuzzy name search"]
+    FUZZY --> PROD2[("products")]
+    PROD2 --> FUZZY_MATCH{"Fuzzy match?"}
+    FUZZY_MATCH -->|"Yes"| BRAND{"Brand match?"}
+    BRAND -->|"Yes: auto-link"| CREATE_LIST2["CREATE product_listings"]
+    CREATE_LIST2 --> PL
+    CREATE_LIST2 --> PRICE_FLOW
+    BRAND -->|"No: stage with candidate"| DP[("discovered_products\n(status=pending)")]
+
+    FUZZY_MATCH -->|"No"| DP
+
+    PRICE_FLOW["Price Persistence"]
+    PRICE_FLOW -->|"dedup check"| PH[("price_histories")]
+    PRICE_FLOW -->|"UPSERT"| CP[("current_prices")]
+    PRICE_FLOW -->|"INSERT source=scrape"| PH
+
+    DP -->|"Convert"| NEW_PROD["INSERT products + product_listings"]
+    NEW_PROD --> PROD
+    NEW_PROD --> PL
+    NEW_PROD --> PRICE_FLOW
+
+    DP -->|"Link"| NEW_LIST["INSERT product_listings"]
+    NEW_LIST --> PL
+    NEW_LIST --> PRICE_FLOW
+
+    DP -->|"Dismiss"| DISMISSED["status=dismissed"]
+
+    CP --> CONSUMERS["Search / Compare / Charts / ML"]
+    PH --> CONSUMERS
+```
+
+---
+
+## Appendix: High-Level Pipeline Overview (Mermaid)
+
+A bird's-eye view of the scraping pipeline — equivalent to the ASCII diagram in Section 1, but rendered as Mermaid with explanatory annotations at each stage.
+
+```mermaid
+flowchart LR
+    subgraph SRC["1. Retailer Websites"]
+        direction TB
+        JG["Jaya Grocer\n(Shopify API)"]
+        LT["Lotus\n(BFF REST)"]
+        MD["Mydin\n(Magento GraphQL)"]
+        AE["AEON\n(Spresso SPA ⚠️)"]
+    end
+
+    subgraph QUEUE["2. BullMQ Queue"]
+        direction TB
+        Q["ingestion queue\n(Redis 7.4)"]
+        Q_NOTE["Exponential backoff\nConcurrency = 1\nJob dedup by supermarket"]
+    end
+
+    subgraph SVC["3. Ingestion Service"]
+        direction TB
+        ORCH["Orchestrator\n(ingestion.service.ts)"]
+        ORCH_NOTE["Calls retailer adapter\nIterates ScrapedProduct[]\nDelegates to matching engine"]
+    end
+
+    subgraph MATCH["4. Matching Engine"]
+        direction TB
+        ENG["4-Step Matcher"]
+        ENG_NOTE["Step 0: Barcode → products\nStep 1: SKU → product_listings\nStep 2: Fuzzy name (pg_trgm)\nStep 3: No match → staging"]
+    end
+
+    subgraph DEST["5. Canonical Products + Pricing"]
+        direction TB
+        PROD["products\n+ product_listings"]
+        PRICE["current_prices\n+ price_histories"]
+    end
+
+    subgraph STAGING["Discovered Products"]
+        direction TB
+        DP["discovered_products\n(status=pending)"]
+        DP_NOTE["Unmatched items\nqueued for admin review"]
+    end
+
+    subgraph ADMIN["6. Admin Review"]
+        direction TB
+        REV["Convert / Link / Dismiss"]
+        REV_NOTE["Convert → new product + listing\nLink → existing product + listing\nDismiss → rejected, no action"]
+    end
+
+    SRC -->|"HTTP scrape\n(adapter per retailer)"| QUEUE
+    QUEUE -->|"Worker dequeues job\nUPDATE job_runs=running"| SVC
+    SVC -->|"ScrapedProduct[]"| MATCH
+    MATCH -->|"Matched"| DEST
+    MATCH -->|"Unmatched"| STAGING
+    STAGING --> ADMIN
+    ADMIN -->|"Approved"| DEST
+
+    style SRC fill:#e7f5ff,stroke:#4a9eff
+    style QUEUE fill:#fff3f3,stroke:#dc382d
+    style SVC fill:#f8f9fa,stroke:#868e96
+    style MATCH fill:#fff9db,stroke:#ffd43b
+    style DEST fill:#ebfbee,stroke:#51cf66
+    style STAGING fill:#fff4e6,stroke:#ff922b
+    style ADMIN fill:#f3f0ff,stroke:#845ef7
+```
+
+**Stage-by-stage explanation:**
+
+| Stage | Name                             | What Happens                                                                                                                                                                  | Key Tables                                                              |
+| ----- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **1** | **Retailer Websites**            | Each adapter scrapes one supermarket's product catalog via HTTP (Shopify, REST, GraphQL). AEON uses Playwright but is currently blocked.                                      | — (external)                                                            |
+| **2** | **BullMQ Queue**                 | The API container enqueues an `ingestion` job into Redis. Each supermarket is a separate job. Exponential backoff retries on transient failures.                              | `job_runs` (INSERT pending)                                             |
+| **3** | **Ingestion Service**            | The worker container picks up the job, calls the appropriate adapter, and receives an array of `ScrapedProduct[]`. It then iterates each product through the matching engine. | `job_runs` (UPDATE running)                                             |
+| **4** | **Matching Engine**              | Each scraped product goes through 4 sequential steps: barcode lookup → SKU lookup → fuzzy name match → no-match staging. The first step that succeeds wins.                   | `products` (READ), `product_listings` (READ/WRITE)                      |
+| **5** | **Canonical Products + Pricing** | Matched products get their prices written: `current_prices` is UPSERTed (latest price), `price_histories` gets an INSERT (append-only log).                                   | `current_prices`, `price_histories`                                     |
+| **6** | **Admin Review**                 | Unmatched products land in `discovered_products` for human review. Admins can Convert (create new product), Link (attach to existing), or Dismiss (reject).                   | `discovered_products`, then `products` + `product_listings` on approval |
+
+---
+
+## Appendix: Core Tables & Their Roles
+
+A visual overview of every database table involved in the scraping pipeline, with a description of each table's purpose and how it relates to the pipeline.
+
+```mermaid
+flowchart TB
+    subgraph CATALOG["Product Catalog"]
+        PROD[("products\n─────────────────\nCanonical, retailer-agnostic\nproduct records. One row per\nunique real-world product.\nBarcode + fuzzy name indexed.\n~5,000+ rows")]
+        CAT[("categories\n─────────────────\nHierarchical taxonomy\n(e.g. Dairy → Milk).\nSeeded once, rarely changed.\n~15 rows")]
+        CAT -->|"1:N"| PROD
+    end
+
+    subgraph RETAIL["Retailer Layer"]
+        SM[("supermarkets\n─────────────────\nRegistry of retailer chains.\nJaya Grocer, Lotus, Mydin, AEON.\nSeeded once.\n4 rows")]
+        PL[("product_listings\n─────────────────\nJunction: product × supermarket.\nEach row = 'Product X sold at\nSupermarket Y under SKU Z'.\nAll pricing hangs off this table.\n~17,100 rows")]
+        SM -->|"1:N"| PL
+        PROD -->|"1:N"| PL
+    end
+
+    subgraph PRICING["Price Data"]
+        CP[("current_prices\n─────────────────\nMaterialized latest price.\n1 row per listing (UPSERT).\nPowers search results and\nprice comparison.\n~17,100 rows")]
+        PH[("price_histories\n─────────────────\nAppend-only time-series log.\nEvery price observation ever\nrecorded. Source: scrape,\nopendosm, manual.\n~8.97M+ rows")]
+        PL -->|"1:1"| CP
+        PL -->|"1:N"| PH
+    end
+
+    subgraph STAGING["Staging"]
+        DP[("discovered_products\n─────────────────\nQuarantine for unmatched\nscraped items. Awaits admin\nConvert / Link / Dismiss.\nUPSERT on (supermarket_id,\nretailer_sku).\nVariable row count")]
+        SM -->|"1:N"| DP
+        PROD -.->|"match candidate\n(suggested link)"| DP
+    end
+
+    subgraph JOBS["Job Tracking"]
+        JR[("job_runs\n─────────────────\nAudit log for every BullMQ\njob. Tracks status lifecycle:\npending → running → completed\nor failed. 1 row per scrape run.")]
+        JL[("job_logs\n─────────────────\nStreaming progress logs\nfrom workers. INSERT-only\nduring job execution.\nN rows per job run.")]
+        JR -->|"1:N"| JL
+    end
+
+    style PROD fill:#4a9eff,color:#fff
+    style PL fill:#4a9eff,color:#fff
+    style CP fill:#51cf66,color:#fff
+    style PH fill:#51cf66,color:#fff
+    style DP fill:#ff922b,color:#fff
+    style SM fill:#868e96,color:#fff
+    style CAT fill:#868e96,color:#fff
+    style JR fill:#868e96,color:#fff
+    style JL fill:#868e96,color:#fff
+```
+
+| Table                     | Role in Pipeline                                                                                                                                                   | Read By                                                | Written By                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------ |
+| **`products`**            | Canonical product catalog. The matching engine reads this to find barcode and fuzzy name matches. Never written by the scraper — only by admin actions or seeding. | Matching engine (Step 0 barcode, Step 2 fuzzy)         | Admin Convert, Product Seeding                                           |
+| **`categories`**          | Taxonomy for grouping products. Referenced by `products.category_id`.                                                                                              | Product creation (FK lookup)                           | Seeded once                                                              |
+| **`supermarkets`**        | Registry of the 4 retailer chains. Referenced by `product_listings` and `discovered_products`.                                                                     | Adapter selection, FK lookups                          | Seeded once                                                              |
+| **`product_listings`**    | Bridge between products and supermarkets. Every matched scraped product resolves to a listing. All price records hang off `product_listing_id`.                    | Matching engine (Step 1 SKU lookup), Price persistence | Matching engine (auto-create on barcode/fuzzy match), Admin Convert/Link |
+| **`current_prices`**      | The "price tag" — one row per listing showing the latest price. UPSERTed on every scrape run. Powers the search API and price comparison.                          | Consumer APIs (search, compare)                        | Price persistence (UPSERT)                                               |
+| **`price_histories`**     | Complete historical record of every price observation. Append-only, never updated. Powers charts, analytics, and ML forecasting.                                   | Charts API, ML forecasting (Prophet)                   | Price persistence (INSERT), OpenDOSM import                              |
+| **`discovered_products`** | Quarantine for products the matching engine couldn't auto-resolve. Admins review and Convert/Link/Dismiss. UPSERT prevents duplicates across scrape runs.          | Admin review UI                                        | Matching engine (Step 2 brand mismatch, Step 3 no match)                 |
+| **`job_runs`**            | Audit trail for BullMQ jobs. One row per scrape trigger. Tracks pending → running → completed/failed with duration and error summary.                              | Admin dashboard (job history)                          | API trigger (INSERT), Worker lifecycle hooks (UPDATE)                    |
+| **`job_logs`**            | Detailed progress messages emitted during a scrape run. Enables real-time progress tracking and post-mortem debugging.                                             | Admin dashboard (job detail view)                      | Worker (INSERT during execution)                                         |
