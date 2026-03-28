@@ -1,4 +1,4 @@
-# Pending work
+﻿# Pending work
 
 ## A. Authentication, account, and user input handling
 
@@ -203,128 +203,135 @@
 
 ## H. Cart data model and cart behavior
 
-32. Modify the database so a user can only have **one cart**
+32. ✅ Modify the database so a user can only have **one cart**
 
-33. Update schema and logic accordingly
+33. ✅ Update schema and logic accordingly
 
 - backend logic
 - cart retrieval logic
 - cart update logic
 - frontend assumptions
 
-34. Perform schema change properly through:
+34. ✅ Perform schema change properly through:
 
 - Drizzle generate
 - Drizzle migrate
 
-35. Verify that existing cart flow still works correctly after one-cart change
+35. ✅ Verify that existing cart flow still works correctly after one-cart change
 
 ---
 
 ## I. Cart availability checking before comparison
 
-36. Add a **pre-comparison availability check** at cart stage
+36. ✅ Add a **pre-comparison availability check** at cart stage
 
-37. Before user proceeds to comparison:
+37. ✅ Before user proceeds to comparison:
 
-- check all stores within the user’s selected radius
+- check all stores within the user's selected radius
 - check which cart items are available
 - detect which items are unavailable in all nearby stores
 
-38. If an item is unavailable in all stores within radius:
+38. ✅ If an item is unavailable in all stores within radius:
 
 - inform user clearly
 - do not silently ignore it
 - do not proceed as if everything is normal
 
-39. Show message telling user the item is not available within current radius
+39. ✅ Show message telling user the item is not available within current radius
 
-40. Suggest user to increase the radius
+40. ✅ Suggest user to increase the radius
 
-41. Show dialog prompting whether user wants to go to the **preference page**
+41. ✅ Show dialog prompting whether user wants to go to the **preference page**
 
-42. Allow user to choose an action directly from the flow:
+- Cart page shows current radius with a "Change Radius" chip that navigates to preferences
+
+42. ✅ Allow user to choose an action directly from the flow:
 
 - go to preference page
 - stay and edit cart
 - remove unavailable item
 
-43. Allow user to **remove unavailable items from cart**
+43. ✅ Allow user to **remove unavailable items from cart**
 
-44. Only proceed to comparison after availability issue has been handled properly
+- Individual delete per unavailable item
+- "Remove All" button to bulk-remove all unavailable items
+
+44. ✅ Only proceed to comparison after availability issue has been handled properly
+
+- Compare button is disabled while any unavailable items remain
 
 ---
 
 ## J. Supermarket comparison logic redesign
 
-45. Remove the current **partial / full** comparison concept completely
+45. ✅ Remove the current **partial / full** comparison concept completely
 
-46. Redesign comparison logic based on **actual item availability within radius**
+46. ✅ Redesign comparison logic based on **actual item availability within radius**
 
-47. Comparison must only consider stores that actually have the relevant cart items
+47. ✅ Comparison must only consider stores that actually have the relevant cart items
 
-48. Build comparison options dynamically from available data, not from fixed modes
+48. ✅ Build comparison options dynamically from available data, not from fixed modes
 
-49. If one store contains all required cart items, show that as one valid option
+49. ✅ If one store contains all required cart items, show that as one valid option
 
-50. If no single store contains all required items, generate valid multi-store options from stores that together cover the needed items
+50. ✅ If no single store contains all required items, generate valid multi-store options from stores that together cover the needed items
 
-51. For each valid multi-store option:
+51. ✅ For each valid multi-store option:
 
 - only use stores that actually have the required items
 - assign each item to the cheapest available store within that chosen combination
 
-52. Comparison should therefore produce realistic options such as:
+52. ✅ Comparison should therefore produce realistic options such as:
 
 - Store A only
 - Store A + Store B
 - Store B + Store C
 - other valid combinations that cover the cart
 
-53. Do not compare unavailable items
+53. ✅ Do not compare unavailable items
 
 - only compare based on actual available products
 
-54. Make sure comparison output still guarantees that the user can buy all required included items in that option
+54. ✅ Make sure comparison output still guarantees that the user can buy all required included items in that option
 
-55. Avoid misleading comparison results that look cheap only because some items are missing
+55. ✅ Avoid misleading comparison results that look cheap only because some items are missing
 
-56. At the comparison page, when user taps on a cart item, show an **overlay** displaying that item’s price across all supermarkets
+56. ⬜ At the comparison page, when user taps on a cart item, show an **overlay** displaying that item's price across all supermarkets
 
-57. In that overlay, show only relevant store-level information for the selected item, such as:
+57. ⬜ In that overlay, show only relevant store-level information for the selected item, such as:
 
 - supermarket/store name
 - item price
 - availability
 - distance if needed
 
-58. Make sure this overlay helps user understand why a certain item was assigned to a certain store in the comparison result
+58. ⬜ Make sure this overlay helps user understand why a certain item was assigned to a certain store in the comparison result
 
 ---
 
 ## K. Distance calculation and ranking
 
-59. Implement proper **distance calculation** between:
+59. ✅ Implement proper **distance calculation** between:
 
-- user’s current location
+- user's current location
 - store coordinates
 
-60. Use distance calculation in filtering stores within radius
+60. ✅ Use distance calculation in filtering stores within radius
 
-61. Use distance calculation in comparison ranking
+61. ✅ Use distance calculation in comparison ranking
 
-62. Allow sorting comparison results by:
+62. ✅ Allow sorting comparison results by:
 
 - cheapest total price
 - distance
 
-63. Define clearly how distance is presented in UI
+63. ✅ Define clearly how distance is presented in UI
 
 - per store
 - total travel implication if relevant
 - nearest option ranking
 
-64. Decide and implement the actual distance formula consistently in system logic
+64. ✅ Decide and implement the actual distance formula consistently in system logic
 
 ---
 
@@ -346,7 +353,7 @@
 
 70. Review the naming of the related section so it does not sound like a promotion feature
 
-71. Improve the wording of “recommendation”-style content so it feels like useful spending insight, not marketing or promo content
+71. Improve the wording of â€œrecommendationâ€-style content so it feels like useful spending insight, not marketing or promo content
 
 72. Update both backend naming if needed and frontend display naming consistently
 
