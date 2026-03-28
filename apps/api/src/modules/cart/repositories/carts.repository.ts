@@ -42,6 +42,11 @@ export class CartsRepository {
     return { data, total: countResult.length };
   }
 
+  async findByUserIdSingle(userId: string): Promise<Cart | undefined> {
+    const [cart] = await this.db.select().from(carts).where(eq(carts.userId, userId)).limit(1);
+    return cart;
+  }
+
   async update(cartId: string, data: Partial<NewCart>): Promise<Cart | undefined> {
     const [cart] = await this.db
       .update(carts)

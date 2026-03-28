@@ -8,6 +8,7 @@ import {
   Dimensions,
   Image,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import * as Location from 'expo-location';
 import Svg, { Polyline, Line, Circle, Text as SvgText } from 'react-native-svg';
@@ -32,6 +33,7 @@ import { useProductListings, useStores } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
 import { Card, PriceText, EmptyState, Button } from '@/components/ui';
 import { calculateDistanceKm, formatPrice, formatDate, formatDistanceKm } from '@/lib/utils';
+import { useEnsureCart, useAddCartItem } from '@/hooks/use-carts';
 import type { CurrentPrice, Store as RetailStore } from '@/types';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -144,6 +146,38 @@ function PriceLineChart({
         fill={t.colors.primary}
       />
     </Svg>
+  );
+}
+
+function AddToCartButton({ productId }: { productId: string }) {
+  const theme = useTheme();
+  const router = useRouter();
+  const ensureCart = useEnsureCart();
+  const addItem = useAddCartItem();
+  const isAdding = ensureCart.isPending || addItem.isPending;
+
+  const handleAdd = async () => {
+    try {
+      const cart = await ensureCart.mutateAsync();
+      await addItem.mutateAsync({ cartId: cart.cartId, productId, quantity: 1 });
+      Alert.alert('Added to Cart', 'Product has been added to your cart.', [
+        { text: 'Keep Browsing', onPress: () => {} },
+        { text: 'View Cart', onPress: () => router.push('/(tabs)/carts') },
+      ]);
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to add item to cart');
+    }
+  };
+
+  return (
+    <Button
+      title={isAdding ? 'Adding…' : 'Add to Cart'}
+      variant="primary"
+      size="lg"
+      onPress={handleAdd}
+      loading={isAdding}
+      style={styles.bottomBtn}
+    />
   );
 }
 
@@ -812,13 +846,7 @@ export default function ProductDetailScreen() {
               onPress={() => router.push({ pathname: '/alerts/create', params: { productId: id } })}
               style={styles.bottomBtn}
             />
-            <Button
-              title="Add to Cart"
-              variant="primary"
-              size="lg"
-              onPress={() => router.push({ pathname: '/cart/add', params: { productId: id } })}
-              style={styles.bottomBtn}
-            />
+            <AddToCartButton productId={id as string} />
           </View>
         </View>
       </View>

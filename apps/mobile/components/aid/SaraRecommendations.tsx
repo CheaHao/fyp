@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, FlatList, Text, View } from 'react-native';
 import { ShoppingBag } from 'lucide-react-native';
 import { useAidEligibleSupermarkets, useSaraRecommendations } from '@/hooks/use-aid';
 import { useCategories } from '@/hooks/use-categories';
-import { useCreateCart, useAddCartItem } from '@/hooks/use-carts';
+import { useEnsureCart, useAddCartItem } from '@/hooks/use-carts';
 import { useSupermarkets } from '@/hooks/use-retailers';
 import { useTheme } from '@/lib/theme';
 import { Card, Button, EmptyState } from '@/components/ui';
@@ -24,7 +24,7 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
   const { data: eligibleData } = useAidEligibleSupermarkets(programId);
   const { data: supermarketsData } = useSupermarkets();
   const { data: categoriesData } = useCategories();
-  const createCart = useCreateCart();
+  const ensureCart = useEnsureCart();
   const addCartItem = useAddCartItem();
   const [addingToCart, setAddingToCart] = useState(false);
 
@@ -60,13 +60,7 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
     if (!products.length) return;
     setAddingToCart(true);
     try {
-      const now = new Date();
-      const cartName = `SARA Basket ${now.toLocaleDateString('en-MY', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })}`;
-      const cart = await createCart.mutateAsync({ name: cartName });
+      const cart = await ensureCart.mutateAsync();
       for (const product of products) {
         await addCartItem.mutateAsync({
           cartId: cart.cartId,
@@ -74,17 +68,14 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
           quantity: 1,
         });
       }
-      Alert.alert(
-        'Cart created',
-        `"${cartName}" with ${products.length} items has been added to your carts.`,
-      );
+      Alert.alert('Added to Cart', `${products.length} items have been added to your cart.`);
     } catch (err) {
-      Alert.alert('Error', 'Failed to create cart. Please try again.');
+      Alert.alert('Error', 'Failed to add items to cart. Please try again.');
       if (__DEV__) console.error('[SaraRecommendations] add to cart error:', err);
     } finally {
       setAddingToCart(false);
     }
-  }, [products, createCart, addCartItem]);
+  }, [products, ensureCart, addCartItem]);
 
   const renderItem = useCallback(
     ({ item }: { item: SaraBasketProduct }) => <SaraProductCard product={item} />,

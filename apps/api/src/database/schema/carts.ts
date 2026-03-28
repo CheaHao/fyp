@@ -4,16 +4,20 @@ import { products } from './products';
 
 // ─── Carts ──────────────────────────────────────────────────────────────────
 
-export const carts = pgTable('carts', {
-  cartId: uuid('cart_id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.userId, { onDelete: 'cascade' }),
-  name: varchar('name', { length: 255 }).notNull(),
-  status: varchar('status', { length: 20 }).notNull().default('active'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const carts = pgTable(
+  'carts',
+  {
+    cartId: uuid('cart_id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.userId, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 255 }).notNull().default('My Cart'),
+    status: varchar('status', { length: 20 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('carts_user_id_unique').on(t.userId)],
+);
 
 // ─── Cart Items ─────────────────────────────────────────────────────────────
 

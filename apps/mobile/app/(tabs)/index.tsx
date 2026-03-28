@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme, spacing, radius, shadows } from '@/lib/theme';
 import { useCategories } from '@/hooks/use-categories';
-import { useCarts } from '@/hooks/use-carts';
+import { useMyCart, useCart } from '@/hooks/use-carts';
 import { useSpending } from '@/hooks/use-spending';
 import { useFeaturedProducts } from '@/hooks/use-search';
 import { SearchBar, Skeleton } from '@/components/ui';
@@ -93,10 +93,7 @@ function LoadingCategories() {
         >
           <View style={styles.categoryGroupHeader}>
             <View
-              style={[
-                styles.categoryGroupBadge,
-                { backgroundColor: theme.colors.primary + '12' },
-              ]}
+              style={[styles.categoryGroupBadge, { backgroundColor: theme.colors.primary + '12' }]}
             >
               <Skeleton width={16} height={16} borderRadius={999} />
             </View>
@@ -259,10 +256,7 @@ function RecentPurchaseCard({
 
       <View style={styles.recentCardBody}>
         <View style={styles.recentCardTitleRow}>
-          <Text
-            numberOfLines={2}
-            style={[styles.recentCardTitle, { color: theme.colors.text }]}
-          >
+          <Text numberOfLines={2} style={[styles.recentCardTitle, { color: theme.colors.text }]}>
             {item.name}
           </Text>
         </View>
@@ -308,7 +302,8 @@ export default function HomeScreen() {
     isLoading: categoriesLoading,
     refetch: refetchCategories,
   } = useCategories();
-  const { data: cartsData } = useCarts({ page: 1, limit: 1 });
+  const { data: myCart } = useMyCart();
+  const { data: cartDetail } = useCart(myCart?.cartId ?? '');
   const { data: spendingData, refetch: refetchSpending } = useSpending({ limit: 5 });
   const { data: featuredData, refetch: refetchFeatured } = useFeaturedProducts(10);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -392,7 +387,7 @@ export default function HomeScreen() {
   const carouselInterval = CARD_WIDTH + CARD_GAP;
   const carouselBaseCount = recentItems.length;
   const carouselStartIndex = carouselBaseCount > 1 ? carouselBaseCount : 0;
-  const cartCount = cartsData?.total ?? 0;
+  const cartItemCount = cartDetail?.items?.length ?? 0;
 
   useEffect(() => {
     if (carouselBaseCount <= 1) return;
@@ -488,7 +483,7 @@ export default function HomeScreen() {
             style={styles.headerIconButton}
           >
             <ShoppingCart size={20} color={theme.colors.text} />
-            {cartCount > 0 ? (
+            {cartItemCount > 0 ? (
               <View
                 style={[
                   styles.headerCartBadge,
@@ -499,7 +494,7 @@ export default function HomeScreen() {
                 ]}
               >
                 <Text style={styles.headerCartBadgeText}>
-                  {cartCount > 99 ? '99+' : String(cartCount)}
+                  {cartItemCount > 99 ? '99+' : String(cartItemCount)}
                 </Text>
               </View>
             ) : null}
@@ -569,15 +564,11 @@ export default function HomeScreen() {
                   Jump back into your last basket
                 </Text>
                 <Text
-                  style={[
-                    styles.recentSectionDescription,
-                    { color: theme.colors.textSecondary },
-                  ]}
+                  style={[styles.recentSectionDescription, { color: theme.colors.textSecondary }]}
                 >
                   {recentItems.length} products ready to reopen
                 </Text>
               </View>
-
             </View>
 
             <FlatList
@@ -647,7 +638,9 @@ export default function HomeScreen() {
                   },
                 ]}
               >
-                <Text style={[styles.sectionActionLabel, { color: theme.colors.primary }]}>View all</Text>
+                <Text style={[styles.sectionActionLabel, { color: theme.colors.primary }]}>
+                  View all
+                </Text>
                 <ChevronRight size={14} color={theme.colors.primary} />
               </TouchableOpacity>
             </View>
@@ -674,7 +667,9 @@ export default function HomeScreen() {
                           { backgroundColor: theme.colors.primary + '12' },
                         ]}
                       >
-                        <Text style={[styles.categoryGroupBadgeText, { color: theme.colors.primary }]}>
+                        <Text
+                          style={[styles.categoryGroupBadgeText, { color: theme.colors.primary }]}
+                        >
                           {group.letter}
                         </Text>
                       </View>

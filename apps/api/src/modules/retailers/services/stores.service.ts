@@ -3,6 +3,13 @@ import { StoresRepository } from '../repositories';
 import { SupermarketsRepository } from '../repositories';
 import { CreateStoreDto, UpdateStoreDto, StoreResponseDto } from '../dto';
 import { Store } from '../interfaces';
+import { calculateDistanceKm } from '@common/utils/distance';
+
+export interface NearbyStore {
+  store: Store;
+  supermarketId: string;
+  distanceKm: number;
+}
 
 @Injectable()
 export class StoresService {
@@ -96,6 +103,21 @@ export class StoresService {
     if (!deleted) {
       throw new NotFoundException(`Store ${storeId} not found`);
     }
+  }
+
+  async findNearby(lat: number, lon: number, radiusKm: number): Promise<NearbyStore[]> {
+    const allStores = await this.storesRepository.findAllWithCoordinates();
+    const nearby: NearbyStore[] = [];
+
+    for (const store of allStores) {
+      if (store.lat == null || store.lon == null) continue;
+      const distanceKm = calculateDistanceKm({ lat, lon }, { lat: store.lat, lon: store.lon });
+      if (distanceKm <= radiusKm) {
+        nearby.push({ store, supermarketId: store.supermarketId, distanceKm });
+      }
+    }
+
+    return nearby.sort((a, b) => a.distanceKm - b.distanceKm);
   }
 
   private toResponseDto(store: Store): StoreResponseDto {

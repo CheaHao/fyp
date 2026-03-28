@@ -18,42 +18,28 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import {
-  CheckCircle2,
+  Check,
   ChevronDown,
   ChevronUp,
-  Circle,
   MapPin,
   Package,
   Store,
   X,
+  DollarSign,
+  Navigation,
+  Trophy,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart, useCartComparison, useDeleteCart } from '@/hooks/use-carts';
 import { useProductsByIds } from '@/hooks/use-products';
 import { useCreateSpending } from '@/hooks/use-spending';
-import { useStores } from '@/hooks/use-retailers';
-import { Card, Button, Input, EmptyState, PriceText } from '@/components/ui';
+import { Card, Button, EmptyState, PriceText } from '@/components/ui';
 import { API_BASE_URL } from '@/lib/constants';
-import { calculateDistanceKm, formatDistanceKm, formatPrice } from '@/lib/utils';
+import { formatDistanceKm, formatPrice } from '@/lib/utils';
 import { useTheme, typography, spacing, radius, shadows } from '@/lib/theme';
-import type { CartComparisonItem, CartComparisonRetailer, CreateSpendingInput } from '@/types';
+import type { ComparisonOption, ComparisonAssignment, CreateSpendingInput } from '@/types';
 
-type SortMode = 'best_price' | 'distance';
-
-type RetailerView = CartComparisonRetailer & {
-  distanceKm: number | null;
-  nearestStoreId: string | null;
-  nearestStoreName: string | null;
-};
-
-type DraftItem = {
-  productId: string;
-  productName: string;
-  imageUrl: string | null;
-  quantity: string;
-  totalPrice: string;
-  available: boolean;
-};
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function normalizeRouteParam(value: string | string[] | undefined) {
   if (Array.isArray(value)) return value[0] ?? '';
@@ -62,19 +48,6 @@ function normalizeRouteParam(value: string | string[] | undefined) {
 
 function roundMoney(value: number) {
   return Math.round(value * 100) / 100;
-}
-
-function formatItemLabel(count: number, noun = 'item') {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
-
-function getPrimaryComparisonItem(items: CartComparisonItem[], productId: string) {
-  return items.find((item) => item.productId === productId);
-}
-
-function normalizeAmount(value: unknown): number | null {
-  const amount = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(amount) ? amount : null;
 }
 
 function resolveImageUri(value: string | null | undefined) {
@@ -100,6 +73,67 @@ const SUPERMARKET_IMAGES: Record<string, ImageSourcePropType> = {
   mydin: require('@/assets/mydin.png'),
 };
 
+function getSupermarketImage(supermarketName: string): ImageSourcePropType | null {
+  const normalizedName = supermarketName.trim().toLowerCase();
+  if (normalizedName.includes('aeon')) return SUPERMARKET_IMAGES.aeon;
+  if (normalizedName.includes('jaya') && normalizedName.includes('grocer'))
+    return SUPERMARKET_IMAGES['jaya grocer'];
+  if (normalizedName.includes('lotus')) return SUPERMARKET_IMAGES["lotus's"];
+  if (normalizedName.includes('midas')) return SUPERMARKET_IMAGES['midas mart'];
+  if (normalizedName.includes('mydin')) return SUPERMARKET_IMAGES.mydin;
+  return null;
+}
+
+type StoreGroup = {
+  supermarketId: string;
+  supermarketName: string;
+  storeName: string;
+  distanceKm: number | null;
+  assignments: ComparisonAssignment[];
+};
+
+function groupAssignmentsByStore(option: ComparisonOption): StoreGroup[] {
+  const map = new Map<string, StoreGroup>();
+  const storeInfo = new Map(option.stores.map((s) => [s.supermarketId, s]));
+
+  for (const a of option.assignments) {
+    let group = map.get(a.assignedSupermarketId);
+    if (!group) {
+      const info = storeInfo.get(a.assignedSupermarketId);
+      group = {
+        supermarketId: a.assignedSupermarketId,
+        supermarketName: a.assignedSupermarketName,
+        storeName: info?.storeName ?? a.assignedSupermarketName,
+        distanceKm: info?.distanceKm ?? null,
+        assignments: [],
+      };
+      map.set(a.assignedSupermarketId, group);
+    }
+    group.assignments.push(a);
+  }
+
+  return Array.from(map.values());
+}
+
+const LABEL_DISPLAY: Record<string, { title: string; subtitle: string }> = {
+  cheapest: { title: 'Cheapest', subtitle: 'Lowest total cost for your cart' },
+  nearest: { title: 'Nearest', subtitle: 'Closest stores to your location' },
+  best_of_both: {
+    title: 'Cheapest & Nearest',
+    subtitle: 'Lowest price at the closest stores',
+  },
+};
+
+type DraftItem = {
+  productId: string;
+  productName: string;
+  imageUrl: string | null;
+  quantity: string;
+  totalPrice: string;
+};
+
+// ─── Main Screen ──────────────────────────────────────────────────────────────
+
 export default function CartCompareScreen() {
   const { id: rawId } = useLocalSearchParams<{ id: string | string[] }>();
   const id = normalizeRouteParam(rawId);
@@ -109,167 +143,111 @@ export default function CartCompareScreen() {
   const createSpending = useCreateSpending();
   const deleteCart = useDeleteCart();
 
-  const { data: cartData, isLoading: cartLoading } = useCart(id);
-  const { data: compareData, isLoading: compareLoading } = useCartComparison(id);
-  const { data: storesData, isLoading: storesLoading } = useStores({ page: 1, limit: 1000 });
+  const { data: cart, isLoading: cartLoading } = useCart(id);
+  const cartItems = cart?.items ?? [];
 
-  const [sortMode, setSortMode] = useState<SortMode>('best_price');
-  const [selectedSupermarketId, setSelectedSupermarketId] = useState<string | null>(null);
+  // Location
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(
     null,
   );
   const [locationDenied, setLocationDenied] = useState(false);
-  const [recordModalVisible, setRecordModalVisible] = useState(false);
-  const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
-  const [expandedRetailerId, setExpandedRetailerId] = useState<string | null>(null);
-  const [radiusInput, setRadiusInput] = useState('15');
-
-  const cart = cartData;
-  const comparison = compareData?.retailers ?? [];
-  const cartItems = cart?.items ?? [];
-  const stores = storesData?.data ?? [];
-  const { data: productMap, isLoading: productsLoading } = useProductsByIds(
-    cartItems.map((item) => item.productId),
-  );
-  const cartProductCount = useMemo(
-    () => new Set(cartItems.map((item) => item.productId)).size,
-    [cartItems],
-  );
+  const [locationLoading, setLocationLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-
     (async () => {
       try {
-        const permission = await Location.requestForegroundPermissionsAsync();
+        const { status } = await Location.requestForegroundPermissionsAsync();
         if (!active) return;
-
-        if (permission.status !== 'granted') {
+        if (status !== 'granted') {
           setLocationDenied(true);
+          setLocationLoading(false);
           return;
         }
-
         const position = await Location.getCurrentPositionAsync({});
         if (!active) return;
-
         setUserLocation({
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         });
-        setLocationDenied(false);
       } catch {
         if (!active) return;
         setLocationDenied(true);
+      } finally {
+        if (active) setLocationLoading(false);
       }
     })();
-
     return () => {
       active = false;
     };
   }, []);
 
-  const retailersWithDistance = useMemo<RetailerView[]>(() => {
-    const storesBySupermarket = new Map<string, typeof stores>();
-    for (const store of stores) {
-      const bucket = storesBySupermarket.get(store.supermarketId) ?? [];
-      bucket.push(store);
-      storesBySupermarket.set(store.supermarketId, bucket);
+  // Comparison data
+  const { data: compareData, isLoading: compareLoading } = useCartComparison(id, userLocation);
+
+  const { data: productMap, isLoading: productsLoading } = useProductsByIds(
+    cartItems.map((i) => i.productId),
+  );
+
+  // Selection state
+  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+  const [expandedStores, setExpandedStores] = useState<Set<string>>(new Set());
+
+  // Record spending modal
+  const [recordModalVisible, setRecordModalVisible] = useState(false);
+  const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
+
+  // Build the option cards to display
+  const options = useMemo(() => {
+    if (!compareData) return [];
+    const result: ComparisonOption[] = [];
+    if (compareData.cheapest) result.push(compareData.cheapest);
+    if (compareData.nearest) result.push(compareData.nearest);
+    return result;
+  }, [compareData]);
+
+  // Auto-select first option
+  useEffect(() => {
+    if (options.length > 0 && !selectedLabel) {
+      setSelectedLabel(options[0].label);
     }
+  }, [options, selectedLabel]);
 
-    return comparison.map((retailer) => {
-      const supermarketsStores = storesBySupermarket.get(retailer.supermarketId) ?? [];
-      let nearestStoreId: string | null = null;
-      let nearestStoreName: string | null = null;
-      let distanceKm: number | null = null;
-
-      if (userLocation) {
-        for (const store of supermarketsStores) {
-          if (store.lat == null || store.lon == null) continue;
-          const distance = calculateDistanceKm(userLocation, {
-            latitude: store.lat,
-            longitude: store.lon,
-          });
-
-          if (distanceKm == null || distance < distanceKm) {
-            distanceKm = distance;
-            nearestStoreId = store.storeId;
-            nearestStoreName = store.name;
-          }
-        }
-      }
-
-      return {
-        ...retailer,
-        distanceKm,
-        nearestStoreId,
-        nearestStoreName,
-      };
+  const toggleStore = (key: string) => {
+    setExpandedStores((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
     });
-  }, [comparison, stores, userLocation]);
-
-  const sortedRetailers = useMemo(() => {
-    return [...retailersWithDistance].sort((a, b) => {
-      if (sortMode === 'distance') {
-        const aDistance = a.distanceKm ?? Number.POSITIVE_INFINITY;
-        const bDistance = b.distanceKm ?? Number.POSITIVE_INFINITY;
-        if (aDistance !== bDistance) return aDistance - bDistance;
-        if (a.totalCost !== b.totalCost) return a.totalCost - b.totalCost;
-      } else {
-        if (a.totalCost !== b.totalCost) return a.totalCost - b.totalCost;
-        const aDistance = a.distanceKm ?? Number.POSITIVE_INFINITY;
-        const bDistance = b.distanceKm ?? Number.POSITIVE_INFINITY;
-        if (aDistance !== bDistance) return aDistance - bDistance;
-      }
-
-      return a.supermarketName.localeCompare(b.supermarketName);
-    });
-  }, [retailersWithDistance, sortMode]);
-
-  const canSortByDistance = !!userLocation;
-  const radiusKm = useMemo(() => {
-    const parsed = Number.parseFloat(radiusInput);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 15;
-  }, [radiusInput]);
-
-  const toggleRetailerExpanded = (supermarketId: string) => {
-    setExpandedRetailerId((current) => (current === supermarketId ? null : supermarketId));
   };
 
-  const getProductMeta = (productId: string) => {
-    const cartItem = cartItems.find((item) => item.productId === productId);
-    const product = productMap.get(productId) ?? cartItem?.product;
+  const selectedOption = useMemo(
+    () => options.find((o) => o.label === selectedLabel) ?? null,
+    [options, selectedLabel],
+  );
 
-    return {
-      productName: product?.name ?? 'Product',
-      imageUrl: resolveImageUri(product?.imageUrl),
-    };
-  };
+  // ─── Record Spending ───────────────────────────────────────────────────────
 
-  const buildDraftItems = (retailer: RetailerView): DraftItem[] => {
-    return cartItems.map((cartItem) => {
-      const comparisonItem = getPrimaryComparisonItem(retailer.items, cartItem.productId);
-      const productMeta = getProductMeta(cartItem.productId);
+  const buildDraftItems = (option: ComparisonOption): DraftItem[] => {
+    return option.assignments.map((a) => {
+      const product = productMap?.get(a.productId);
       return {
-        productId: cartItem.productId,
-        productName: productMeta.productName,
-        imageUrl: productMeta.imageUrl,
-        quantity: String(cartItem.quantity),
-        totalPrice:
-          comparisonItem?.available && comparisonItem.price != null
-            ? String(comparisonItem.price)
-            : '',
-        available: !!comparisonItem?.available,
+        productId: a.productId,
+        productName: a.productName || product?.name || 'Product',
+        imageUrl: resolveImageUri(product?.imageUrl),
+        quantity: String(a.quantity),
+        totalPrice: String(a.lineTotal),
       };
     });
   };
 
   const openRecordModal = () => {
-    if (!selectedRetailer) {
-      Alert.alert('Select a supermarket', 'Choose a supermarket before recording spending.');
+    if (!selectedOption) {
+      Alert.alert('Select an option', 'Choose an option before recording spending.');
       return;
     }
-
-    setDraftItems(buildDraftItems(selectedRetailer));
+    setDraftItems(buildDraftItems(selectedOption));
     setRecordModalVisible(true);
   };
 
@@ -285,34 +263,24 @@ export default function CartCompareScreen() {
     return draftItems.reduce((sum, item) => {
       const quantity = Number.parseInt(item.quantity, 10);
       const price = Number.parseFloat(item.totalPrice);
-      if (!Number.isFinite(quantity) || !Number.isFinite(price) || quantity <= 0 || price <= 0) {
+      if (!Number.isFinite(quantity) || !Number.isFinite(price) || quantity <= 0 || price <= 0)
         return sum;
-      }
       return sum + price;
     }, 0);
   }, [draftItems]);
 
   const handleRecordSpending = async () => {
-    if (!selectedRetailer) return;
+    if (!selectedOption) return;
 
     const validItems = draftItems
       .map((item) => {
         const quantity = Number.parseInt(item.quantity, 10);
         const price = Number.parseFloat(item.totalPrice);
-
-        if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price <= 0) {
+        if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price <= 0)
           return null;
-        }
-
         const lineTotal = roundMoney(price);
         const unitPrice = roundMoney(lineTotal / quantity);
-
-        return {
-          productId: item.productId,
-          quantity,
-          unitPrice,
-          lineTotal,
-        };
+        return { productId: item.productId, quantity, unitPrice, lineTotal };
       })
       .filter(Boolean) as CreateSpendingInput['items'];
 
@@ -321,8 +289,9 @@ export default function CartCompareScreen() {
       return;
     }
 
+    const firstStore = selectedOption.stores[0];
     const payload: CreateSpendingInput = {
-      storeId: selectedStore?.storeId,
+      storeId: firstStore?.nearestStoreId,
       occurredAt: new Date().toISOString().slice(0, 10),
       totalAmount: roundMoney(validItems.reduce((sum, item) => sum + item.lineTotal, 0)),
       currency: 'MYR',
@@ -352,361 +321,259 @@ export default function CartCompareScreen() {
     }
   };
 
-  const visibleRetailers = useMemo(() => {
-    if (!canSortByDistance) return sortedRetailers;
-    return sortedRetailers.filter(
-      (retailer) => retailer.distanceKm != null && retailer.distanceKm <= radiusKm,
-    );
-  }, [canSortByDistance, radiusKm, sortedRetailers]);
+  // ─── Render helpers ─────────────────────────────────────────────────────────
 
-  const getCoverageCounts = (retailer: RetailerView) => {
-    const availableProducts = new Set<string>();
-
-    for (const cartItem of cartItems) {
-      const hasAvailableListing = retailer.items.some(
-        (comparisonItem) =>
-          comparisonItem.productId === cartItem.productId && comparisonItem.available,
-      );
-
-      if (hasAvailableListing) {
-        availableProducts.add(cartItem.productId);
-      }
+  const getOptionIcon = (label: string) => {
+    switch (label) {
+      case 'cheapest':
+        return <DollarSign size={18} color="#fff" />;
+      case 'nearest':
+        return <Navigation size={18} color="#fff" />;
+      case 'best_of_both':
+        return <Trophy size={18} color="#fff" />;
+      default:
+        return <Store size={18} color="#fff" />;
     }
-
-    return {
-      availableCount: availableProducts.size,
-      totalItems: cartProductCount,
-    };
   };
 
-  const completeRetailers = useMemo(
-    () =>
-      visibleRetailers.filter(
-        (retailer) => getCoverageCounts(retailer).availableCount >= cartProductCount,
-      ),
-    [cartProductCount, visibleRetailers],
-  );
-  const incompleteRetailers = useMemo(
-    () =>
-      visibleRetailers.filter(
-        (retailer) => getCoverageCounts(retailer).availableCount < cartProductCount,
-      ),
-    [cartProductCount, visibleRetailers],
-  );
-
-  useEffect(() => {
-    if (visibleRetailers.length === 0) {
-      setSelectedSupermarketId(null);
-      setExpandedRetailerId(null);
-      return;
+  const getOptionColor = (label: string) => {
+    switch (label) {
+      case 'cheapest':
+        return theme.colors.primary;
+      case 'nearest':
+        return '#6366F1';
+      case 'best_of_both':
+        return '#D97706';
+      default:
+        return theme.colors.primary;
     }
+  };
 
-    const nextSelected =
-      selectedSupermarketId &&
-      visibleRetailers.some((retailer) => retailer.supermarketId === selectedSupermarketId)
-        ? selectedSupermarketId
-        : visibleRetailers[0].supermarketId;
-
-    setSelectedSupermarketId(nextSelected);
-    setExpandedRetailerId((current) =>
-      current && visibleRetailers.some((retailer) => retailer.supermarketId === current)
-        ? current
-        : nextSelected,
-    );
-  }, [selectedSupermarketId, visibleRetailers]);
-
-  const selectedRetailer = useMemo(
-    () =>
-      visibleRetailers.find((retailer) => retailer.supermarketId === selectedSupermarketId) ?? null,
-    [selectedSupermarketId, visibleRetailers],
-  );
-
-  const selectedStore = useMemo(() => {
-    if (!selectedRetailer?.nearestStoreId) return null;
-    return stores.find((store) => store.storeId === selectedRetailer.nearestStoreId) ?? null;
-  }, [selectedRetailer, stores]);
-  const selectedCoverage = selectedRetailer ? getCoverageCounts(selectedRetailer) : null;
-
-  const renderRetailerCard = (retailer: RetailerView) => {
-    const isSelected = retailer.supermarketId === selectedSupermarketId;
-    const isExpanded = expandedRetailerId === retailer.supermarketId;
-    const coverageCounts = getCoverageCounts(retailer);
-    const isComplete = coverageCounts.availableCount >= coverageCounts.totalItems;
-    const missingCount = Math.max(coverageCounts.totalItems - coverageCounts.availableCount, 0);
-    const distanceLabel =
-      retailer.distanceKm != null ? formatDistanceKm(retailer.distanceKm) : 'Distance unavailable';
-    const storeLabel = retailer.nearestStoreName ?? retailer.supermarketName;
-    const coverageLabel = isComplete
-      ? 'Full cart available'
-      : `${formatItemLabel(missingCount, 'item')} missing`;
-    const coverageDetail = `${coverageCounts.availableCount}/${coverageCounts.totalItems} items matched`;
-    const availableItems = cartItems
-      .map((cartItem) => {
-        const comparisonItem = getPrimaryComparisonItem(retailer.items, cartItem.productId);
-        if (!comparisonItem?.available) return null;
-        const productMeta = getProductMeta(cartItem.productId);
-        return {
-          productId: cartItem.productId,
-          productName: productMeta.productName,
-          imageUrl: productMeta.imageUrl,
-          quantity: cartItem.quantity,
-          price: normalizeAmount(comparisonItem.price),
-        };
-      })
-      .filter(Boolean) as Array<{
-      productId: string;
-      productName: string;
-      imageUrl: string | null;
-      quantity: number;
-      price: number | null;
-    }>;
-    const unavailableItems = cartItems
-      .map((cartItem) => {
-        const comparisonItem = getPrimaryComparisonItem(retailer.items, cartItem.productId);
-        if (comparisonItem?.available) return null;
-        const productMeta = getProductMeta(cartItem.productId);
-        return {
-          productId: cartItem.productId,
-          productName: productMeta.productName,
-          imageUrl: productMeta.imageUrl,
-          quantity: cartItem.quantity,
-        };
-      })
-      .filter(Boolean) as Array<{
-      productId: string;
-      productName: string;
-      imageUrl: string | null;
-      quantity: number;
-    }>;
-    const allItemCount = availableItems.length + unavailableItems.length;
-    const radioLabel = isSelected ? 'Selected store' : 'Select store';
-    const toggleExpanded = () => toggleRetailerExpanded(retailer.supermarketId);
-    const selectRetailer = () => setSelectedSupermarketId(retailer.supermarketId);
-    const supermarketImage = getSupermarketImage(retailer.supermarketName);
+  const renderOptionCard = (option: ComparisonOption) => {
+    const isSelected = selectedLabel === option.label;
+    const display = LABEL_DISPLAY[option.label] ?? {
+      title: option.label,
+      subtitle: '',
+    };
+    const color = getOptionColor(option.label);
+    const storeGroups = groupAssignmentsByStore(option);
 
     return (
-      <View key={retailer.supermarketId} style={styles.retailerRow}>
-        <TouchableOpacity
-          accessibilityRole="radio"
-          accessibilityState={{ checked: isSelected }}
-          accessibilityLabel={radioLabel}
-          activeOpacity={0.8}
-          onPress={selectRetailer}
-          style={styles.radioWrap}
-        >
-          {isSelected ? (
-            <CheckCircle2 size={22} color={theme.colors.primary} />
-          ) : (
-            <Circle size={22} color={theme.colors.textTertiary} />
-          )}
-        </TouchableOpacity>
-        <Card
-          style={
-            [
-              styles.retailerCard,
-              {
-                borderColor: isSelected ? theme.colors.primary : theme.colors.borderLight,
-                backgroundColor: theme.colors.background,
-              },
-              isSelected && {
-                borderColor: theme.colors.primary,
-                borderWidth: 2,
-              },
-            ] as any
-          }
-        >
-          <View style={styles.cardTopRow}>
-            {supermarketImage ? (
-              <Image source={supermarketImage} style={styles.supermarketImage} resizeMode="cover" />
-            ) : (
-              <View
-                style={[
-                  styles.supermarketPlaceholder,
-                  {
-                    backgroundColor: theme.colors.primary + '12',
-                    borderColor: theme.colors.primary + '18',
-                  },
-                ]}
-              >
-                <Store size={22} color={theme.colors.primary} />
-              </View>
-            )}
+      <TouchableOpacity
+        key={option.label}
+        activeOpacity={0.85}
+        onPress={() => setSelectedLabel(option.label)}
+        style={[
+          styles.optionCard,
+          {
+            borderColor: isSelected ? color : theme.colors.borderLight,
+            backgroundColor: isSelected ? color + '06' : theme.colors.background,
+            borderWidth: isSelected ? 2 : 1,
+          },
+        ]}
+      >
+        {/* Header */}
+        <View style={styles.optionHeader}>
+          <View style={[styles.optionIconBadge, { backgroundColor: color }]}>
+            {getOptionIcon(option.label)}
+          </View>
+          <View style={styles.optionHeaderText}>
+            <Text
+              style={{
+                fontSize: 17,
+                fontWeight: '700',
+                color: theme.colors.text,
+                letterSpacing: -0.3,
+              }}
+            >
+              {display.title}
+            </Text>
+            <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+              {display.subtitle}
+            </Text>
+          </View>
+        </View>
 
-            <View style={styles.cardTitleBlock}>
-              <View style={styles.cardTitleRow}>
-                <View style={styles.cardTextBlock}>
-                  <Text
-                    numberOfLines={2}
-                    style={[typography.bodySemibold, { color: theme.colors.text }]}
-                  >
-                    {storeLabel}
-                  </Text>
-                  {storeLabel !== retailer.supermarketName ? (
+        {/* Stats row */}
+        <View style={styles.statsRow}>
+          <View style={styles.statItem}>
+            <Text style={[typography.small, { color: theme.colors.textTertiary }]}>Total</Text>
+            <Text style={{ fontSize: 16, fontWeight: '700', color }}>
+              RM {option.totalCost.toFixed(2)}
+            </Text>
+          </View>
+          <View style={[styles.statDivider, { backgroundColor: theme.colors.borderLight }]} />
+          <View style={styles.statItem}>
+            <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
+              Avg. Distance
+            </Text>
+            <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+              {(() => {
+                const distances = storeGroups
+                  .map((g) => g.distanceKm)
+                  .filter((d): d is number => d != null);
+                if (distances.length === 0) return '—';
+                const avg = distances.reduce((a, b) => a + b, 0) / distances.length;
+                return formatDistanceKm(avg);
+              })()}
+            </Text>
+          </View>
+          <View style={[styles.statDivider, { backgroundColor: theme.colors.borderLight }]} />
+          <View style={styles.statItem}>
+            <Text style={[typography.small, { color: theme.colors.textTertiary }]}>Stores</Text>
+            <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+              {option.storeCount}
+            </Text>
+          </View>
+        </View>
+
+        {/* Extra cost/distance badges */}
+        {option.extraCostVsCheapest != null && option.extraCostVsCheapest > 0 && (
+          <View
+            style={[
+              styles.extraBadge,
+              {
+                backgroundColor: theme.colors.warning + '10',
+                borderColor: theme.colors.warning + '20',
+              },
+            ]}
+          >
+            <Text style={[typography.small, { color: theme.colors.warning }]}>
+              +RM {option.extraCostVsCheapest.toFixed(2)} vs cheapest
+            </Text>
+          </View>
+        )}
+        {option.extraDistanceKm != null && option.extraDistanceKm > 0 && (
+          <View
+            style={[
+              styles.extraBadge,
+              { backgroundColor: '#6366F1' + '10', borderColor: '#6366F1' + '20' },
+            ]}
+          >
+            <Text style={[typography.small, { color: '#6366F1' }]}>
+              +{option.extraDistanceKm.toFixed(1)} km vs nearest
+            </Text>
+          </View>
+        )}
+
+        {/* Store accordions */}
+        <View style={{ gap: spacing.sm }}>
+          {storeGroups.map((group) => {
+            const storeKey = `${option.label}-${group.supermarketId}`;
+            const isOpen = expandedStores.has(storeKey);
+            const storeImg = getSupermarketImage(group.supermarketName);
+
+            return (
+              <View key={group.supermarketId}>
+                {/* Accordion header */}
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => toggleStore(storeKey)}
+                  style={[
+                    styles.storeAccordionHeader,
+                    {
+                      backgroundColor: isOpen ? color + '08' : theme.colors.surface,
+                      borderColor: isOpen ? color + '20' : theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  {storeImg ? (
+                    <Image source={storeImg} style={styles.storeGroupImage} resizeMode="cover" />
+                  ) : (
+                    <View style={[styles.storeGroupPlaceholder, { backgroundColor: color + '12' }]}>
+                      <Store size={14} color={color} />
+                    </View>
+                  )}
+                  <View style={{ flex: 1, gap: 2 }}>
                     <Text
                       numberOfLines={1}
-                      style={[
-                        typography.caption,
-                        { color: theme.colors.textSecondary, marginTop: 2 },
-                      ]}
+                      style={{ fontSize: 15, fontWeight: '700', color: theme.colors.text }}
                     >
-                      {retailer.supermarketName}
+                      {group.storeName}
                     </Text>
-                  ) : null}
-                </View>
-                <View style={styles.priceStack}>
-                  <Text style={[typography.small, { color: theme.colors.textTertiary }]}>From</Text>
-                  <Text style={[typography.bodySemibold, { color: theme.colors.primary }]}>
-                    RM {retailer.totalCost.toFixed(2)}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.cardMetaRow}>
-                <View
-                  style={[
-                    styles.statusPill,
-                    {
-                      backgroundColor: isComplete
-                        ? theme.colors.success + '10'
-                        : theme.colors.warning + '10',
-                      borderColor: isComplete
-                        ? theme.colors.success + '22'
-                        : theme.colors.warning + '22',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      typography.small,
-                      {
-                        color: isComplete ? theme.colors.success : theme.colors.warning,
-                        fontWeight: '600',
-                      },
-                    ]}
-                  >
-                    {coverageLabel}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.cardBadge,
-                    {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.borderLight,
-                    },
-                  ]}
-                >
-                  <MapPin size={13} color={theme.colors.textTertiary} />
-                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                    {distanceLabel}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.cardBottomRow}>
-                <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                  {coverageDetail}
-                </Text>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={toggleExpanded}
-                  style={styles.expandRow}
-                >
-                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                    {isExpanded ? 'Hide items' : 'View items'}
-                  </Text>
-                  <View
-                    style={[
-                      styles.expandIconWrap,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.borderLight,
-                      },
-                    ]}
-                  >
-                    {isExpanded ? (
-                      <ChevronUp size={16} color={theme.colors.textSecondary} />
-                    ) : (
-                      <ChevronDown size={16} color={theme.colors.textSecondary} />
-                    )}
+                    <View style={styles.storeDistanceRow}>
+                      <MapPin size={11} color={theme.colors.textTertiary} />
+                      <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                        {group.distanceKm != null ? formatDistanceKm(group.distanceKm) : 'Unknown'}
+                      </Text>
+                      <Text style={{ color: theme.colors.textTertiary, fontSize: 10 }}>·</Text>
+                      <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                        {group.assignments.length} item
+                        {group.assignments.length === 1 ? '' : 's'}
+                      </Text>
+                    </View>
                   </View>
+                  {isOpen ? (
+                    <ChevronUp size={16} color={theme.colors.textTertiary} />
+                  ) : (
+                    <ChevronDown size={16} color={theme.colors.textTertiary} />
+                  )}
                 </TouchableOpacity>
-              </View>
-            </View>
-          </View>
 
-          {isExpanded && (
-            <View style={styles.dropdownContent}>
-              <View style={styles.itemGroup}>
-                <View style={styles.dropdownHeadingRow}>
-                  <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
-                    Available
-                  </Text>
-                  <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-                    {formatItemLabel(availableItems.length)}
-                  </Text>
-                </View>
-                {availableItems.length > 0 ? (
-                  availableItems.map((item) => (
-                    <ComparisonProductRow
-                      key={item.productId}
-                      productName={item.productName}
-                      imageUrl={item.imageUrl}
-                      quantity={item.quantity}
-                      price={item.price}
-                    />
-                  ))
-                ) : (
-                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                    No available items.
-                  </Text>
+                {/* Accordion body */}
+                {isOpen && (
+                  <View style={styles.storeAccordionBody}>
+                    {group.assignments.map((a) => {
+                      const product = productMap?.get(a.productId);
+                      const imageUrl = resolveImageUri(product?.imageUrl);
+                      return (
+                        <AssignmentRow
+                          key={a.productId}
+                          assignment={a}
+                          imageUrl={imageUrl}
+                          accentColor={color}
+                        />
+                      );
+                    })}
+                  </View>
                 )}
               </View>
-
-              <View style={styles.itemGroup}>
-                <View style={styles.dropdownHeadingRow}>
-                  <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
-                    Unavailable
-                  </Text>
-                  <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-                    {formatItemLabel(unavailableItems.length)}
-                  </Text>
-                </View>
-                {unavailableItems.length > 0 ? (
-                  unavailableItems.map((item) => (
-                    <ComparisonProductRow
-                      key={item.productId}
-                      productName={item.productName}
-                      imageUrl={item.imageUrl}
-                      quantity={item.quantity}
-                      price={null}
-                      unavailable
-                    />
-                  ))
-                ) : (
-                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                    Everything in the cart is available.
-                  </Text>
-                )}
-              </View>
-            </View>
-          )}
-        </Card>
-      </View>
+            );
+          })}
+        </View>
+      </TouchableOpacity>
     );
   };
 
-  const isLoading = cartLoading || compareLoading || storesLoading || productsLoading;
+  // ─── Loading / Empty states ─────────────────────────────────────────────────
+
+  const isLoading = cartLoading || locationLoading || compareLoading || productsLoading;
 
   if (isLoading) {
     return (
       <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
+        {locationLoading && !cartLoading && (
+          <Text
+            style={[
+              typography.caption,
+              { color: theme.colors.textSecondary, marginTop: spacing.md },
+            ]}
+          >
+            Getting your location…
+          </Text>
+        )}
       </View>
     );
   }
 
-  if (!comparison.length) {
+  if (locationDenied) {
+    return (
+      <>
+        <Stack.Screen
+          options={{ title: cart?.name ? `Compare: ${cart.name}` : 'Compare Prices' }}
+        />
+        <EmptyState
+          icon={<MapPin size={48} color={theme.colors.textTertiary} />}
+          title="Location Required"
+          description="We need your location to find nearby stores and compare prices. Please enable location access in your device settings."
+          action={<Button title="Go Back" onPress={() => router.back()} variant="outline" />}
+        />
+      </>
+    );
+  }
+
+  if (options.length === 0) {
     return (
       <>
         <Stack.Screen
@@ -715,219 +582,40 @@ export default function CartCompareScreen() {
         <EmptyState
           icon={<Store size={48} color={theme.colors.textTertiary} />}
           title="No comparison data yet"
-          description="Add items to your cart to compare supermarkets and record spending."
+          description="No nearby stores carry all the products in your cart. Try adding different items or checking back later."
           action={<Button title="Back to Cart" onPress={() => router.back()} variant="outline" />}
         />
       </>
     );
   }
 
+  // ─── Main render ────────────────────────────────────────────────────────────
+
   return (
     <>
       <Stack.Screen options={{ title: cart?.name ? `Compare: ${cart.name}` : 'Compare Prices' }} />
       <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
         <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: 132 + insets.bottom }]}
+          contentContainerStyle={[styles.content, { paddingBottom: 140 + insets.bottom }]}
           showsVerticalScrollIndicator={false}
         >
-          <Card style={styles.filterCard}>
-            <View style={styles.filterHeaderRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
-                  Sort results
-                </Text>
-                <Text
-                  style={[typography.small, { color: theme.colors.textSecondary, marginTop: 2 }]}
-                >
-                  {sortMode === 'best_price' ? 'Cheapest options first.' : 'Nearest options first.'}
-                </Text>
-              </View>
-            </View>
-            <View style={[styles.segmentedRow, { backgroundColor: theme.colors.surface }]}>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => setSortMode('best_price')}
-                style={[
-                  styles.segmentButton,
-                  sortMode === 'best_price' && {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.border,
-                    ...shadows.sm,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    typography.captionMedium,
-                    {
-                      color:
-                        sortMode === 'best_price'
-                          ? theme.colors.primary
-                          : theme.colors.textSecondary,
-                    },
-                  ]}
-                >
-                  Best price
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => canSortByDistance && setSortMode('distance')}
-                disabled={!canSortByDistance}
-                style={[
-                  styles.segmentButton,
-                  !canSortByDistance && { opacity: 0.45 },
-                  sortMode === 'distance' &&
-                    canSortByDistance && {
-                      backgroundColor: theme.colors.background,
-                      borderColor: theme.colors.border,
-                      ...shadows.sm,
-                    },
-                ]}
-              >
-                <Text
-                  style={[
-                    typography.captionMedium,
-                    {
-                      color:
-                        sortMode === 'distance' && canSortByDistance
-                          ? theme.colors.primary
-                          : theme.colors.textSecondary,
-                    },
-                  ]}
-                >
-                  Distance
-                </Text>
-              </TouchableOpacity>
-            </View>
-            {canSortByDistance ? (
-              <View style={styles.radiusRow}>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={[
-                      typography.small,
-                      { color: theme.colors.textTertiary, marginBottom: spacing.xs },
-                    ]}
-                  >
-                    Distance filter (km)
-                  </Text>
-                  <Input
-                    value={radiusInput}
-                    onChangeText={setRadiusInput}
-                    keyboardType="decimal-pad"
-                    placeholder="15"
-                  />
-                </View>
-                <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                  Showing supermarkets within {radiusKm} km.
-                </Text>
-              </View>
-            ) : (
-              <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                {locationDenied
-                  ? 'Location is off, so distance sorting is unavailable.'
-                  : 'Turn on location to sort and filter by distance.'}
-              </Text>
-            )}
-          </Card>
-
-          <View style={styles.sectionBlock}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionHeaderText}>
-                <Text style={[typography.h3, { color: theme.colors.text }]}>Full matches</Text>
-                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  These supermarkets can fulfill the whole cart.
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.sectionCountBadge,
-                  {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.success + '24',
-                  },
-                ]}
-              >
-                <Text style={[typography.captionMedium, { color: theme.colors.success }]}>
-                  {completeRetailers.length}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.sectionList}>
-              {completeRetailers.length > 0 ? (
-                completeRetailers.map((retailer) => renderRetailerCard(retailer))
-              ) : (
-                <View style={styles.emptyCallout}>
-                  <Text
-                    style={[
-                      typography.caption,
-                      {
-                        color: theme.colors.textSecondary,
-                        textAlign: 'center',
-                        marginTop: 4,
-                        lineHeight: 18,
-                      },
-                    ]}
-                  >
-                    No matches with full cart availability.
-                  </Text>
-                </View>
-              )}
-            </View>
+          {/* Header summary */}
+          <View style={styles.summaryBlock}>
+            <Text style={[typography.h2, { color: theme.colors.text }]}>Price Comparison</Text>
+            <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+              {cartItems.length} item{cartItems.length === 1 ? '' : 's'} in your cart
+              {' · '}
+              {options.length === 1
+                ? 'One optimal combination found'
+                : 'Choose the cheapest or nearest option'}
+            </Text>
           </View>
 
-          <View style={styles.sectionBlock}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionHeaderText}>
-                <Text style={[typography.h3, { color: theme.colors.text }]}>Partial matches</Text>
-                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  Fallback options when one or more products are missing.
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.sectionCountBadge,
-                  {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.colors.warning + '24',
-                  },
-                ]}
-              >
-                <Text style={[typography.captionMedium, { color: theme.colors.warning }]}>
-                  {incompleteRetailers.length}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.sectionList}>
-              {incompleteRetailers.length > 0 ? (
-                incompleteRetailers.map((retailer) => renderRetailerCard(retailer))
-              ) : (
-                <View style={styles.emptyCallout}>
-                  <View
-                    style={[
-                      styles.emptyCalloutIcon,
-                      { backgroundColor: theme.colors.warning + '10' },
-                    ]}
-                  >
-                    <Store size={18} color={theme.colors.warning} />
-                  </View>
-                  <Text
-                    style={[
-                      typography.bodySemibold,
-                      { color: theme.colors.text, textAlign: 'center' },
-                    ]}
-                  >
-                    Every supermarket can fulfill the full cart.
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
+          {/* Option cards */}
+          {options.map(renderOptionCard)}
         </ScrollView>
 
+        {/* Footer */}
         <View
           style={[
             styles.footer,
@@ -941,29 +629,30 @@ export default function CartCompareScreen() {
           <View style={styles.footerSummary}>
             <View style={{ flex: 1 }}>
               <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                Selected store
+                Selected
               </Text>
               <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
-                {selectedRetailer?.nearestStoreName ??
-                  selectedRetailer?.supermarketName ??
-                  'Select a supermarket'}
+                {selectedOption
+                  ? (LABEL_DISPLAY[selectedOption.label]?.title ?? selectedOption.label)
+                  : 'Choose an option'}
               </Text>
-              {selectedRetailer ? (
+              {selectedOption && (
                 <Text
                   style={[typography.small, { color: theme.colors.textSecondary, marginTop: 2 }]}
                 >
-                  {selectedCoverage?.availableCount === cartProductCount
-                    ? `All ${formatItemLabel(cartProductCount)} available`
-                    : `${selectedCoverage?.availableCount ?? 0}/${cartProductCount} items available`}
+                  {selectedOption.storeCount} store{selectedOption.storeCount === 1 ? '' : 's'}
+                  {' · '}
+                  {selectedOption.assignments.length} item
+                  {selectedOption.assignments.length === 1 ? '' : 's'}
                 </Text>
-              ) : null}
+              )}
             </View>
-            {selectedRetailer && (
+            {selectedOption && (
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
                   Total
                 </Text>
-                <PriceText amount={selectedRetailer.totalCost} size="md" />
+                <PriceText amount={selectedOption.totalCost} size="md" />
               </View>
             )}
           </View>
@@ -971,13 +660,14 @@ export default function CartCompareScreen() {
           <Button
             title="Record Spending"
             onPress={openRecordModal}
-            disabled={!selectedRetailer}
+            disabled={!selectedOption}
             fullWidth
             size="lg"
             style={styles.footerButton}
           />
         </View>
 
+        {/* Record Spending Modal */}
         <Modal
           visible={recordModalVisible}
           transparent
@@ -1056,16 +746,14 @@ export default function CartCompareScreen() {
                     <View
                       style={[
                         styles.modalSummaryIcon,
-                        {
-                          backgroundColor: theme.colors.primary + '12',
-                        },
+                        { backgroundColor: theme.colors.primary + '12' },
                       ]}
                     >
                       <Store size={16} color={theme.colors.primary} />
                     </View>
-                    <View style={[styles.modalSummaryText]}>
+                    <View style={styles.modalSummaryText}>
                       <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                        Supermarket
+                        Stores
                       </Text>
                       <Text
                         numberOfLines={2}
@@ -1074,7 +762,8 @@ export default function CartCompareScreen() {
                           { color: theme.colors.text, marginTop: 2 },
                         ]}
                       >
-                        {selectedRetailer?.supermarketName ?? 'Selected supermarket'}
+                        {selectedOption?.stores.map((s) => s.supermarketName).join(', ') ??
+                          'Selected stores'}
                       </Text>
                     </View>
                   </View>
@@ -1103,7 +792,7 @@ export default function CartCompareScreen() {
                       ]}
                     >
                       <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                        Estimated {formatPrice(selectedRetailer?.totalCost ?? 0)}
+                        Estimated {formatPrice(selectedOption?.totalCost ?? 0)}
                       </Text>
                     </View>
                   </View>
@@ -1114,30 +803,20 @@ export default function CartCompareScreen() {
                   showsVerticalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
                 >
-                  {draftItems.map((item, index) => {
-                    return (
-                      <DraftProductRow
-                        key={item.productId}
-                        productName={item.productName}
-                        imageUrl={item.imageUrl}
-                        quantity={item.quantity}
-                        totalPrice={item.totalPrice}
-                        available={item.available}
-                        onQuantityChange={(value) => updateDraftItem(index, 'quantity', value)}
-                        onTotalPriceChange={(value) => updateDraftItem(index, 'totalPrice', value)}
-                      />
-                    );
-                  })}
+                  {draftItems.map((item, index) => (
+                    <DraftProductRow
+                      key={item.productId}
+                      productName={item.productName}
+                      imageUrl={item.imageUrl}
+                      quantity={item.quantity}
+                      totalPrice={item.totalPrice}
+                      onQuantityChange={(v) => updateDraftItem(index, 'quantity', v)}
+                      onTotalPriceChange={(v) => updateDraftItem(index, 'totalPrice', v)}
+                    />
+                  ))}
                 </ScrollView>
 
-                <View
-                  style={[
-                    styles.modalTotalRow,
-                    {
-                      borderTopColor: theme.colors.border,
-                    },
-                  ]}
-                >
+                <View style={[styles.modalTotalRow, { borderTopColor: theme.colors.border }]}>
                   <View style={styles.modalTotalText}>
                     <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
                       Total to save
@@ -1171,465 +850,16 @@ export default function CartCompareScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-  },
-  headerCard: {
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  headerEyebrow: {
-    ...typography.small,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  headerTopRow: {
-    alignItems: 'flex-start',
-  },
-  headerMetaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  headerMetaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
-  filterCard: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  filterHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  sectionBlock: {
-    gap: spacing.md,
-  },
-  segmentedRow: {
-    flexDirection: 'row',
-    gap: 0,
-    backgroundColor: '#F1F5F9',
-    padding: 4,
-    borderRadius: radius.full,
-  },
-  radiusRow: {
-    gap: spacing.sm,
-  },
-  segmentButton: {
-    flex: 1,
-    height: 44,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  sectionHeaderText: {
-    flex: 1,
-    gap: 2,
-    minWidth: 0,
-  },
-  sectionCountBadge: {
-    minWidth: 34,
-    height: 34,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  sectionList: {
-    gap: spacing.sm,
-  },
-  retailerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  radioWrap: {
-    width: 28,
-    alignItems: 'center',
-    paddingTop: spacing.lg,
-  },
-  retailerCard: {
-    flex: 1,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    gap: spacing.md,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  cardMetaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  cardBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'center',
-  },
-  cardTitleBlock: {
-    flex: 1,
-    minWidth: 0,
-  },
-  cardTextBlock: {
-    flex: 1,
-    minWidth: 0,
-  },
-  cardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  cardBottomRow: {
-    marginTop: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  emptySectionCard: {
-    padding: spacing.lg,
-  },
-  emptyCallout: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.xl,
-    paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
-  },
-  emptyCalloutIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  footer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    gap: spacing.sm,
-  },
-  footerSummary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  footerButton: {
-    minHeight: 58,
-    borderRadius: radius.xl,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'flex-end',
-  },
-  modalShell: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    maxHeight: '92%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    padding: spacing.lg,
-  },
-  modalHandle: {
-    alignSelf: 'center',
-    width: 44,
-    height: 5,
-    borderRadius: radius.full,
-    marginBottom: spacing.md,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'flex-start',
-    marginBottom: spacing.sm,
-  },
-  modalEyebrow: {
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  modalHeaderText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  modalCloseButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalSummaryCard: {
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: spacing.md,
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  modalSummaryTopRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'flex-start',
-  },
-  modalSummaryIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalSummaryText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  modalSummaryMeta: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  modalMetaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  draftCard: {
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    gap: spacing.sm,
-    borderRadius: 18,
-  },
-  draftHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  draftRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  draftStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    flexWrap: 'wrap',
-  },
-  draftStatusPill: {
-    borderRadius: radius.full,
-    borderWidth: 1,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  modalScrollContent: {
-    paddingBottom: spacing.sm,
-  },
-  modalTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: spacing.md,
-    marginBottom: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: spacing.md,
-  },
-  modalTotalText: {
-    flex: 1,
-  },
-  supermarketImage: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.md,
-    flexShrink: 0,
-  },
-  supermarketPlaceholder: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  selectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginLeft: spacing.sm,
-  },
-  coveragePill: {
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderWidth: 1,
-  },
-  priceStack: {
-    alignItems: 'flex-end',
-    justifyContent: 'flex-start',
-    gap: 2,
-    minWidth: 92,
-    flexShrink: 0,
-  },
-  statusPill: {
-    borderRadius: radius.full,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  expandIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  expandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  dropdownContent: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#CBD5E1',
-    paddingTop: spacing.md,
-    gap: spacing.md,
-  },
-  itemGroup: {
-    gap: spacing.sm,
-  },
-  dropdownHeadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  productRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderRadius: 16,
-  },
-  productLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    minWidth: 0,
-  },
-  productImage: {
-    width: 46,
-    height: 46,
-    borderRadius: radius.md,
-    flexShrink: 0,
-    overflow: 'hidden',
-  },
-  productPlaceholder: {
-    width: 46,
-    height: 46,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  productTextBlock: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  productRight: {
-    minWidth: 72,
-    alignItems: 'flex-end',
-    gap: 2,
-    flexShrink: 0,
-  },
-  draftImage: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    flexShrink: 0,
-    overflow: 'hidden',
-  },
-  draftTextBlock: {
-    flex: 1,
-    minWidth: 0,
-    gap: spacing.xs,
-  },
-  draftFieldWrap: {
-    flex: 1,
-    minWidth: 0,
-    gap: 6,
-  },
-  draftFieldLabel: {
-    ...typography.small,
-  },
-  draftFieldInput: {
-    height: 42,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    ...typography.captionMedium,
-  },
-});
+// ─── Sub-components ───────────────────────────────────────────────────────────
 
-function ComparisonProductRow({
-  productName,
+function AssignmentRow({
+  assignment,
   imageUrl,
-  quantity,
-  price,
-  unavailable = false,
+  accentColor,
 }: {
-  productName: string;
+  assignment: ComparisonAssignment;
   imageUrl: string | null;
-  quantity: number;
-  price: number | null;
-  unavailable?: boolean;
+  accentColor: string;
 }) {
   const theme = useTheme();
   const [imageFailed, setImageFailed] = useState(false);
@@ -1637,58 +867,48 @@ function ComparisonProductRow({
   return (
     <View
       style={[
-        styles.productRow,
-        {
-          backgroundColor: unavailable ? theme.colors.warning + '08' : theme.colors.surface,
-          borderColor: unavailable ? theme.colors.warning + '18' : theme.colors.borderLight,
-        },
+        styles.assignmentRow,
+        { backgroundColor: theme.colors.surface, borderColor: theme.colors.borderLight },
       ]}
     >
-      <View style={styles.productLeft}>
+      <View style={styles.assignmentLeft}>
         {imageUrl && !imageFailed ? (
           <Image
             source={{ uri: imageUrl }}
-            style={styles.productImage}
+            style={styles.assignmentImage}
             resizeMode="cover"
             onError={() => setImageFailed(true)}
           />
         ) : (
           <View
             style={[
-              styles.productPlaceholder,
-              {
-                backgroundColor: theme.colors.primary + '12',
-                borderWidth: 1,
-                borderColor: theme.colors.primary + '18',
-              },
+              styles.assignmentPlaceholder,
+              { backgroundColor: accentColor + '12', borderColor: accentColor + '18' },
             ]}
           >
-            <Package size={16} color={theme.colors.primary} />
+            <Package size={14} color={accentColor} />
           </View>
         )}
-        <View style={styles.productTextBlock}>
-          <Text numberOfLines={3} style={[typography.captionMedium, { color: theme.colors.text }]}>
-            {productName}
+        <View style={styles.assignmentTextBlock}>
+          <Text
+            numberOfLines={2}
+            style={{ fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary }}
+          >
+            {assignment.productName}
           </Text>
-          <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-            Qty: {quantity}
+          <Text style={{ fontSize: 11, color: theme.colors.textTertiary }}>
+            Qty: {assignment.quantity}
+            {assignment.brand ? ` · ${assignment.brand}` : ''}
           </Text>
         </View>
       </View>
-      <View style={styles.productRight}>
-        <Text
-          style={[
-            typography.captionMedium,
-            { color: unavailable ? theme.colors.warning : theme.colors.primary },
-          ]}
-        >
-          {unavailable ? 'Unavailable' : price != null ? `RM ${price.toFixed(2)}` : 'RM -'}
+      <View style={styles.assignmentRight}>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: accentColor }}>
+          RM {assignment.lineTotal.toFixed(2)}
         </Text>
-        {!unavailable ? (
-          <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-            Estimated total
-          </Text>
-        ) : null}
+        <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
+          RM {Number(assignment.price).toFixed(2)}/unit
+        </Text>
       </View>
     </View>
   );
@@ -1699,7 +919,6 @@ function DraftProductRow({
   imageUrl,
   quantity,
   totalPrice,
-  available,
   onQuantityChange,
   onTotalPriceChange,
 }: {
@@ -1707,7 +926,6 @@ function DraftProductRow({
   imageUrl: string | null;
   quantity: string;
   totalPrice: string;
-  available: boolean;
   onQuantityChange: (value: string) => void;
   onTotalPriceChange: (value: string) => void;
 }) {
@@ -1720,7 +938,7 @@ function DraftProductRow({
     <Card
       style={{
         ...styles.draftCard,
-        borderColor: available ? theme.colors.borderLight : theme.colors.warning + '25',
+        borderColor: theme.colors.borderLight,
         backgroundColor: theme.colors.background,
       }}
     >
@@ -1752,38 +970,6 @@ function DraftProductRow({
           <Text numberOfLines={3} style={[typography.captionMedium, { color: theme.colors.text }]}>
             {productName}
           </Text>
-          <View style={styles.draftStatusRow}>
-            <View
-              style={[
-                styles.draftStatusPill,
-                {
-                  backgroundColor: available
-                    ? theme.colors.primary + '10'
-                    : theme.colors.warning + '10',
-                  borderColor: available
-                    ? theme.colors.primary + '18'
-                    : theme.colors.warning + '20',
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  typography.small,
-                  {
-                    color: available ? theme.colors.primary : theme.colors.warning,
-                    fontWeight: '600',
-                  },
-                ]}
-              >
-                {available ? 'Matched' : 'Optional'}
-              </Text>
-            </View>
-            <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-              {available
-                ? 'Uses the compared store price as a starting point.'
-                : 'Leave blank if you did not buy this item.'}
-            </Text>
-          </View>
         </View>
       </View>
 
@@ -1850,13 +1036,343 @@ function DraftField({
   );
 }
 
-function getSupermarketImage(supermarketName: string): ImageSourcePropType | null {
-  const normalizedName = supermarketName.trim().toLowerCase();
-  if (normalizedName.includes('aeon')) return SUPERMARKET_IMAGES.aeon;
-  if (normalizedName.includes('jaya') && normalizedName.includes('grocer'))
-    return SUPERMARKET_IMAGES['jaya grocer'];
-  if (normalizedName.includes('lotus')) return SUPERMARKET_IMAGES["lotus's"];
-  if (normalizedName.includes('midas')) return SUPERMARKET_IMAGES['midas mart'];
-  if (normalizedName.includes('mydin')) return SUPERMARKET_IMAGES.mydin;
-  return null;
-}
+// ─── Styles ───────────────────────────────────────────────────────────────────
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: spacing.lg, gap: spacing.lg },
+  summaryBlock: { gap: spacing.xs },
+
+  // Option card
+  optionCard: {
+    borderRadius: 20,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  optionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  optionIconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionHeaderText: {
+    flex: 1,
+    gap: 2,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  statItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statDivider: {
+    width: 1,
+    height: 28,
+  },
+  extraBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.full,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  storesRow: {
+    gap: spacing.sm,
+  },
+  storeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  storeChipImage: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+  },
+  storeChipPlaceholder: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storeChipText: {
+    flex: 1,
+    gap: 1,
+  },
+  storeDistanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  expandToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  expandIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemsList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.md,
+    gap: spacing.lg,
+  },
+
+  // Store grouping
+  storeGroup: {
+    gap: spacing.sm,
+  },
+  storeGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
+  storeGroupImage: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.md,
+  },
+  storeGroupPlaceholder: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storeGroupHeaderText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+
+  // Store accordion
+  storeAccordionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
+  storeAccordionBody: {
+    paddingLeft: spacing.sm,
+    paddingTop: spacing.xs,
+    gap: spacing.xs,
+  },
+
+  // Dual badge for best_of_both
+  dualBadgeRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  dualBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+
+  // Assignment row
+  assignmentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    padding: spacing.xs,
+    borderWidth: 1,
+    borderRadius: 12,
+  },
+  assignmentLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    minWidth: 0,
+  },
+  assignmentImage: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    flexShrink: 0,
+    overflow: 'hidden',
+  },
+  assignmentPlaceholder: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  assignmentTextBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  assignmentRight: {
+    minWidth: 72,
+    alignItems: 'flex-end',
+    gap: 2,
+    flexShrink: 0,
+  },
+
+  // Footer
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    gap: spacing.sm,
+  },
+  footerSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  footerButton: {
+    minHeight: 58,
+    borderRadius: radius.xl,
+  },
+
+  // Modal
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'flex-end',
+  },
+  modalShell: { flex: 1, justifyContent: 'flex-end' },
+  modalCard: {
+    maxHeight: '92%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    padding: spacing.lg,
+  },
+  modalHandle: {
+    alignSelf: 'center',
+    width: 44,
+    height: 5,
+    borderRadius: radius.full,
+    marginBottom: spacing.md,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'flex-start',
+    marginBottom: spacing.sm,
+  },
+  modalEyebrow: { textTransform: 'uppercase', letterSpacing: 0.8 },
+  modalHeaderText: { flex: 1, minWidth: 0 },
+  modalCloseButton: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalSummaryCard: {
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: spacing.md,
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  modalSummaryTopRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'flex-start',
+  },
+  modalSummaryIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalSummaryText: { flex: 1, minWidth: 0 },
+  modalSummaryMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  modalMetaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  modalScrollContent: { paddingBottom: spacing.sm },
+  modalTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: spacing.md,
+    marginBottom: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: spacing.md,
+  },
+  modalTotalText: { flex: 1 },
+
+  // Draft items
+  draftCard: {
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+    gap: spacing.sm,
+    borderRadius: 18,
+  },
+  draftHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  draftImage: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    flexShrink: 0,
+    overflow: 'hidden',
+  },
+  draftTextBlock: { flex: 1, minWidth: 0, gap: spacing.xs },
+  draftRow: { flexDirection: 'row', gap: spacing.sm },
+  draftFieldWrap: { flex: 1, minWidth: 0, gap: 6 },
+  draftFieldLabel: { ...typography.small },
+  draftFieldInput: {
+    height: 42,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    ...typography.captionMedium,
+  },
+});

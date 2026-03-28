@@ -4,6 +4,7 @@ import { categories, products } from './products';
 import { supermarkets, stores, productListings } from './retailers';
 import { currentPrices, priceHistories, pricePredictions } from './pricing';
 import { carts, cartItems } from './carts';
+import { userPreferences } from './preferences';
 import { alertRules, alertEvents } from './alerts';
 import { spendingTransactions, spendingItems } from './spending';
 import { aidPrograms, aidProductEligibility, aidSupermarketEligibility } from './aid';
@@ -13,9 +14,13 @@ import { discoveredProducts } from './discovered-products';
 
 // ─── Users Relations ────────────────────────────────────────────────────────
 
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ one, many }) => ({
   deviceTokens: many(deviceTokens),
   carts: many(carts),
+  preferences: one(userPreferences, {
+    fields: [users.userId],
+    references: [userPreferences.userId],
+  }),
   alertRules: many(alertRules),
   spendingTransactions: many(spendingTransactions),
   jobRuns: many(jobRuns),
@@ -123,6 +128,15 @@ export const cartItemsRelations = relations(cartItems, ({ one }) => ({
   product: one(products, {
     fields: [cartItems.productId],
     references: [products.productId],
+  }),
+}));
+
+// ─── User Preferences Relations ─────────────────────────────────────────────
+
+export const userPreferencesRelations = relations(userPreferences, ({ one }) => ({
+  user: one(users, {
+    fields: [userPreferences.userId],
+    references: [users.userId],
   }),
 }));
 

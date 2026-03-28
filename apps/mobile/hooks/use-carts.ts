@@ -1,31 +1,25 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
-import { STALE_TIME_LIST, STALE_TIME_DETAIL, DEFAULT_PAGE_SIZE } from '@/lib/constants';
-import type {
-  PaginatedResponse,
-  Cart,
-  CartDetail,
-  CartComparisonResponse,
-  PaginatedParams,
-} from '@/types';
+import { STALE_TIME_LIST, STALE_TIME_DETAIL } from '@/lib/constants';
+import type { Cart, CartDetail, CartComparisonResponse, AvailabilityResponse } from '@/types';
 
 const keys = {
   all: ['carts'] as const,
-  lists: () => [...keys.all, 'list'] as const,
-  list: (params: PaginatedParams) => [...keys.lists(), params] as const,
+  myCart: () => [...keys.all, 'my-cart'] as const,
   detail: (id: string) => [...keys.all, 'detail', id] as const,
   compare: (id: string) => [...keys.all, 'compare', id] as const,
 };
 
-export function useCarts(params: PaginatedParams = {}) {
-  const { page = 1, limit = DEFAULT_PAGE_SIZE } = params;
+/** GET /carts — returns the user's single cart (one-cart model). */
+export function useMyCart() {
   return useQuery({
-    queryKey: keys.list({ page, limit }),
-    queryFn: () => apiClient.get<PaginatedResponse<Cart>>(`/carts?page=${page}&limit=${limit}`),
+    queryKey: keys.myCart(),
+    queryFn: () => apiClient.get<Cart>('/carts'),
     staleTime: STALE_TIME_LIST,
   });
 }
 
+/** GET /carts/:id — full cart detail with items. */
 export function useCart(id: string) {
   return useQuery({
     queryKey: keys.detail(id),
@@ -35,32 +29,42 @@ export function useCart(id: string) {
   });
 }
 
-export function useCartComparison(id: string) {
+export function useCartComparison(
+  id: string,
+  location?: { latitude: number; longitude: number } | null,
+  radiusKm = 15,
+) {
+  const hasLocation = !!location;
   return useQuery({
-    queryKey: keys.compare(id),
-    queryFn: () => apiClient.get<CartComparisonResponse>(`/carts/${id}/compare`),
+    queryKey: [...keys.compare(id), location?.latitude, location?.longitude, radiusKm],
+    queryFn: () =>
+      apiClient.get<CartComparisonResponse>(
+        `/carts/${id}/compare?lat=${location!.latitude}&lon=${location!.longitude}&radiusKm=${radiusKm}`,
+      ),
     staleTime: STALE_TIME_LIST,
-    enabled: !!id,
+    enabled: !!id && hasLocation,
   });
 }
 
-export function useCreateCart() {
-  const qc = useQueryClient();
+/** POST /carts/:id/check-availability — pre-comparison availability check. */
+export function useCheckAvailability() {
   return useMutation({
-    mutationFn: (data: { name: string }) => apiClient.post<Cart>('/carts', data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
-  });
-}
-
-export function useUpdateCart() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: { name?: string; status?: string } }) =>
-      apiClient.patch<Cart>(`/carts/${id}`, data),
-    onSuccess: (_, { id }) => {
-      qc.invalidateQueries({ queryKey: keys.lists() });
-      qc.invalidateQueries({ queryKey: keys.detail(id) });
-    },
+    mutationFn: ({
+      cartId,
+      lat,
+      lon,
+      radiusKm,
+    }: {
+      cartId: string;
+      lat: number;
+      lon: number;
+      radiusKm?: number;
+    }) =>
+      apiClient.post<AvailabilityResponse>(`/carts/${cartId}/check-availability`, {
+        lat,
+        lon,
+        radiusKm,
+      }),
   });
 }
 
@@ -68,7 +72,7 @@ export function useDeleteCart() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiClient.delete(`/carts/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all }),
   });
 }
 
@@ -85,6 +89,7 @@ export function useAddCartItem() {
       quantity?: number;
     }) => apiClient.post(`/carts/${cartId}/items`, { productId, quantity }),
     onSuccess: (_, { cartId }) => {
+      qc.invalidateQueries({ queryKey: keys.myCart() });
       qc.invalidateQueries({ queryKey: keys.detail(cartId) });
       qc.invalidateQueries({ queryKey: keys.compare(cartId) });
     },
@@ -104,6 +109,7 @@ export function useUpdateCartItem() {
       quantity: number;
     }) => apiClient.patch(`/carts/${cartId}/items/${itemId}`, { quantity }),
     onSuccess: (_, { cartId }) => {
+      qc.invalidateQueries({ queryKey: keys.myCart() });
       qc.invalidateQueries({ queryKey: keys.detail(cartId) });
     },
   });
@@ -115,8 +121,21 @@ export function useRemoveCartItem() {
     mutationFn: ({ cartId, itemId }: { cartId: string; itemId: string }) =>
       apiClient.delete(`/carts/${cartId}/items/${itemId}`),
     onSuccess: (_, { cartId }) => {
+      qc.invalidateQueries({ queryKey: keys.myCart() });
       qc.invalidateQueries({ queryKey: keys.detail(cartId) });
       qc.invalidateQueries({ queryKey: keys.compare(cartId) });
     },
+  });
+}
+
+/**
+ * POST /carts — ensures the user's cart exists (getOrCreate on backend).
+ * Returns the cart. Used internally; consumers should use useMyCart() for reads.
+ */
+export function useEnsureCart() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.post<Cart>('/carts', {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.myCart() }),
   });
 }

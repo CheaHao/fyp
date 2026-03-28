@@ -8,13 +8,14 @@ import {
   Body,
   Query,
   ParseUUIDPipe,
+  ParseFloatPipe,
   HttpCode,
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
 import { CartsService } from '../services';
 import { CartItemsService } from '../services';
-import { CreateCartDto, UpdateCartDto } from '../dto';
+import { CreateCartDto, UpdateCartDto, CheckAvailabilityRequestDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
@@ -28,21 +29,13 @@ export class CartsController {
   ) {}
 
   @Post()
-  async create(@CurrentUser('userId') userId: string, @Body() dto: CreateCartDto) {
-    return this.cartsService.create(userId, dto);
+  async create(@CurrentUser('userId') userId: string, @Body() _dto: CreateCartDto) {
+    return this.cartsService.getOrCreate(userId);
   }
 
   @Get()
-  async findAll(
-    @CurrentUser('userId') userId: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    return this.cartsService.findByUserId(
-      userId,
-      page ? parseInt(page, 10) : 1,
-      limit ? parseInt(limit, 10) : 20,
-    );
+  async findAll(@CurrentUser('userId') userId: string) {
+    return this.cartsService.getMyCart(userId);
   }
 
   @Get(':id')
@@ -52,9 +45,31 @@ export class CartsController {
   }
 
   @Get(':id/compare')
-  async compare(@CurrentUser('userId') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+  async compare(
+    @CurrentUser('userId') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('lat', ParseFloatPipe) lat: number,
+    @Query('lon', ParseFloatPipe) lon: number,
+    @Query('radiusKm') radiusKm?: string,
+  ) {
     const cart = await this.cartsService.validateOwnership(id, userId);
-    return this.cartItemsService.compare(id, cart.name);
+    return this.cartItemsService.compare(
+      id,
+      cart.name,
+      lat,
+      lon,
+      radiusKm ? parseFloat(radiusKm) : 15,
+    );
+  }
+
+  @Post(':id/check-availability')
+  async checkAvailability(
+    @CurrentUser('userId') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CheckAvailabilityRequestDto,
+  ) {
+    await this.cartsService.validateOwnership(id, userId);
+    return this.cartItemsService.checkAvailability(id, dto);
   }
 
   @Patch(':id')

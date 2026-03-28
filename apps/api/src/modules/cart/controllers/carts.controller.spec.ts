@@ -48,6 +48,8 @@ describe('CartsController', () => {
           provide: CartsService,
           useValue: {
             create: jest.fn(),
+            getOrCreate: jest.fn(),
+            getMyCart: jest.fn(),
             findByUserId: jest.fn(),
             findDetail: jest.fn(),
             validateOwnership: jest.fn(),
@@ -71,31 +73,22 @@ describe('CartsController', () => {
   });
 
   describe('create', () => {
-    it('should create a cart for authenticated user', async () => {
-      cartsService.create.mockResolvedValue(mockCartResponse as any);
+    it('should get or create cart for authenticated user', async () => {
+      cartsService.getOrCreate.mockResolvedValue(mockCartResponse as any);
 
       const result = await controller.create(userId, { name: 'Weekly groceries' });
       expect(result).toEqual(mockCartResponse);
-      expect(cartsService.create).toHaveBeenCalledWith(userId, { name: 'Weekly groceries' });
+      expect(cartsService.getOrCreate).toHaveBeenCalledWith(userId);
     });
   });
 
   describe('findAll', () => {
-    it('should return paginated carts for user', async () => {
-      const paginated = { data: [mockCartResponse], total: 1, page: 1, limit: 20 };
-      cartsService.findByUserId.mockResolvedValue(paginated as any);
+    it('should return single cart for user', async () => {
+      cartsService.getMyCart.mockResolvedValue(mockCartResponse as any);
 
-      const result = await controller.findAll(userId, '1', '20');
-      expect(result).toEqual(paginated);
-      expect(cartsService.findByUserId).toHaveBeenCalledWith(userId, 1, 20);
-    });
-
-    it('should use default pagination', async () => {
-      const paginated = { data: [], total: 0, page: 1, limit: 20 };
-      cartsService.findByUserId.mockResolvedValue(paginated as any);
-
-      await controller.findAll(userId);
-      expect(cartsService.findByUserId).toHaveBeenCalledWith(userId, 1, 20);
+      const result = await controller.findAll(userId);
+      expect(result).toEqual(mockCartResponse);
+      expect(cartsService.getMyCart).toHaveBeenCalledWith(userId);
     });
   });
 
@@ -118,13 +111,24 @@ describe('CartsController', () => {
 
   describe('compare', () => {
     it('should validate ownership and return comparison', async () => {
-      const comparisonResult = { cartId, cartName: 'Weekly groceries', retailers: [] };
+      const comparisonResult = {
+        cartId,
+        cartName: 'Weekly groceries',
+        cheapest: null,
+        nearest: null,
+      };
       cartsService.validateOwnership.mockResolvedValue(mockCart as any);
       cartItemsService.compare.mockResolvedValue(comparisonResult as any);
 
-      const result = await controller.compare(userId, cartId);
+      const result = await controller.compare(userId, cartId, 3.1569, 101.7124, '15');
       expect(cartsService.validateOwnership).toHaveBeenCalledWith(cartId, userId);
-      expect(cartItemsService.compare).toHaveBeenCalledWith(cartId, mockCart.name);
+      expect(cartItemsService.compare).toHaveBeenCalledWith(
+        cartId,
+        mockCart.name,
+        3.1569,
+        101.7124,
+        15,
+      );
       expect(result).toEqual(comparisonResult);
     });
   });

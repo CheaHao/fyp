@@ -435,30 +435,39 @@ export class RecommendationsService {
 
       if (activeCarts.length === 0) return [];
 
-      const cart = activeCarts[0]; // Use the first active cart
-      const comparison = await this.cartItemsService.compare(cart.cartId, cart.name);
+      const cart = activeCarts[0];
+      const comparison = await this.cartItemsService.compare(
+        cart.cartId,
+        cart.name,
+        3.1569,
+        101.7124,
+        15,
+      );
 
-      if (comparison.retailers.length < 2) return [];
+      const cheapest = comparison.cheapest;
+      if (!cheapest || cheapest.storeCount === 0) return [];
 
-      const cheapest = comparison.retailers[0];
-      const secondCheapest = comparison.retailers[1];
-      const savings = Math.round((secondCheapest.totalCost - cheapest.totalCost) * 100) / 100;
+      const cheapestCost = cheapest.totalCost;
+      const nearestCost = comparison.nearest?.totalCost ?? cheapestCost;
+      const savings = Math.round((nearestCost - cheapestCost) * 100) / 100;
 
       if (savings <= 0) return [];
+
+      const supermarketName = cheapest.stores[0]?.supermarketName ?? 'cheapest store';
 
       return [
         {
           type: RecommendationType.OPTIMAL_CART_STORE,
-          title: `Shop at ${cheapest.supermarketName} for your cart`,
-          description: `Your "${cart.name}" cart is RM${savings.toFixed(2)} cheaper at ${cheapest.supermarketName} (RM${cheapest.totalCost.toFixed(2)}) vs ${secondCheapest.supermarketName} (RM${secondCheapest.totalCost.toFixed(2)}).`,
+          title: `Shop at ${supermarketName} for your cart`,
+          description: `Your "${cart.name}" cart is RM${savings.toFixed(2)} cheaper at ${supermarketName} (RM${cheapestCost.toFixed(2)}).`,
           impactAmount: savings,
           priority: this.calculatePriority(savings, RecommendationType.OPTIMAL_CART_STORE),
           metadata: {
             cartId: cart.cartId,
-            supermarketId: cheapest.supermarketId,
-            supermarketName: cheapest.supermarketName,
-            currentPrice: secondCheapest.totalCost,
-            suggestedPrice: cheapest.totalCost,
+            supermarketId: cheapest.stores[0]?.supermarketId ?? '',
+            supermarketName,
+            currentPrice: nearestCost,
+            suggestedPrice: cheapestCost,
           },
         },
       ];

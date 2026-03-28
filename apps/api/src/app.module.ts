@@ -16,6 +16,7 @@ import { AlertsModule } from './modules/alerts/alerts.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { IngestionModule } from './modules/ingestion/ingestion.module';
+import { PreferencesModule } from './modules/preferences/preferences.module';
 import { QueueAdminModule } from './workers/queue-admin.module';
 
 @Module({
@@ -54,6 +55,7 @@ import { QueueAdminModule } from './workers/queue-admin.module';
     JobsModule,
     ImportsModule,
     IngestionModule,
+    PreferencesModule,
     QueueAdminModule,
   ],
 })

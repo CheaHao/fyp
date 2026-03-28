@@ -28,6 +28,26 @@ export class CartsService {
     return this.toResponseDto(cart);
   }
 
+  /**
+   * Returns the user's existing cart, or creates one with defaults if none exists.
+   * This enforces the one-cart-per-user rule.
+   */
+  async getOrCreate(userId: string): Promise<CartResponseDto> {
+    const existing = await this.cartsRepository.findByUserIdSingle(userId);
+    if (existing) return this.toResponseDto(existing);
+
+    const cart = await this.cartsRepository.create({
+      userId,
+      name: 'My Cart',
+      status: 'active',
+    });
+    return this.toResponseDto(cart);
+  }
+
+  async getMyCart(userId: string): Promise<CartResponseDto> {
+    return this.getOrCreate(userId);
+  }
+
   async findById(cartId: string): Promise<CartResponseDto> {
     const cart = await this.cartsRepository.findById(cartId);
     if (!cart) {

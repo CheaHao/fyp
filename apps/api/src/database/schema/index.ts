@@ -11,6 +11,7 @@ export * from './products';
 export * from './retailers';
 export * from './pricing';
 export * from './carts';
+export * from './preferences';
 export * from './alerts';
 export * from './spending';
 export * from './aid';

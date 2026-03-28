@@ -185,31 +185,68 @@ export interface CartDetail extends Cart {
   items: CartItem[];
 }
 
-export interface CartComparisonRetailer {
+export interface ComparisonStore {
   supermarketId: string;
   supermarketName: string;
-  totalCost: number;
-  availableCount: number;
-  totalItems: number;
-  items: CartComparisonItem[];
+  nearestStoreId: string;
+  storeName: string;
+  distanceKm: number;
 }
 
-export interface CartComparisonItem {
+export interface ComparisonAssignment {
   productId: string;
+  productName: string;
   brand: string | null;
-  unitLabel: string | null;
-  unitSize: string | null;
-  listingId: string | null;
-  price: number | null;
-  unitPrice: number | null;
-  unitPriceUnit: string | null;
-  available: boolean;
+  assignedSupermarketId: string;
+  assignedSupermarketName: string;
+  price: string;
+  unitPrice: string | null;
+  quantity: number;
+  lineTotal: number;
+}
+
+export interface ComparisonOption {
+  label: 'cheapest' | 'nearest' | 'best_of_both';
+  stores: ComparisonStore[];
+  assignments: ComparisonAssignment[];
+  totalCost: number;
+  maxDistanceKm: number;
+  storeCount: number;
+  extraCostVsCheapest: number | null;
+  extraDistanceKm: number | null;
 }
 
 export interface CartComparisonResponse {
   cartId: string;
   cartName: string;
-  retailers: CartComparisonRetailer[];
+  cheapest: ComparisonOption | null;
+  nearest: ComparisonOption | null;
+}
+
+// ─── Availability Check ─────────────────────────────────────────────────────
+
+export interface AvailableItem {
+  productId: string;
+  productName: string;
+  brand: string | null;
+  quantity: number;
+}
+
+export interface UnavailableItem {
+  productId: string;
+  productName: string;
+  brand: string | null;
+  quantity: number;
+  cartItemId: string;
+}
+
+export interface AvailabilityResponse {
+  cartId: string;
+  radiusKm: number;
+  availableCount: number;
+  unavailableCount: number;
+  available: AvailableItem[];
+  unavailable: UnavailableItem[];
 }
 
 // ─── Alerts ─────────────────────────────────────────────────────────────────

@@ -49,20 +49,12 @@ function RootLayoutNav() {
           options={{ headerShown: true, title: 'Cart', presentation: 'card' }}
         />
         <Stack.Screen
-          name="cart/add"
-          options={{ headerShown: true, title: 'Add to Cart', presentation: 'modal' }}
-        />
-        <Stack.Screen
           name="cart/compare/[id]"
           options={{ headerShown: true, title: 'Compare Prices', presentation: 'card' }}
         />
         <Stack.Screen
           name="spending/add"
           options={{ headerShown: true, title: 'Add Spending', presentation: 'modal' }}
-        />
-        <Stack.Screen
-          name="spending/log-purchase/[cartId]"
-          options={{ headerShown: true, title: 'Log Purchase', presentation: 'card' }}
         />
         <Stack.Screen
           name="spending/analytics"

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, isNotNull, and } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { stores } from '@database/schema';
 import { NewStore, Store } from '../interfaces';
@@ -68,5 +68,12 @@ export class StoresRepository {
   async delete(storeId: string): Promise<boolean> {
     const result = await this.db.delete(stores).where(eq(stores.storeId, storeId)).returning();
     return result.length > 0;
+  }
+
+  async findAllWithCoordinates(): Promise<Store[]> {
+    return this.db
+      .select()
+      .from(stores)
+      .where(and(isNotNull(stores.lat), isNotNull(stores.lon), eq(stores.isActive, true)));
   }
 }

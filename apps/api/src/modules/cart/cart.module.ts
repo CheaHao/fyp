@@ -5,11 +5,18 @@ import { PricingModule } from '@modules/pricing/pricing.module';
 import { CartsController, CartItemsController } from './controllers';
 import { CartsService, CartItemsService } from './services';
 import { CartsRepository, CartItemsRepository } from './repositories';
+import { ProductListingsRepository } from '@modules/retailers/repositories';
 
 @Module({
   imports: [ProductsModule, RetailersModule, PricingModule],
   controllers: [CartsController, CartItemsController],
-  providers: [CartsService, CartItemsService, CartsRepository, CartItemsRepository],
+  providers: [
+    CartsService,
+    CartItemsService,
+    CartsRepository,
+    CartItemsRepository,
+    ProductListingsRepository,
+  ],
   exports: [CartsService, CartItemsService],
 })
 export class CartModule {}
