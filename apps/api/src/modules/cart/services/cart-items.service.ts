@@ -4,6 +4,7 @@ import { ProductsService } from '@modules/products/services';
 import { ProductListingsRepository } from '@modules/retailers/repositories';
 import { SupermarketsService, StoresService } from '@modules/retailers/services';
 import { CurrentPricesService } from '@modules/pricing/services';
+import { PreferencesService } from '@modules/preferences/services';
 import {
   AddCartItemDto,
   UpdateCartItemDto,
@@ -46,6 +47,7 @@ export class CartItemsService {
     private readonly supermarketsService: SupermarketsService,
     private readonly storesService: StoresService,
     private readonly currentPricesService: CurrentPricesService,
+    private readonly preferencesService: PreferencesService,
   ) {}
 
   async addItem(cartId: string, dto: AddCartItemDto): Promise<CartItemResponseDto> {
@@ -87,8 +89,14 @@ export class CartItemsService {
   async checkAvailability(
     cartId: string,
     dto: CheckAvailabilityRequestDto,
+    userId?: string,
   ): Promise<AvailabilityResponseDto> {
-    const radiusKm = dto.radiusKm ?? 15;
+    let radiusKm = dto.radiusKm;
+    if (radiusKm == null && userId) {
+      const prefs = await this.preferencesService.getOrCreate(userId);
+      radiusKm = parseFloat(prefs.searchRadiusKm) || 15;
+    }
+    radiusKm = radiusKm ?? 15;
     const items = await this.cartItemsRepository.findByCartId(cartId);
 
     if (items.length === 0) {
@@ -165,8 +173,14 @@ export class CartItemsService {
     cartName: string,
     lat: number,
     lon: number,
-    radiusKm: number = 15,
+    radiusKm?: number,
+    userId?: string,
   ): Promise<CartComparisonResponseDto> {
+    if (radiusKm == null && userId) {
+      const prefs = await this.preferencesService.getOrCreate(userId);
+      radiusKm = parseFloat(prefs.searchRadiusKm) || 15;
+    }
+    radiusKm = radiusKm ?? 15;
     const items = await this.cartItemsRepository.findByCartId(cartId);
 
     if (items.length === 0) {

@@ -5,6 +5,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { UsersController, AuthController } from './controllers';
 import { UsersService, AuthService, JwtStrategy } from './services';
 import { UsersRepository } from './repositories';
+import { EmailService } from '@common/services/email.service';
 
 @Module({
   imports: [
@@ -21,7 +22,7 @@ import { UsersRepository } from './repositories';
     }),
   ],
   controllers: [UsersController, AuthController],
-  providers: [UsersService, AuthService, JwtStrategy, UsersRepository],
+  providers: [UsersService, AuthService, JwtStrategy, UsersRepository, EmailService],
   exports: [UsersService, AuthService],
 })
 export class UsersModule {}

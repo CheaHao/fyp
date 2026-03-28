@@ -58,7 +58,8 @@ export class CartsController {
       cart.name,
       lat,
       lon,
-      radiusKm ? parseFloat(radiusKm) : 15,
+      radiusKm ? parseFloat(radiusKm) : undefined,
+      userId,
     );
   }
 
@@ -69,7 +70,7 @@ export class CartsController {
     @Body() dto: CheckAvailabilityRequestDto,
   ) {
     await this.cartsService.validateOwnership(id, userId);
-    return this.cartItemsService.checkAvailability(id, dto);
+    return this.cartItemsService.checkAvailability(id, dto, userId);
   }
 
   @Patch(':id')

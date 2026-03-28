@@ -1,16 +1,17 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Text, View } from 'react-native';
 import { ShoppingBag } from 'lucide-react-native';
 import { useAidEligibleSupermarkets, useSaraRecommendations } from '@/hooks/use-aid';
 import { useCategories } from '@/hooks/use-categories';
 import { useEnsureCart, useAddCartItem } from '@/hooks/use-carts';
 import { useSupermarkets } from '@/hooks/use-retailers';
+import { usePreferences } from '@/hooks/use-preferences';
 import { useTheme } from '@/lib/theme';
 import { Card, Button, EmptyState } from '@/components/ui';
 import { SaraFilterBar } from './SaraFilterBar';
 import { SaraProductCard } from './SaraProductCard';
 import { formatPrice } from '@/lib/utils';
-import type { SaraBasketFilters, SaraBasketProduct, SaraBasketResponse } from '@/types';
+import type { SaraBasketFilters, SaraBasketProduct, SaraBasketResponse, DietaryTag } from '@/types';
 
 interface SaraRecommendationsProps {
   programId: string;
@@ -19,7 +20,9 @@ interface SaraRecommendationsProps {
 export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
   const theme = useTheme();
   const [filters, setFilters] = useState<Partial<SaraBasketFilters>>({});
+  const prefsApplied = useRef(false);
 
+  const { data: preferences } = usePreferences();
   const { data, mutate, isPending, isError, error, reset } = useSaraRecommendations(programId);
   const { data: eligibleData } = useAidEligibleSupermarkets(programId);
   const { data: supermarketsData } = useSupermarkets();
@@ -27,6 +30,16 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
   const ensureCart = useEnsureCart();
   const addCartItem = useAddCartItem();
   const [addingToCart, setAddingToCart] = useState(false);
+
+  // Pre-select dietary tags from user preferences
+  useEffect(() => {
+    if (prefsApplied.current || !preferences) return;
+    const dietaryPrefs = (preferences.dietaryPreferences as DietaryTag[]) ?? [];
+    if (dietaryPrefs.length > 0) {
+      setFilters((prev) => ({ ...prev, dietaryTags: dietaryPrefs }));
+    }
+    prefsApplied.current = true;
+  }, [preferences]);
 
   const result = data as SaraBasketResponse | undefined;
   const products = result?.products ?? [];

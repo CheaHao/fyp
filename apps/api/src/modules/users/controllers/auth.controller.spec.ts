@@ -60,6 +60,7 @@ describe('AuthController', () => {
       const result = await controller.register({
         email: 'test@example.com',
         password: 'password123',
+        verificationCode: '123456',
       });
 
       expect(result.accessToken).toBe('mock-access-token');

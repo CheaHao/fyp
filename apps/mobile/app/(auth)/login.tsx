@@ -9,22 +9,38 @@ import {
   Alert,
 } from 'react-native';
 import { Link } from 'expo-router';
+import { useForm, Controller } from 'react-hook-form';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/contexts/auth-context';
-import { useTheme, typography, spacing } from '@/lib/theme';
+import { useTheme, typography, spacing, colors } from '@/lib/theme';
 import { Button, Input } from '@/components/ui';
+
+const loginSchema = z.object({
+  email: z.string().min(1, 'Email is required').email('Please enter a valid email'),
+  password: z.string().min(1, 'Password is required'),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
 
 export default function LoginScreen() {
   const theme = useTheme();
   const { login } = useAuth();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = async () => {
-    if (!email.trim() || !password) return;
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  });
+
+  const onSubmit = async (values: LoginFormValues) => {
     setLoading(true);
     try {
-      await login(email.trim(), password);
+      await login(values.email.trim(), values.password);
     } catch (err: any) {
       Alert.alert('Login Failed', err.message || 'Invalid email or password');
     } finally {
@@ -48,29 +64,61 @@ export default function LoginScreen() {
         </View>
 
         <View style={styles.form}>
-          <Input
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="your@email.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            textContentType="emailAddress"
+          <Controller
+            control={control}
+            name="email"
+            render={({ field: { onChange, onBlur, value } }) => (
+              <Input
+                label="Email"
+                value={value}
+                onChangeText={onChange}
+                onBlur={onBlur}
+                placeholder="your@email.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                textContentType="emailAddress"
+                error={errors.email?.message}
+              />
+            )}
           />
-          <Input
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Enter your password"
-            secureTextEntry
-            autoComplete="password"
-            textContentType="password"
-            containerStyle={{ marginTop: spacing.lg }}
+          <Controller
+            control={control}
+            name="password"
+            render={({ field: { onChange, onBlur, value } }) => (
+              <Input
+                label="Password"
+                value={value}
+                onChangeText={onChange}
+                onBlur={onBlur}
+                placeholder="Enter your password"
+                secureTextEntry
+                autoComplete="password"
+                textContentType="password"
+                containerStyle={{ marginTop: spacing.lg }}
+                error={errors.password?.message}
+              />
+            )}
           />
+
+          <Link
+            href="/(auth)/forgot-password"
+            style={[
+              typography.captionMedium,
+              {
+                color: colors.primary[500],
+                textAlign: 'left',
+                marginTop: spacing['2xl'],
+                textDecorationLine: 'underline',
+              },
+            ]}
+          >
+            Forgot your password?
+          </Link>
+
           <Button
             title="Sign In"
-            onPress={handleLogin}
+            onPress={handleSubmit(onSubmit)}
             loading={loading}
             fullWidth
             style={{ marginTop: spacing['2xl'] }}
@@ -81,8 +129,14 @@ export default function LoginScreen() {
           <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
             Don&apos;t have an account?{' '}
           </Text>
-          <Link href="/(auth)/register" asChild>
-            <Text style={[typography.bodySemibold, { color: theme.colors.primary }]}>Sign Up</Text>
+          <Link
+            href="/(auth)/register"
+            style={[
+              typography.bodySemibold,
+              { color: colors.primary[500], textDecorationLine: 'underline' },
+            ]}
+          >
+            Sign Up
           </Link>
         </View>
       </ScrollView>

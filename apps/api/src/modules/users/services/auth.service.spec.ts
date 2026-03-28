@@ -5,6 +5,9 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from '../services/auth.service';
 import { UsersService } from '../services/users.service';
+import { UsersRepository } from '../repositories/users.repository';
+import { EmailService } from '@common/services/email.service';
+import { REDIS } from '@database/database.providers';
 
 jest.mock('bcrypt');
 
@@ -12,12 +15,15 @@ describe('AuthService', () => {
   let authService: AuthService;
   let usersService: jest.Mocked<UsersService>;
   let jwtService: jest.Mocked<JwtService>;
+  let redis: { get: jest.Mock; set: jest.Mock; del: jest.Mock };
 
   const mockUser = {
     userId: '550e8400-e29b-41d4-a716-446655440000',
     email: 'test@example.com',
     passwordHash: '$2b$12$hashedpassword',
     role: 'consumer' as const,
+    resetToken: null,
+    resetTokenExpiresAt: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
   };
@@ -30,7 +36,17 @@ describe('AuthService', () => {
     updatedAt: mockUser.updatedAt,
   };
 
+  const mockRedis = {
+    get: jest.fn(),
+    set: jest.fn(),
+    del: jest.fn(),
+  };
+
   beforeEach(async () => {
+    mockRedis.get.mockReset();
+    mockRedis.set.mockReset();
+    mockRedis.del.mockReset();
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -62,21 +78,45 @@ describe('AuthService', () => {
             getOrThrow: jest.fn().mockReturnValue('test-refresh-secret'),
           },
         },
+        {
+          provide: EmailService,
+          useValue: {
+            sendVerificationCodeEmail: jest.fn(),
+            sendPasswordResetEmail: jest.fn(),
+          },
+        },
+        {
+          provide: UsersRepository,
+          useValue: {
+            update: jest.fn(),
+            findByResetToken: jest.fn(),
+          },
+        },
+        {
+          provide: REDIS,
+          useValue: mockRedis,
+        },
       ],
     }).compile();
 
     authService = module.get<AuthService>(AuthService);
     usersService = module.get(UsersService) as jest.Mocked<UsersService>;
     jwtService = module.get(JwtService) as jest.Mocked<JwtService>;
+    redis = mockRedis;
   });
 
   describe('register', () => {
     it('should register a new user and return tokens', async () => {
       usersService.create.mockResolvedValue(mockUserResponse as any);
+      // Mock Redis returning the hashed verification code
+      const crypto = require('crypto');
+      const hashedCode = crypto.createHash('sha256').update('123456').digest('hex');
+      redis.get.mockResolvedValue(hashedCode);
 
       const result = await authService.register({
         email: 'test@example.com',
         password: 'password123',
+        verificationCode: '123456',
       });
 
       expect(result.accessToken).toBe('mock-token');

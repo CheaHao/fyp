@@ -440,7 +440,7 @@ export interface RecommendationsResponse {
 
 // ─── SARA Basket Recommendations ────────────────────────────────────────────
 
-export type DietaryTag = 'vegetarian' | 'pescatarian' | 'no_pork' | 'no_beef';
+export type DietaryTag = 'vegetarian' | 'pescatarian' | 'no_pork' | 'no_beef' | 'halal';
 
 export type CookingStyle = 'quick_meals' | 'raw_ingredients' | 'light_meals' | 'mixed';
 

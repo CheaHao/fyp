@@ -26,6 +26,15 @@ export class UsersRepository {
     return user;
   }
 
+  async findByResetToken(hashedToken: string): Promise<User | undefined> {
+    const [user] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.resetToken, hashedToken))
+      .limit(1);
+    return user;
+  }
+
   async findAll(page: number = 1, limit: number = 20): Promise<{ data: User[]; total: number }> {
     const offset = (page - 1) * limit;
 

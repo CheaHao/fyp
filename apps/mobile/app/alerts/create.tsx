@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,9 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { useForm, Controller } from 'react-hook-form';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useTheme, typography, spacing } from '@/lib/theme';
 import { useAlertRule, useCreateAlertRule, useUpdateAlertRule } from '@/hooks/use-alerts';
 import { useProduct } from '@/hooks/use-products';
@@ -20,6 +23,17 @@ const DIRECTIONS = [
   { value: 'below', label: 'Price drops below threshold' },
   { value: 'above', label: 'Price rises above threshold' },
 ] as const;
+
+const alertSchema = z.object({
+  productId: z.string().min(1, 'Product ID is required'),
+  direction: z.enum(['above', 'below']),
+  targetPrice: z
+    .string()
+    .min(1, 'Target price is required')
+    .refine((v) => !isNaN(parseFloat(v)) && parseFloat(v) > 0, 'Must be a positive number'),
+});
+
+type AlertFormValues = z.infer<typeof alertSchema>;
 
 export default function CreateAlertScreen() {
   const theme = useTheme();
@@ -31,43 +45,46 @@ export default function CreateAlertScreen() {
   const { data: existingRule, isLoading: existingRuleLoading } = useAlertRule(editingId ?? '');
   const resolvedProductId = existingRule?.productId ?? params.productId ?? '';
   const { data: product } = useProduct(resolvedProductId);
-
-  const [productId, setProductId] = useState(params.productId || '');
-  const [direction, setDirection] = useState<'above' | 'below'>('below');
-  const [targetPrice, setTargetPrice] = useState('');
   const isEditing = !!editingId;
+
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<AlertFormValues>({
+    resolver: zodResolver(alertSchema),
+    defaultValues: {
+      productId: params.productId || '',
+      direction: 'below',
+      targetPrice: '',
+    },
+  });
 
   useEffect(() => {
     if (!existingRule) return;
-    setProductId(existingRule.productId);
-    setDirection(existingRule.direction);
-    setTargetPrice(String(existingRule.targetPrice));
-  }, [existingRule]);
+    reset({
+      productId: existingRule.productId,
+      direction: existingRule.direction,
+      targetPrice: String(existingRule.targetPrice),
+    });
+  }, [existingRule, reset]);
 
-  const handleSubmit = async () => {
-    if (!productId.trim()) {
-      Alert.alert('Error', 'Product ID is required');
-      return;
-    }
-    if (!targetPrice) {
-      Alert.alert('Error', 'Enter a target price');
-      return;
-    }
-
+  const onSubmit = async (values: AlertFormValues) => {
     try {
       if (isEditing && editingId) {
         await updateAlert.mutateAsync({
           id: editingId,
           data: {
-            targetPrice: parseFloat(targetPrice),
-            direction,
+            targetPrice: parseFloat(values.targetPrice),
+            direction: values.direction,
           },
         });
       } else {
         await createAlert.mutateAsync({
-          productId: productId.trim(),
-          targetPrice: parseFloat(targetPrice),
-          direction,
+          productId: values.productId.trim(),
+          targetPrice: parseFloat(values.targetPrice),
+          direction: values.direction,
         });
       }
       router.back();
@@ -98,15 +115,23 @@ export default function CreateAlertScreen() {
                 Product
               </Text>
               <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
-                {product?.name ?? existingRule?.product?.name ?? productId}
+                {product?.name ?? existingRule?.product?.name ?? resolvedProductId}
               </Text>
             </Card>
           ) : (
-            <Input
-              label="Product ID"
-              value={productId}
-              onChangeText={setProductId}
-              placeholder="Enter product ID"
+            <Controller
+              control={control}
+              name="productId"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Product ID"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  placeholder="Enter product ID"
+                  error={errors.productId?.message}
+                />
+              )}
             />
           )}
 
@@ -118,57 +143,75 @@ export default function CreateAlertScreen() {
           >
             Alert Direction
           </Text>
-          {DIRECTIONS.map((dir) => (
-            <TouchableOpacity
-              key={dir.value}
-              onPress={() => setDirection(dir.value)}
-              activeOpacity={0.7}
-            >
-              <Card
-                style={
-                  [
-                    styles.conditionCard,
-                    direction === dir.value && {
-                      borderColor: theme.colors.primary,
-                      borderWidth: 2,
-                    },
-                  ] as any
-                }
-              >
-                <View style={styles.radioRow}>
-                  <View
-                    style={[
-                      styles.radio,
-                      { borderColor: theme.colors.border },
-                      direction === dir.value && {
-                        borderColor: theme.colors.primary,
-                      },
-                    ]}
+          <Controller
+            control={control}
+            name="direction"
+            render={({ field: { onChange, value } }) => (
+              <>
+                {DIRECTIONS.map((dir) => (
+                  <TouchableOpacity
+                    key={dir.value}
+                    onPress={() => onChange(dir.value)}
+                    activeOpacity={0.7}
                   >
-                    {direction === dir.value && (
-                      <View
-                        style={[styles.radioInner, { backgroundColor: theme.colors.primary }]}
-                      />
-                    )}
-                  </View>
-                  <Text style={[typography.body, { color: theme.colors.text }]}>{dir.label}</Text>
-                </View>
-              </Card>
-            </TouchableOpacity>
-          ))}
+                    <Card
+                      style={
+                        [
+                          styles.conditionCard,
+                          value === dir.value && {
+                            borderColor: theme.colors.primary,
+                            borderWidth: 2,
+                          },
+                        ] as any
+                      }
+                    >
+                      <View style={styles.radioRow}>
+                        <View
+                          style={[
+                            styles.radio,
+                            { borderColor: theme.colors.border },
+                            value === dir.value && {
+                              borderColor: theme.colors.primary,
+                            },
+                          ]}
+                        >
+                          {value === dir.value && (
+                            <View
+                              style={[styles.radioInner, { backgroundColor: theme.colors.primary }]}
+                            />
+                          )}
+                        </View>
+                        <Text style={[typography.body, { color: theme.colors.text }]}>
+                          {dir.label}
+                        </Text>
+                      </View>
+                    </Card>
+                  </TouchableOpacity>
+                ))}
+              </>
+            )}
+          />
 
-          <Input
-            label="Target Price (RM)"
-            value={targetPrice}
-            onChangeText={setTargetPrice}
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-            containerStyle={{ marginTop: spacing.lg }}
+          <Controller
+            control={control}
+            name="targetPrice"
+            render={({ field: { onChange, onBlur, value } }) => (
+              <Input
+                label="Target Price (RM)"
+                value={value}
+                onChangeText={onChange}
+                onBlur={onBlur}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                containerStyle={{ marginTop: spacing.lg }}
+                error={errors.targetPrice?.message}
+              />
+            )}
           />
 
           <Button
             title={isEditing ? 'Save Changes' : 'Create Alert'}
-            onPress={handleSubmit}
+            onPress={handleSubmit(onSubmit)}
             loading={createAlert.isPending || updateAlert.isPending}
             fullWidth
             style={{ marginTop: spacing['2xl'] }}

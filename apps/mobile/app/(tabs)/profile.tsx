@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { User, MapPin, LogOut, ChevronRight } from 'lucide-react-native';
+import { User, MapPin, Settings, LogOut, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { Avatar, Card, Divider } from '@/components/ui';
@@ -69,6 +69,11 @@ export default function ProfileScreen() {
 
       {/* Menu */}
       <Card padded={false} style={{ overflow: 'hidden' }}>
+        <MenuItem
+          icon={<Settings size={20} color={theme.colors.primary} />}
+          label="Preferences"
+          onPress={() => router.push('/preferences')}
+        />
         <MenuItem
           icon={<MapPin size={20} color={theme.colors.primary} />}
           label="Store Locator"

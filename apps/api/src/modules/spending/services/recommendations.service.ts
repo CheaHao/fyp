@@ -8,6 +8,7 @@ import { Recommendation, RecommendationType, RecommendationsResult } from '../in
 import { SpendingAnalyticsService } from './spending-analytics.service';
 import { CartsService } from '@modules/cart/services';
 import { CartItemsService } from '@modules/cart/services';
+import { PreferencesService } from '@modules/preferences/services';
 
 const TYPE_WEIGHTS: Record<RecommendationType, number> = {
   [RecommendationType.CHEAPER_STORE]: 1.2,
@@ -32,6 +33,7 @@ export class RecommendationsService {
     private readonly analyticsService: SpendingAnalyticsService,
     private readonly cartsService: CartsService,
     private readonly cartItemsService: CartItemsService,
+    private readonly preferencesService: PreferencesService,
   ) {
     this.cacheTtl = this.configService.get<number>('RECOMMENDATIONS_CACHE_TTL_SECONDS', 600);
   }
@@ -362,6 +364,18 @@ export class RecommendationsService {
   // ─── Generator 5: Aid / SARA Nudges ──────────────────────────────────────
 
   private async generateAidNudgeRecs(userId: string): Promise<Recommendation[]> {
+    // Fetch user dietary preferences for filtering
+    const prefs = await this.preferencesService.getOrCreate(userId);
+    const dietaryPrefs = (prefs.dietaryPreferences as string[]) ?? [];
+
+    // Build optional dietary filter clause
+    const VALID_TAGS = new Set(['vegetarian', 'pescatarian', 'no_pork', 'no_beef', 'halal']);
+    const safeTags = dietaryPrefs.filter((t) => VALID_TAGS.has(t));
+    const dietaryClause =
+      safeTags.length > 0
+        ? `AND p.dietary_tags @> ARRAY[${safeTags.map((t) => `'${t}'`).join(',')}]::text[]`
+        : '';
+
     const result = await this.db.execute<{
       productId: string;
       productName: string;
@@ -387,6 +401,7 @@ export class RecommendationsService {
             AND st.occurred_at >= NOW() - INTERVAL '60 days'
             AND si.product_id IS NOT NULL
             AND ase.aid_supermarket_eligibility_id IS NULL
+            ${dietaryClause}
           GROUP BY si.product_id, p.name
           ORDER BY purchase_count DESC
           LIMIT 2

@@ -85,6 +85,10 @@ function RootLayoutNav() {
           name="stores/map"
           options={{ headerShown: true, title: 'Store Locator', presentation: 'card' }}
         />
+        <Stack.Screen
+          name="preferences"
+          options={{ headerShown: true, title: 'Preferences', presentation: 'card' }}
+        />
       </Stack>
     </>
   );

@@ -15,7 +15,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, verificationCode: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -52,8 +52,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const register = useCallback(
-    async (email: string, password: string) => {
-      await apiClient.post('/auth/register', { email, password });
+    async (email: string, password: string, verificationCode: string) => {
+      await apiClient.post('/auth/register', { email, password, verificationCode });
       // Auto-login after registration
       await login(email, password);
     },

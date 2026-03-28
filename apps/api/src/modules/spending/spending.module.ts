@@ -7,9 +7,10 @@ import {
 import { SpendingService, SpendingAnalyticsService, RecommendationsService } from './services';
 import { SpendingTransactionsRepository, SpendingItemsRepository } from './repositories';
 import { CartModule } from '@modules/cart/cart.module';
+import { PreferencesModule } from '@modules/preferences/preferences.module';
 
 @Module({
-  imports: [CartModule],
+  imports: [CartModule, PreferencesModule],
   controllers: [RecommendationsController, SpendingAnalyticsController, SpendingController],
   providers: [
     SpendingService,

@@ -17,6 +17,7 @@ import type { DietaryTag, RecommendationPriority, SaraBasketFilters, Category } 
 const BUDGET_PRESETS = [20, 50, 100, 150, 200] as const;
 
 const DIETARY_OPTIONS: { value: DietaryTag; label: string }[] = [
+  { value: 'halal', label: 'Halal' },
   { value: 'vegetarian', label: 'Vegetarian' },
   { value: 'pescatarian', label: 'Pescatarian' },
   { value: 'no_pork', label: 'No Pork' },
@@ -41,7 +42,9 @@ interface SaraFilterBarProps {
 function SummaryChip({ label }: { label: string }) {
   return (
     <View className="mr-2 mb-2 rounded-full border border-primary-500/20 bg-primary-500/10 px-3 py-1.5">
-      <Text className="text-[12px] font-medium text-primary-600 dark:text-primary-400">{label}</Text>
+      <Text className="text-[12px] font-medium text-primary-600 dark:text-primary-400">
+        {label}
+      </Text>
     </View>
   );
 }
@@ -161,12 +164,14 @@ function PickerSheet({
       <View className="flex-1 justify-end bg-black/40">
         <View style={styles.sheetContainer}>
           <View className="flex-1 rounded-t-[28px] bg-white dark:bg-slate-950">
-          <View className="flex-row items-center justify-between border-b border-gray-200 px-5 py-4 dark:border-slate-700">
-            <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">{title}</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={12}>
-              <X size={20} color="#6B7280" />
-            </TouchableOpacity>
-          </View>
+            <View className="flex-row items-center justify-between border-b border-gray-200 px-5 py-4 dark:border-slate-700">
+              <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">
+                {title}
+              </Text>
+              <TouchableOpacity onPress={onClose} hitSlop={12}>
+                <X size={20} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
             <View style={styles.sheetBody}>{children}</View>
           </View>
         </View>
@@ -305,7 +310,9 @@ export function SaraFilterBar({
   const toggleDietary = useCallback(
     (tag: DietaryTag) => {
       const current = filters.dietaryTags ?? [];
-      const next = current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag];
+      const next = current.includes(tag)
+        ? current.filter((item) => item !== tag)
+        : [...current, tag];
       onFiltersChange({ ...filters, dietaryTags: next });
     },
     [filters, onFiltersChange],

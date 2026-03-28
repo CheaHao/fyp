@@ -19,6 +19,8 @@ describe('UsersService', () => {
     email: 'test@example.com',
     passwordHash: '$2b$12$hashedpassword',
     role: 'consumer' as const,
+    resetToken: null,
+    resetTokenExpiresAt: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
   };

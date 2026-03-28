@@ -101,6 +101,7 @@ export enum DietaryTag {
   PESCATARIAN = 'pescatarian',
   NO_PORK = 'no_pork',
   NO_BEEF = 'no_beef',
+  HALAL = 'halal',
 }
 
 // ─── SARA Recommendation ────────────────────────────────────────────────────
