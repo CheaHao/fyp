@@ -12,21 +12,30 @@ import {
   HttpStatus,
   UseGuards,
   UseInterceptors,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { CategoriesService } from '../services';
 import { CreateCategoryDto, UpdateCategoryDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Audited } from '@common/decorators/audited.decorator';
 import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
 import { STAFF_AND_ABOVE } from '@common/constants/permissions';
+import { ApprovalsService } from '@modules/approvals/services';
+import { hasMinRole } from '@common/constants/permissions';
+import { UserRole } from '@valuetrack/shared-types';
 
 @Controller('categories')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @UseInterceptors(AuditInterceptor)
 export class CategoriesController {
-  constructor(private readonly categoriesService: CategoriesService) {}
+  constructor(
+    private readonly categoriesService: CategoriesService,
+    private readonly approvalsService: ApprovalsService,
+  ) {}
 
   @Post()
   @Roles(...STAFF_AND_ABOVE)
@@ -57,8 +66,26 @@ export class CategoriesController {
   @Delete(':id')
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'delete_category', entityType: 'category', entityIdParam: 'id' })
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.categoriesService.delete(id);
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (hasMinRole(user.role, UserRole.ADMIN)) {
+      await this.categoriesService.delete(id);
+      res.status(HttpStatus.NO_CONTENT);
+      return;
+    }
+    const request = await this.approvalsService.createRequest({
+      requestType: 'delete_category',
+      requestedBy: user.userId,
+      entityType: 'category',
+      entityId: id,
+    });
+    res.status(HttpStatus.ACCEPTED);
+    return {
+      message: 'Approval request created. A manager will review your request.',
+      requestId: request.requestId,
+    };
   }
 }

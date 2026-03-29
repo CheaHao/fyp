@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CategoriesController } from '../controllers/categories.controller';
 import { CategoriesService } from '../services/categories.service';
+import { ApprovalsService } from '@modules/approvals/services';
 import { Reflector } from '@nestjs/core';
 
 describe('CategoriesController', () => {
@@ -28,6 +29,12 @@ describe('CategoriesController', () => {
           },
         },
         Reflector,
+        {
+          provide: ApprovalsService,
+          useValue: {
+            createRequest: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
@@ -84,10 +91,16 @@ describe('CategoriesController', () => {
   });
 
   describe('remove', () => {
-    it('should delete a category', async () => {
+    it('should delete a category when user is admin', async () => {
       service.delete.mockResolvedValue(undefined);
+      const mockRes = { status: jest.fn().mockReturnThis() } as any;
 
-      await expect(controller.remove(mockCategoryResponse.categoryId)).resolves.toBeUndefined();
+      await controller.remove(
+        mockCategoryResponse.categoryId,
+        { userId: '1', role: 'admin' },
+        mockRes,
+      );
+      expect(service.delete).toHaveBeenCalledWith(mockCategoryResponse.categoryId);
     });
   });
 });

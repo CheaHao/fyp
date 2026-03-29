@@ -201,7 +201,7 @@ export default function AuditLogsPage() {
           if (!open) setSelectedId(null);
         }}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Audit Log Entry</DialogTitle>
           </DialogHeader>
@@ -229,7 +229,7 @@ export default function AuditLogsPage() {
               {selectedLog.oldValue != null ? (
                 <div>
                   <span className="text-muted-foreground">Previous Value</span>
-                  <pre className="mt-1 max-h-36 overflow-auto rounded-md bg-muted p-2 text-xs">
+                  <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md bg-muted p-2 text-xs">
                     {JSON.stringify(selectedLog.oldValue as object, null, 2)}
                   </pre>
                 </div>
@@ -237,7 +237,7 @@ export default function AuditLogsPage() {
               {selectedLog.newValue != null ? (
                 <div>
                   <span className="text-muted-foreground">New Value</span>
-                  <pre className="mt-1 max-h-36 overflow-auto rounded-md bg-muted p-2 text-xs">
+                  <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md bg-muted p-2 text-xs">
                     {JSON.stringify(selectedLog.newValue as object, null, 2)}
                   </pre>
                 </div>
@@ -245,7 +245,7 @@ export default function AuditLogsPage() {
               {selectedLog.metadata != null ? (
                 <div>
                   <span className="text-muted-foreground">Metadata</span>
-                  <pre className="mt-1 max-h-36 overflow-auto rounded-md bg-muted p-2 text-xs">
+                  <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md bg-muted p-2 text-xs">
                     {JSON.stringify(selectedLog.metadata as object, null, 2)}
                   </pre>
                 </div>

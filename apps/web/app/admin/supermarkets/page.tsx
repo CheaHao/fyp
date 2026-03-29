@@ -87,7 +87,13 @@ export default function SupermarketsPage() {
 
   function handleDelete(id: string) {
     deleteMutation.mutate(id, {
-      onSuccess: () => toast.success('Supermarket deleted'),
+      onSuccess: (response: unknown) => {
+        if (response && typeof response === 'object' && 'requestId' in response) {
+          toast.success('Delete request submitted for manager approval');
+        } else {
+          toast.success('Supermarket deleted');
+        }
+      },
       onError: () => toast.error('Failed to delete supermarket'),
     });
   }

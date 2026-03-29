@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { StoresController } from '../controllers/stores.controller';
 import { StoresService } from '../services/stores.service';
+import { ApprovalsService } from '@modules/approvals/services';
 import { Reflector } from '@nestjs/core';
 
 describe('StoresController', () => {
@@ -35,6 +36,12 @@ describe('StoresController', () => {
           },
         },
         Reflector,
+        {
+          provide: ApprovalsService,
+          useValue: {
+            createRequest: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
@@ -93,10 +100,12 @@ describe('StoresController', () => {
   });
 
   describe('remove', () => {
-    it('should delete a store', async () => {
+    it('should delete a store when user is admin', async () => {
       service.delete.mockResolvedValue(undefined);
+      const mockRes = { status: jest.fn().mockReturnThis() } as any;
 
-      await expect(controller.remove(mockResponse.storeId)).resolves.toBeUndefined();
+      await controller.remove(mockResponse.storeId, { userId: '1', role: 'admin' }, mockRes);
+      expect(service.delete).toHaveBeenCalledWith(mockResponse.storeId);
     });
   });
 });

@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Post,
   Patch,
   Delete,
   Param,
@@ -13,7 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { UsersService } from '../services';
-import { UpdateUserDto } from '../dto';
+import { CreateUserDto, UpdateUserDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
@@ -34,6 +35,13 @@ export class UsersController {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 20;
     return this.usersService.findAll(pageNum, limitNum);
+  }
+
+  @Post()
+  @Roles(...ADMIN_ONLY)
+  @Audited({ action: 'create_user', entityType: 'user' })
+  async create(@Body() dto: CreateUserDto) {
+    return this.usersService.create(dto);
   }
 
   @Get(':id')

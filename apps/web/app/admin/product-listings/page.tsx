@@ -271,7 +271,13 @@ export default function ProductListingsPage() {
 
   function handleDelete(id: string) {
     deleteMutation.mutate(id, {
-      onSuccess: () => toast.success('Listing deleted'),
+      onSuccess: (response: unknown) => {
+        if (response && typeof response === 'object' && 'requestId' in response) {
+          toast.success('Delete request submitted for manager approval');
+        } else {
+          toast.success('Listing deleted');
+        }
+      },
       onError: () => toast.error('Failed to delete listing'),
     });
   }

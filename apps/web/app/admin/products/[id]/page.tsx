@@ -77,9 +77,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   function handleDelete() {
     deleteMutation.mutate(id, {
-      onSuccess: () => {
-        toast.success('Product deleted');
-        router.push('/admin/products');
+      onSuccess: (response: unknown) => {
+        if (response && typeof response === 'object' && 'requestId' in response) {
+          toast.success('Delete request submitted for manager approval');
+        } else {
+          toast.success('Product deleted');
+          router.push('/admin/products');
+        }
       },
       onError: () => toast.error('Failed to delete product'),
     });

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ColumnDef } from '@tanstack/react-table';
 import { format } from 'date-fns';
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash2, Plus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -23,19 +23,39 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useUsers, useUpdateUser, useDeleteUser } from '@/hooks/use-users';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useUsers, useUpdateUser, useDeleteUser, useCreateUser } from '@/hooks/use-users';
 import type { User } from '@/types';
 
 const editSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6).optional().or(z.literal('')),
+  role: z.enum(['consumer', 'staff', 'manager', 'admin']),
 });
 
 type EditValues = z.infer<typeof editSchema>;
 
+const createSchema = z.object({
+  email: z.string().email('Please provide a valid email'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, 'Must contain lowercase, uppercase, and a number'),
+  role: z.enum(['consumer', 'staff', 'manager', 'admin']),
+});
+
+type CreateValues = z.infer<typeof createSchema>;
+
 export default function UsersPage() {
   const [page, setPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
 
   const { data, isLoading } = useUsers({ page });
@@ -43,22 +63,40 @@ export default function UsersPage() {
 
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
+  const createUser = useCreateUser();
 
   const form = useForm<EditValues>({
     resolver: zodResolver(editSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', role: 'consumer' },
   });
+
+  const createForm = useForm<CreateValues>({
+    resolver: zodResolver(createSchema),
+    defaultValues: { email: '', password: '', role: 'consumer' },
+  });
+
+  function openCreate() {
+    createForm.reset({ email: '', password: '', role: 'consumer' });
+    setCreateOpen(true);
+  }
+
+  async function onCreateSubmit(values: CreateValues) {
+    await createUser.mutateAsync(values);
+    toast.success('User created');
+    setCreateOpen(false);
+  }
 
   function openEdit(user: User) {
     setEditing(user);
-    form.reset({ email: user.email, password: '' });
+    form.reset({ email: user.email, password: '', role: user.role as EditValues['role'] });
     setDialogOpen(true);
   }
 
   async function onSubmit(values: EditValues) {
     if (!editing) return;
-    const payload: { email?: string; password?: string } = {
+    const payload: { email?: string; password?: string; role?: string } = {
       email: values.email,
+      role: values.role,
     };
     if (values.password) payload.password = values.password;
     await updateUser.mutateAsync({ id: editing.userId, data: payload });
@@ -118,7 +156,16 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Users" description="Manage platform users" />
+      <PageHeader
+        title="Users"
+        description="Manage platform users"
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="mr-2 size-4" />
+            Create User
+          </Button>
+        }
+      />
 
       <DataTable
         columns={columns}
@@ -129,6 +176,65 @@ export default function UsersPage() {
         pageSize={data?.limit ?? 20}
         onPageChange={(p) => setPage(p + 1)}
       />
+
+      {/* Create Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create User</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={createForm.handleSubmit(onCreateSubmit)} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="create-email">Email</Label>
+              <Input id="create-email" type="email" {...createForm.register('email')} />
+              {createForm.formState.errors.email && (
+                <p className="text-sm text-destructive">
+                  {createForm.formState.errors.email.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="create-password">Password</Label>
+              <Input id="create-password" type="password" {...createForm.register('password')} />
+              {createForm.formState.errors.password && (
+                <p className="text-sm text-destructive">
+                  {createForm.formState.errors.password.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Role</Label>
+              <Select
+                value={createForm.watch('role')}
+                onValueChange={(v) => createForm.setValue('role', v as CreateValues['role'])}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select role" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="consumer">Consumer</SelectItem>
+                  <SelectItem value="staff">Staff</SelectItem>
+                  <SelectItem value="manager">Manager</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+              </Select>
+              {createForm.formState.errors.role && (
+                <p className="text-sm text-destructive">
+                  {createForm.formState.errors.role.message}
+                </p>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={createUser.isPending}>
+                Create
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -154,6 +260,26 @@ export default function UsersPage() {
               />
               {form.formState.errors.password && (
                 <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Role</Label>
+              <Select
+                value={form.watch('role')}
+                onValueChange={(v) => form.setValue('role', v as EditValues['role'])}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select role" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="consumer">Consumer</SelectItem>
+                  <SelectItem value="staff">Staff</SelectItem>
+                  <SelectItem value="manager">Manager</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+              </Select>
+              {form.formState.errors.role && (
+                <p className="text-sm text-destructive">{form.formState.errors.role.message}</p>
               )}
             </div>
             <div className="flex justify-end gap-2 pt-2">

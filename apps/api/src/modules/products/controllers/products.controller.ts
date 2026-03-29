@@ -12,21 +12,30 @@ import {
   HttpStatus,
   UseGuards,
   UseInterceptors,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { ProductsService } from '../services';
 import { CreateProductDto, UpdateProductDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Audited } from '@common/decorators/audited.decorator';
 import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
 import { STAFF_AND_ABOVE } from '@common/constants/permissions';
+import { ApprovalsService } from '@modules/approvals/services';
+import { hasMinRole } from '@common/constants/permissions';
+import { UserRole } from '@valuetrack/shared-types';
 
 @Controller('products')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @UseInterceptors(AuditInterceptor)
 export class ProductsController {
-  constructor(private readonly productsService: ProductsService) {}
+  constructor(
+    private readonly productsService: ProductsService,
+    private readonly approvalsService: ApprovalsService,
+  ) {}
 
   @Post()
   @Roles(...STAFF_AND_ABOVE)
@@ -66,8 +75,26 @@ export class ProductsController {
   @Delete(':id')
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'delete_product', entityType: 'product', entityIdParam: 'id' })
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.productsService.delete(id);
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (hasMinRole(user.role, UserRole.ADMIN)) {
+      await this.productsService.delete(id);
+      res.status(HttpStatus.NO_CONTENT);
+      return;
+    }
+    const request = await this.approvalsService.createRequest({
+      requestType: 'delete_product',
+      requestedBy: user.userId,
+      entityType: 'product',
+      entityId: id,
+    });
+    res.status(HttpStatus.ACCEPTED);
+    return {
+      message: 'Approval request created. A manager will review your request.',
+      requestId: request.requestId,
+    };
   }
 }

@@ -94,7 +94,13 @@ export default function CategoriesPage() {
 
   function handleDelete(id: string) {
     deleteMutation.mutate(id, {
-      onSuccess: () => toast.success('Category deleted'),
+      onSuccess: (response: unknown) => {
+        if (response && typeof response === 'object' && 'requestId' in response) {
+          toast.success('Delete request submitted for manager approval');
+        } else {
+          toast.success('Category deleted');
+        }
+      },
       onError: () => toast.error('Failed to delete category'),
     });
   }

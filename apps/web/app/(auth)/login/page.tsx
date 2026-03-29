@@ -41,7 +41,7 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       const user = await login(values.email, values.password);
-      if (user?.role === UserRole.ADMIN) {
+      if (user?.role && user.role !== UserRole.CONSUMER) {
         router.push('/admin');
       } else {
         router.push('/dashboard');

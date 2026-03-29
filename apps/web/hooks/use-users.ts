@@ -30,8 +30,13 @@ export function useUser(id: string) {
 export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: { email?: string; password?: string } }) =>
-      apiClient.patch<ApiResponse<User>>(`/users/${id}`, data),
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: { email?: string; password?: string; role?: string };
+    }) => apiClient.patch<ApiResponse<User>>(`/users/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
   });
 }
@@ -40,6 +45,15 @@ export function useDeleteUser() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiClient.delete(`/users/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
+  });
+}
+
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { email: string; password: string; role: string }) =>
+      apiClient.post<ApiResponse<User>>('/users', data),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
   });
 }
