@@ -57,9 +57,11 @@ export function useUpdateProduct() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateProductInput }) =>
       apiClient.patch<ApiResponse<Product>>(`/products/${id}`, data),
-    onSuccess: (_, { id }) => {
-      qc.invalidateQueries({ queryKey: keys.lists() });
-      qc.invalidateQueries({ queryKey: keys.detail(id) });
+    onSuccess: async (_, { id }) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.lists() }),
+        qc.invalidateQueries({ queryKey: keys.detail(id) }),
+      ]);
     },
   });
 }

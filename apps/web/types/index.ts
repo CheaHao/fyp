@@ -633,7 +633,7 @@ export interface ApprovalRequest {
   entityId: string | null;
   payload: unknown;
   reviewNote: string | null;
-  createdAt: string;
+  requestedAt: string;
   reviewedAt: string | null;
   requesterEmail?: string;
   reviewerEmail?: string;

@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
+import { useAuth } from '@/components/providers/auth-provider';
 
 import { PageHeader } from '@/components/admin/page-header';
 import { DataTable } from '@/components/admin/data-table';
@@ -52,6 +53,7 @@ const storeSchema = z.object({
 type StoreFormValues = z.infer<typeof storeSchema>;
 
 export default function StoresPage() {
+  const { isManager } = useAuth();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [filterSupermarket, setFilterSupermarket] = useState('');
@@ -201,7 +203,12 @@ export default function StoresPage() {
                       Delete
                     </DropdownMenuItem>
                   }
-                  description={`This will permanently delete "${store.name}".`}
+                  description={
+                    isManager
+                      ? `This will permanently delete "${store.name}".`
+                      : `This will submit a request to delete "${store.name}" for manager approval.`
+                  }
+                  confirmLabel={isManager ? 'Delete' : 'Submit Request'}
                   onConfirm={() => handleDelete(store.storeId)}
                 />
               </DropdownMenuContent>

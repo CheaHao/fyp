@@ -91,9 +91,9 @@ export default function ApprovalsPage() {
       ),
     },
     {
-      accessorKey: 'createdAt',
+      accessorKey: 'requestedAt',
       header: 'Created',
-      cell: ({ row }) => format(new Date(row.original.createdAt), 'MMM dd, yyyy HH:mm'),
+      cell: ({ row }) => format(new Date(row.original.requestedAt), 'MMM dd, yyyy HH:mm'),
     },
     {
       accessorKey: 'reviewerEmail',
@@ -226,7 +226,7 @@ export default function ApprovalsPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Requested</span>
-                <span>{format(new Date(selectedRequest.createdAt), 'MMM dd, yyyy HH:mm')}</span>
+                <span>{format(new Date(selectedRequest.requestedAt), 'MMM dd, yyyy HH:mm')}</span>
               </div>
               {selectedRequest.reviewedAt && (
                 <div className="flex justify-between">

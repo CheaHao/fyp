@@ -80,7 +80,7 @@ export class ProductsController {
     @CurrentUser() user: { userId: string; role: string },
     @Res({ passthrough: true }) res: Response,
   ) {
-    if (hasMinRole(user.role, UserRole.ADMIN)) {
+    if (hasMinRole(user.role, UserRole.MANAGER)) {
       await this.productsService.delete(id);
       res.status(HttpStatus.NO_CONTENT);
       return;

@@ -35,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useAuth } from '@/components/providers/auth-provider';
 import { useProduct, useDeleteProduct } from '@/hooks/use-products';
 import { useProductListings } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
@@ -45,6 +46,7 @@ import { formatPrice } from '@/lib/utils';
 export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
+  const { isManager } = useAuth();
 
   const { data: productRes, isLoading, error } = useProduct(id);
   const product = productRes?.data;
@@ -142,7 +144,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   Delete
                 </Button>
               }
-              description={`This will permanently delete "${product.name}" and all associated data.`}
+              description={
+                isManager
+                  ? `This will permanently delete "${product.name}" and all associated data.`
+                  : `This will submit a request to delete "${product.name}" for manager approval.`
+              }
+              confirmLabel={isManager ? 'Delete' : 'Submit Request'}
               onConfirm={handleDelete}
             />
           </div>

@@ -71,7 +71,7 @@ export class SupermarketsController {
     @CurrentUser() user: { userId: string; role: string },
     @Res({ passthrough: true }) res: Response,
   ) {
-    if (hasMinRole(user.role, UserRole.ADMIN)) {
+    if (hasMinRole(user.role, UserRole.MANAGER)) {
       await this.supermarketsService.delete(id);
       res.status(HttpStatus.NO_CONTENT);
       return;

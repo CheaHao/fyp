@@ -38,6 +38,7 @@ import {
 } from '@/hooks/use-products';
 import { useCategories } from '@/hooks/use-categories';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants';
+import { useAuth } from '@/components/providers/auth-provider';
 import type { Product } from '@/types';
 
 const productSchema = z.object({
@@ -52,6 +53,7 @@ const productSchema = z.object({
 type ProductFormValues = z.infer<typeof productSchema>;
 
 export default function ProductsPage() {
+  const { isManager } = useAuth();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [filterCategory, setFilterCategory] = useState<string>('');
@@ -129,6 +131,18 @@ export default function ProductsPage() {
         data: payload,
       });
       toast.success('Product updated');
+      // Clear search so updated product is visible even if name changed
+      if (search) setSearch('');
+      // If the product's category changed while a category filter is active,
+      // reset the filter so the updated product remains visible.
+      const effectiveCategoryId =
+        payload.categoryId !== undefined
+          ? (payload.categoryId ?? null)
+          : (editing.categoryId ?? null);
+      if (filterCategory && effectiveCategoryId !== filterCategory) {
+        setFilterCategory('');
+        setPage(1);
+      }
     } else {
       await createMutation.mutateAsync(payload);
       toast.success('Product created');
@@ -239,7 +253,12 @@ export default function ProductsPage() {
                       Delete
                     </DropdownMenuItem>
                   }
-                  description={`This will permanently delete "${product.name}".`}
+                  description={
+                    isManager
+                      ? `This will permanently delete "${product.name}".`
+                      : `This will submit a request to delete "${product.name}" for manager approval.`
+                  }
+                  confirmLabel={isManager ? 'Delete' : 'Submit Request'}
                   onConfirm={() => handleDelete(product.productId)}
                 />
               </DropdownMenuContent>

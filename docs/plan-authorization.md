@@ -47,26 +47,26 @@ Enforce the following:
 | GET /products, GET /products/:id                  | Yes      | Yes     | Yes     | Yes    |
 | POST /products (create)                           | -        | Direct  | Direct  | Direct |
 | PATCH /products/:id (update)                      | -        | Direct  | Direct  | Direct |
-| DELETE /products/:id                              | -        | Request | Request | Direct |
+| DELETE /products/:id                              | -        | Request | Direct  | Direct |
 | **Categories**                                    |          |         |         |        |
 | GET /categories, GET /categories/:id              | Yes      | Yes     | Yes     | Yes    |
 | POST /categories (create)                         | -        | Direct  | Direct  | Direct |
 | PATCH /categories/:id (update)                    | -        | Direct  | Direct  | Direct |
-| DELETE /categories/:id                            | -        | Request | Request | Direct |
+| DELETE /categories/:id                            | -        | Request | Direct  | Direct |
 | **Supermarkets**                                  |          |         |         |        |
 | GET /supermarkets, GET /supermarkets/:id          | Yes      | Yes     | Yes     | Yes    |
 | POST /supermarkets (create)                       | -        | Direct  | Direct  | Direct |
 | PATCH /supermarkets/:id (update)                  | -        | Direct  | Direct  | Direct |
-| DELETE /supermarkets/:id                          | -        | Request | Request | Direct |
+| DELETE /supermarkets/:id                          | -        | Request | Direct  | Direct |
 | **Stores**                                        |          |         |         |        |
 | GET /stores, GET /stores/:id                      | Yes      | Yes     | Yes     | Yes    |
 | POST /stores (create)                             | -        | Direct  | Direct  | Direct |
 | PATCH /stores/:id (update)                        | -        | Direct  | Direct  | Direct |
-| DELETE /stores/:id                                | -        | Request | Request | Direct |
+| DELETE /stores/:id                                | -        | Request | Direct  | Direct |
 | **Product Listings**                              |          |         |         |        |
 | GET /product-listings                             | Yes      | Yes     | Yes     | Yes    |
 | POST / PATCH /product-listings                    | -        | Direct  | Direct  | Direct |
-| DELETE /product-listings/:id                      | -        | Request | Request | Direct |
+| DELETE /product-listings/:id                      | -        | Request | Direct  | Direct |
 | **Pricing (current prices / price histories)**    |          |         |         |        |
 | GET /current-prices, GET /price-histories         | Yes      | Yes     | Yes     | Yes    |
 | POST / PATCH / DELETE (current prices)            | -        | -       | -       | Direct |
@@ -79,7 +79,7 @@ Enforce the following:
 | POST / DELETE /aid-eligibility (product/market)   | -        | Direct  | Direct  | Direct |
 | **Ingestion / Scraping**                          |          |         |         |        |
 | GET /ingestion/adapters, GET /jobs                | -        | Yes     | Yes     | Yes    |
-| POST /ingestion/trigger (request)                 | -        | Request | Request | Direct |
+| POST /ingestion/trigger (request)                 | -        | Request | Direct  | Direct |
 | POST /jobs/:id/stop                               | -        | -       | Direct  | Direct |
 | **Discovered Products / Imports**                 |          |         |         |        |
 | GET /discovered-products, GET /imports            | -        | Yes     | Yes     | Yes    |

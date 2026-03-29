@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { useAuth } from '@/components/providers/auth-provider';
 
 import { PageHeader } from '@/components/admin/page-header';
 import { DataTable } from '@/components/admin/data-table';
@@ -40,6 +41,7 @@ const supermarketSchema = z.object({
 type SupermarketFormValues = z.infer<typeof supermarketSchema>;
 
 export default function SupermarketsPage() {
+  const { isManager } = useAuth();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -160,7 +162,12 @@ export default function SupermarketsPage() {
                       Delete
                     </DropdownMenuItem>
                   }
-                  description={`This will permanently delete "${s.name}" and all associated stores/listings.`}
+                  description={
+                    isManager
+                      ? `This will permanently delete "${s.name}" and all associated stores/listings.`
+                      : `This will submit a request to delete "${s.name}" for manager approval.`
+                  }
+                  confirmLabel={isManager ? 'Delete' : 'Submit Request'}
                   onConfirm={() => handleDelete(s.supermarketId)}
                 />
               </DropdownMenuContent>

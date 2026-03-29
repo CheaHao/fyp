@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
+import { useAuth } from '@/components/providers/auth-provider';
 
 import { PageHeader } from '@/components/admin/page-header';
 import { DataTable } from '@/components/admin/data-table';
@@ -44,6 +45,7 @@ const categorySchema = z.object({
 type CategoryFormValues = z.infer<typeof categorySchema>;
 
 export default function CategoriesPage() {
+  const { isManager } = useAuth();
   const [page, setPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
@@ -141,7 +143,12 @@ export default function CategoriesPage() {
                       Delete
                     </DropdownMenuItem>
                   }
-                  description={`This will permanently delete "${cat.categoryName}".`}
+                  description={
+                    isManager
+                      ? `This will permanently delete "${cat.categoryName}".`
+                      : `This will submit a request to delete "${cat.categoryName}" for manager approval.`
+                  }
+                  confirmLabel={isManager ? 'Delete' : 'Submit Request'}
                   onConfirm={() => handleDelete(cat.categoryId)}
                 />
               </DropdownMenuContent>
@@ -202,7 +209,7 @@ export default function CategoriesPage() {
               <Label htmlFor="parentName">Parent Category (optional)</Label>
               <Select
                 value={form.watch('parentName') ?? ''}
-                onValueChange={(v) => form.setValue('parentName', v === 'none' ? '' : v)}
+                onValueChange={(v) => form.setValue('parentName', v === 'none' ? '' : (v ?? ''))}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Select parent category" />
