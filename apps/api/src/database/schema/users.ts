@@ -2,7 +2,7 @@ import { pgTable, uuid, varchar, text, boolean, timestamp, pgEnum } from 'drizzl
 
 // ─── Enums ──────────────────────────────────────────────────────────────────
 
-export const userRoleEnum = pgEnum('user_role', ['consumer', 'admin']);
+export const userRoleEnum = pgEnum('user_role', ['consumer', 'staff', 'manager', 'admin']);
 
 // ─── Users ──────────────────────────────────────────────────────────────────
 

@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { UserRole } from '@valuetrack/shared-types';
+import { hasMinRole } from '@common/constants/permissions';
 
 @Controller('alerts/rules/:ruleId/events')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -17,9 +18,14 @@ export class AlertEventsController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.eventsService.findByRuleId(ruleId, user.userId, user.role === UserRole.ADMIN, {
-      page: page ? parseInt(page, 10) : 1,
-      limit: limit ? parseInt(limit, 10) : 20,
-    });
+    return this.eventsService.findByRuleId(
+      ruleId,
+      user.userId,
+      hasMinRole(user.role, UserRole.STAFF),
+      {
+        page: page ? parseInt(page, 10) : 1,
+        limit: limit ? parseInt(limit, 10) : 20,
+      },
+    );
   }
 }

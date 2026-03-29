@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import { UserRole } from '@valuetrack/shared-types';
 import { apiClient, clearTokens, loadTokens, setTokens, getAccessToken } from '@/lib/api-client';
+import { hasMinRole } from '@/lib/permissions';
 
 interface User {
   userId: string;
@@ -16,6 +17,9 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isManager: boolean;
+  isStaff: boolean;
+  hasMinRole: (minRole: UserRole) => boolean;
   login: (email: string, password: string) => Promise<User>;
   register: (email: string, password: string) => Promise<User>;
   logout: () => void;
@@ -75,6 +79,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       isAuthenticated: !!user,
       isAdmin: user?.role === UserRole.ADMIN,
+      isManager: hasMinRole(user?.role, UserRole.MANAGER),
+      isStaff: hasMinRole(user?.role, UserRole.STAFF),
+      hasMinRole: (minRole: UserRole) => hasMinRole(user?.role, minRole),
       login,
       register,
       logout,

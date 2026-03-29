@@ -10,26 +10,33 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { PriceHistoriesService } from '../services';
 import { CreatePriceHistoryDto, CreatePriceHistoryBatchDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { Audited } from '@common/decorators/audited.decorator';
+import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
+import { STAFF_AND_ABOVE } from '@common/constants/permissions';
 
 @Controller('price-histories')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 export class PriceHistoriesController {
   constructor(private readonly priceHistoriesService: PriceHistoriesService) {}
 
   @Post()
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'create_price_history', entityType: 'price_history' })
   async create(@Body() dto: CreatePriceHistoryDto) {
     return this.priceHistoriesService.create(dto);
   }
 
   @Post('batch')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'create_price_history_batch', entityType: 'price_history' })
   async createBatch(@Body() dto: CreatePriceHistoryBatchDto) {
     return this.priceHistoriesService.createBatch(dto);
   }
@@ -68,7 +75,8 @@ export class PriceHistoriesController {
   }
 
   @Delete(':id')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'delete_price_history', entityType: 'price_history', entityIdParam: 'id' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     await this.priceHistoriesService.delete(id);

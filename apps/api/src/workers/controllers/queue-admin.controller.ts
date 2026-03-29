@@ -4,7 +4,8 @@ import { Queue } from 'bullmq';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
-import { UserRole, QueueName, QueueHealthStats } from '@valuetrack/shared-types';
+import { QueueName, QueueHealthStats } from '@valuetrack/shared-types';
+import { MANAGER_AND_ABOVE } from '@common/constants/permissions';
 import { JobsService } from '@modules/jobs/services';
 
 // Admin-only queue observability endpoint. This lets the API process inspect
@@ -13,7 +14,7 @@ import { JobsService } from '@modules/jobs/services';
 // Protect the queue dashboard with the same auth and role gates as other admin
 // operational endpoints.
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ADMIN)
+@Roles(...MANAGER_AND_ABOVE)
 export class QueueAdminController {
   // Each BullMQ queue is injected separately so the controller can aggregate
   // health metrics across all worker domains in one response.

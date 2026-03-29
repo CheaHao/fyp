@@ -11,6 +11,7 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   AidEligibilityService,
@@ -29,6 +30,9 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { Audited } from '@common/decorators/audited.decorator';
+import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
+import { STAFF_AND_ABOVE, MANAGER_AND_ABOVE } from '@common/constants/permissions';
 
 // ─── AID ELIGIBILITY CONTROLLER ──────────────────────────────────────────────
 //
@@ -49,6 +53,7 @@ import { CurrentUser } from '@common/decorators/current-user.decorator';
 
 @Controller('aid/programs/:programId')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 export class AidEligibilityController {
   constructor(
     private readonly eligibilityService: AidEligibilityService,
@@ -59,7 +64,12 @@ export class AidEligibilityController {
   // ─── Product Eligibility ──────────────────────────────────────────────────
 
   @Post('products')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({
+    action: 'create_product_eligibility',
+    entityType: 'aid_product_eligibility',
+    entityIdParam: 'programId',
+  })
   async createProductEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
     @Body() dto: CreateAidProductEligibilityDto,
@@ -78,7 +88,12 @@ export class AidEligibilityController {
   }
 
   @Patch('products/:eligibilityId')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({
+    action: 'update_product_eligibility',
+    entityType: 'aid_product_eligibility',
+    entityIdParam: 'eligibilityId',
+  })
   async updateProductEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
     @Param('eligibilityId', ParseUUIDPipe) eligibilityId: string,
@@ -88,7 +103,12 @@ export class AidEligibilityController {
   }
 
   @Delete('products/:eligibilityId')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({
+    action: 'delete_product_eligibility',
+    entityType: 'aid_product_eligibility',
+    entityIdParam: 'eligibilityId',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteProductEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
@@ -100,7 +120,12 @@ export class AidEligibilityController {
   // ─── Supermarket Eligibility ──────────────────────────────────────────────
 
   @Post('supermarkets')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({
+    action: 'create_supermarket_eligibility',
+    entityType: 'aid_supermarket_eligibility',
+    entityIdParam: 'programId',
+  })
   async createSupermarketEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
     @Body() dto: CreateAidSupermarketEligibilityDto,
@@ -119,7 +144,12 @@ export class AidEligibilityController {
   }
 
   @Patch('supermarkets/:eligibilityId')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({
+    action: 'update_supermarket_eligibility',
+    entityType: 'aid_supermarket_eligibility',
+    entityIdParam: 'eligibilityId',
+  })
   async updateSupermarketEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
     @Param('eligibilityId', ParseUUIDPipe) eligibilityId: string,
@@ -129,7 +159,12 @@ export class AidEligibilityController {
   }
 
   @Delete('supermarkets/:eligibilityId')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({
+    action: 'delete_supermarket_eligibility',
+    entityType: 'aid_supermarket_eligibility',
+    entityIdParam: 'eligibilityId',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteSupermarketEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
@@ -165,7 +200,12 @@ export class AidEligibilityController {
   // Returns: { totalProducts, checked, eligible, ineligible, errors, durationMs }
 
   @Post('sync/sara')
-  @Roles('admin')
+  @Roles(...MANAGER_AND_ABOVE)
+  @Audited({
+    action: 'sync_sara_eligibility',
+    entityType: 'aid_program',
+    entityIdParam: 'programId',
+  })
   async syncSaraEligibility(@Param('programId', ParseUUIDPipe) programId: string) {
     return this.saraSyncService.syncAll(programId);
   }

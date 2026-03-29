@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { UserRole } from '@valuetrack/shared-types';
+import { hasMinRole } from '@common/constants/permissions';
 
 @Controller('spending/analytics')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -18,7 +19,7 @@ export class SpendingAnalyticsController {
     currentUser: { userId: string; role: string },
     queryUserId?: string,
   ): string {
-    if (queryUserId && currentUser.role === UserRole.ADMIN) {
+    if (queryUserId && hasMinRole(currentUser.role, UserRole.STAFF)) {
       return queryUserId;
     }
     return currentUser.userId;

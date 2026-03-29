@@ -9,6 +9,8 @@
 
 export enum UserRole {
   CONSUMER = 'consumer',
+  STAFF = 'staff',
+  MANAGER = 'manager',
   ADMIN = 'admin',
 }
 

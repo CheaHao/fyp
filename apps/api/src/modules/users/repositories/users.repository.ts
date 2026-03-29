@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { users } from '@database/schema';
 import { NewUser, User } from '../interfaces';
@@ -58,5 +58,14 @@ export class UsersRepository {
   async delete(userId: string): Promise<boolean> {
     const result = await this.db.delete(users).where(eq(users.userId, userId)).returning();
     return result.length > 0;
+  }
+
+  async findByRoles(
+    roles: ('consumer' | 'staff' | 'manager' | 'admin')[],
+  ): Promise<Pick<User, 'userId' | 'email' | 'role'>[]> {
+    return this.db
+      .select({ userId: users.userId, email: users.email, role: users.role })
+      .from(users)
+      .where(inArray(users.role, roles));
   }
 }

@@ -11,20 +11,26 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { CurrentPricesService } from '../services';
 import { CreateCurrentPriceDto, UpdateCurrentPriceDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { Audited } from '@common/decorators/audited.decorator';
+import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
+import { STAFF_AND_ABOVE } from '@common/constants/permissions';
 
 @Controller('current-prices')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 export class CurrentPricesController {
   constructor(private readonly currentPricesService: CurrentPricesService) {}
 
   @Post()
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'upsert_current_price', entityType: 'current_price' })
   async upsert(@Body() dto: CreateCurrentPriceDto) {
     return this.currentPricesService.upsert(dto);
   }
@@ -57,13 +63,15 @@ export class CurrentPricesController {
   }
 
   @Patch(':id')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'update_current_price', entityType: 'current_price', entityIdParam: 'id' })
   async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCurrentPriceDto) {
     return this.currentPricesService.update(id, dto);
   }
 
   @Delete(':id')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'delete_current_price', entityType: 'current_price', entityIdParam: 'id' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     await this.currentPricesService.delete(id);

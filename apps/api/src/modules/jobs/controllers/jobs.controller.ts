@@ -21,11 +21,11 @@ import { JobsService, JobLoggerService, JobStopRequestsService } from '../servic
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
-import { UserRole } from '@valuetrack/shared-types';
+import { STAFF_AND_ABOVE, MANAGER_AND_ABOVE } from '@common/constants/permissions';
 
 @Controller('jobs')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ADMIN)
+@Roles(...STAFF_AND_ABOVE)
 export class JobsController {
   constructor(
     private readonly jobsService: JobsService,
@@ -51,6 +51,7 @@ export class JobsController {
   }
 
   @Post(':id/stop')
+  @Roles(...MANAGER_AND_ABOVE)
   async stopJob(@Param('id', ParseUUIDPipe) id: string) {
     return this.jobsService.stopById(id, this.jobStopRequestsService);
   }

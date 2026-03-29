@@ -1,4 +1,12 @@
-import { Controller, Post, Body, Get, NotFoundException, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Get,
+  NotFoundException,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { QueueName, JobType, TriggerType } from '@valuetrack/shared-types';
@@ -6,6 +14,9 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { STAFF_AND_ABOVE, MANAGER_AND_ABOVE } from '@common/constants/permissions';
+import { Audited } from '@common/decorators/audited.decorator';
+import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
 import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { TriggerIngestionDto, TriggerSeedDto } from '../dto';
 import { IngestionService, ProductSeedingService } from '../services';
@@ -28,6 +39,7 @@ import { IngestionService, ProductSeedingService } from '../services';
 // ──────────────────────────────────────────────────────────────────────────────
 @Controller('ingestion')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 export class IngestionController {
   constructor(
     private readonly ingestionService: IngestionService,
@@ -56,7 +68,8 @@ export class IngestionController {
    *   Body: { "supermarketId": "<uuid>" }  (optional — omit to scrape all)
    */
   @Post('trigger')
-  @Roles('admin')
+  @Roles(...MANAGER_AND_ABOVE)
+  @Audited({ action: 'trigger_ingestion', entityType: 'ingestion_job' })
   async triggerIngestion(@Body() dto: TriggerIngestionDto, @CurrentUser('userId') userId: string) {
     // Create a job_runs record at enqueue time so it's tracked even before the worker picks it up.
     const run = await this.jobsService.createRun({
@@ -89,7 +102,8 @@ export class IngestionController {
   }
 
   @Post('stop')
-  @Roles('admin')
+  @Roles(...MANAGER_AND_ABOVE)
+  @Audited({ action: 'stop_ingestion', entityType: 'ingestion_job' })
   async stopIngestion() {
     const activeJobs = await this.ingestionQueue.getJobs(['active'], 0, 20, true);
     const activeJobIds = activeJobs
@@ -116,7 +130,7 @@ export class IngestionController {
    * List registered adapters.
    */
   @Get('adapters')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
   getAdapters() {
     return { adapters: this.ingestionService.getRegisteredAdapters() };
   }
@@ -128,7 +142,8 @@ export class IngestionController {
    * Now runs automatically after scraping too — see IngestionProcessor.
    */
   @Post('seed')
-  @Roles('admin')
+  @Roles(...MANAGER_AND_ABOVE)
+  @Audited({ action: 'trigger_seed', entityType: 'seed_job' })
   async triggerSeed(@Body() dto: TriggerSeedDto, @CurrentUser('userId') userId: string) {
     const run = await this.jobsService.createRun({
       jobName: 'seed-manual',

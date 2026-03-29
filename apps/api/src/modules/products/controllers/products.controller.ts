@@ -11,20 +11,26 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ProductsService } from '../services';
 import { CreateProductDto, UpdateProductDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { Audited } from '@common/decorators/audited.decorator';
+import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
+import { STAFF_AND_ABOVE } from '@common/constants/permissions';
 
 @Controller('products')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Post()
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'create_product', entityType: 'product' })
   async create(@Body() dto: CreateProductDto) {
     return this.productsService.create(dto);
   }
@@ -51,13 +57,15 @@ export class ProductsController {
   }
 
   @Patch(':id')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'update_product', entityType: 'product', entityIdParam: 'id' })
   async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateProductDto) {
     return this.productsService.update(id, dto);
   }
 
   @Delete(':id')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'delete_product', entityType: 'product', entityIdParam: 'id' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     await this.productsService.delete(id);

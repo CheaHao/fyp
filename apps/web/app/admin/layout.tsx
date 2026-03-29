@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
+import { UserRole } from '@valuetrack/shared-types';
 import { useAuth } from '@/components/providers/auth-provider';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/admin/app-sidebar';
@@ -11,14 +12,20 @@ import { ConfirmDialogProvider } from '@/components/admin/confirm-dialog-provide
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isAdmin, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, hasMinRole } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       router.replace('/login');
+    } else if (!isLoading && isAuthenticated && !hasMinRole(UserRole.STAFF)) {
+      router.replace('/dashboard');
     }
-  }, [isLoading, isAuthenticated, router]);
+  }, [isLoading, isAuthenticated, hasMinRole, router]);
+
+  if (!isLoading && isAuthenticated && !hasMinRole(UserRole.STAFF)) {
+    return null;
+  }
 
   if (isLoading) {
     return (

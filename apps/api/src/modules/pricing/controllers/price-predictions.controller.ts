@@ -12,6 +12,7 @@ import {
   HttpStatus,
   NotFoundException,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -23,6 +24,9 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
+import { Audited } from '@common/decorators/audited.decorator';
+import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
+import { STAFF_AND_ABOVE, MANAGER_AND_ABOVE } from '@common/constants/permissions';
 
 /**
  * REST controller for price predictions (forecast results).
@@ -40,6 +44,7 @@ import { CurrentUser } from '@common/decorators/current-user.decorator';
  */
 @Controller('price-predictions')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 export class PricePredictionsController {
   constructor(
     private readonly pricePredictionsService: PricePredictionsService,
@@ -55,7 +60,8 @@ export class PricePredictionsController {
    * Primarily exists for testing; the Python worker writes predictions in bulk.
    */
   @Post()
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({ action: 'create_price_prediction', entityType: 'price_prediction' })
   async create(@Body() dto: CreatePricePredictionDto) {
     return this.pricePredictionsService.create(dto);
   }
@@ -111,7 +117,12 @@ export class PricePredictionsController {
    * Remove a single prediction row (admin only).
    */
   @Delete(':id')
-  @Roles('admin')
+  @Roles(...STAFF_AND_ABOVE)
+  @Audited({
+    action: 'delete_price_prediction',
+    entityType: 'price_prediction',
+    entityIdParam: 'id',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     await this.pricePredictionsService.delete(id);
@@ -132,7 +143,8 @@ export class PricePredictionsController {
    *   { message, jobId, products: number | "all" }
    */
   @Post('forecast/trigger')
-  @Roles('admin')
+  @Roles(...MANAGER_AND_ABOVE)
+  @Audited({ action: 'trigger_forecast', entityType: 'forecast_job' })
   async triggerForecast(@Body() dto: TriggerForecastDto, @CurrentUser('userId') userId: string) {
     // Create job_runs record at enqueue time so forecast jobs are always tracked,
     // regardless of whether NestJS or Python picks up the BullMQ job.
@@ -163,7 +175,8 @@ export class PricePredictionsController {
   }
 
   @Post('forecast/stop')
-  @Roles('admin')
+  @Roles(...MANAGER_AND_ABOVE)
+  @Audited({ action: 'stop_forecast', entityType: 'forecast_job' })
   async stopForecast() {
     const activeJobs = await this.forecastQueue.getJobs(['active'], 0, 20, true);
     const activeJobIds = activeJobs

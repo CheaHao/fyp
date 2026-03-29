@@ -73,9 +73,13 @@ describe('UsersController', () => {
       const updatedUser = { ...mockUserResponse, email: 'new@example.com' };
       service.update.mockResolvedValue(updatedUser as any);
 
-      const result = await controller.update(mockUserResponse.userId, {
-        email: 'new@example.com',
-      });
+      const result = await controller.update(
+        mockUserResponse.userId,
+        {
+          email: 'new@example.com',
+        },
+        { userId: 'admin-id', role: 'admin' },
+      );
       expect(result.email).toBe('new@example.com');
     });
   });

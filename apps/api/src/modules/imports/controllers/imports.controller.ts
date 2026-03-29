@@ -29,7 +29,8 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
-import { UserRole, MappingStatus } from '@valuetrack/shared-types';
+import { MappingStatus } from '@valuetrack/shared-types';
+import { STAFF_AND_ABOVE } from '@common/constants/permissions';
 
 const opendosmStorage = diskStorage({
   destination: join(process.cwd(), 'uploads', 'opendosm'),
@@ -53,7 +54,7 @@ const parquetFileFilter = (
 
 @Controller('imports')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ADMIN)
+@Roles(...STAFF_AND_ABOVE)
 export class ImportsController {
   constructor(
     private readonly importsService: ImportsService,

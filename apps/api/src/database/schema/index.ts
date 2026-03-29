@@ -19,6 +19,8 @@ export * from './household';
 export * from './jobs';
 export * from './opendosm';
 export * from './discovered-products';
+export * from './approval-requests';
+export * from './audit-logs';
 
 // ─── Relations ──────────────────────────────────────────────────────────────
 export * from './relations';

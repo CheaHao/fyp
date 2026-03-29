@@ -21,7 +21,10 @@ import {
   Activity,
   ListChecks,
   Users,
+  ShieldCheck,
+  ClipboardList,
 } from 'lucide-react';
+import { UserRole } from '@valuetrack/shared-types';
 
 import {
   Sidebar,
@@ -35,16 +38,19 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from '@/components/ui/sidebar';
+import { useAuth } from '@/components/providers/auth-provider';
 
 interface NavItem {
   title: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
+  minRole?: UserRole;
 }
 
 interface NavSection {
   label: string;
   items: NavItem[];
+  minRole?: UserRole;
 }
 
 const navSections: NavSection[] = [
@@ -85,29 +91,51 @@ const navSections: NavSection[] = [
   },
   {
     label: 'Operations',
+    minRole: UserRole.MANAGER,
     items: [{ title: 'Ingestion', href: '/admin/ingestion', icon: Bot }],
   },
   {
     label: 'Programs',
+    minRole: UserRole.MANAGER,
     items: [{ title: 'Aid Programs', href: '/admin/aid-programs', icon: Heart }],
+  },
+  {
+    label: 'Workflow',
+    minRole: UserRole.MANAGER,
+    items: [{ title: 'Approvals', href: '/admin/approvals', icon: ShieldCheck }],
   },
   {
     label: 'System',
     items: [
       { title: 'Jobs', href: '/admin/jobs', icon: Activity },
       { title: 'Queues', href: '/admin/queues', icon: ListChecks },
-      { title: 'Users', href: '/admin/users', icon: Users },
+      {
+        title: 'Audit Logs',
+        href: '/admin/audit-logs',
+        icon: ClipboardList,
+        minRole: UserRole.MANAGER,
+      },
+      { title: 'Users', href: '/admin/users', icon: Users, minRole: UserRole.ADMIN },
     ],
   },
 ];
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const { hasMinRole: checkRole } = useAuth();
 
   function isActive(href: string) {
     if (href === '/admin') return pathname === '/admin';
     return pathname.startsWith(href);
   }
+
+  const visibleSections = navSections
+    .filter((section) => !section.minRole || checkRole(section.minRole))
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.minRole || checkRole(item.minRole)),
+    }))
+    .filter((section) => section.items.length > 0);
 
   return (
     <Sidebar collapsible="icon">
@@ -121,7 +149,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {navSections.map((section) => (
+        {visibleSections.map((section) => (
           <SidebarGroup key={section.label}>
             <SidebarGroupLabel className="uppercase text-[11px] tracking-wider">
               {section.label}

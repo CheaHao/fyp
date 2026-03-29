@@ -19,6 +19,7 @@ import { RolesGuard } from '@common/guards/roles.guard';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
 import { UserRole } from '@valuetrack/shared-types';
+import { hasMinRole } from '@common/constants/permissions';
 
 @Controller('alerts/rules')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -41,8 +42,8 @@ export class AlertRulesController {
       limit: limit ? parseInt(limit, 10) : 20,
     };
 
-    // Admin sees all rules; consumer sees only their own
-    if (user.role === UserRole.ADMIN) {
+    // Staff+ sees all rules; consumer sees only their own
+    if (hasMinRole(user.role, UserRole.STAFF)) {
       return this.rulesService.findAll(opts);
     }
 
@@ -54,7 +55,7 @@ export class AlertRulesController {
     @CurrentUser() user: { userId: string; role: string },
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.rulesService.findById(id, user.userId, user.role === UserRole.ADMIN);
+    return this.rulesService.findById(id, user.userId, hasMinRole(user.role, UserRole.STAFF));
   }
 
   @Patch(':id')
@@ -63,7 +64,7 @@ export class AlertRulesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAlertRuleDto,
   ) {
-    return this.rulesService.update(id, user.userId, user.role === UserRole.ADMIN, dto);
+    return this.rulesService.update(id, user.userId, hasMinRole(user.role, UserRole.STAFF), dto);
   }
 
   @Delete(':id')
@@ -72,6 +73,6 @@ export class AlertRulesController {
     @CurrentUser() user: { userId: string; role: string },
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    await this.rulesService.delete(id, user.userId, user.role === UserRole.ADMIN);
+    await this.rulesService.delete(id, user.userId, hasMinRole(user.role, UserRole.STAFF));
   }
 }

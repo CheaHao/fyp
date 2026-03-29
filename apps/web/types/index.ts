@@ -620,3 +620,52 @@ export interface SearchProductsParams {
   page?: number;
   limit?: number;
 }
+
+// --- Approval Requests ---
+
+export interface ApprovalRequest {
+  requestId: string;
+  requestType: string;
+  status: string;
+  requestedBy: string;
+  reviewedBy: string | null;
+  entityType: string;
+  entityId: string | null;
+  payload: unknown;
+  reviewNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  requesterEmail?: string;
+  reviewerEmail?: string;
+}
+
+export interface ReviewApprovalInput {
+  status: 'approved' | 'rejected';
+  reviewNote?: string;
+}
+
+// --- Audit Logs ---
+
+export interface AuditLog {
+  auditLogId: string;
+  userId: string | null;
+  userEmail: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  oldValue: unknown;
+  newValue: unknown;
+  metadata: unknown;
+  createdAt: string;
+}
+
+export interface AuditLogFilters {
+  action?: string;
+  entityType?: string;
+  entityId?: string;
+  userId?: string;
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  limit?: number;
+}

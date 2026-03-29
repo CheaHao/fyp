@@ -74,7 +74,24 @@ const statusMap: Record<string, StatusConfig> = {
 
   // Roles
   admin: { label: 'Admin', variant: 'default' },
+  manager: {
+    label: 'Manager',
+    variant: 'default',
+    className: 'bg-violet-600 hover:bg-violet-700 text-white border-transparent',
+  },
+  staff: {
+    label: 'Staff',
+    variant: 'default',
+    className: 'bg-blue-600 hover:bg-blue-700 text-white border-transparent',
+  },
   consumer: { label: 'Consumer', variant: 'outline' },
+
+  // Approval statuses
+  executed: {
+    label: 'Executed',
+    variant: 'default',
+    className: 'bg-green-600 hover:bg-green-700 text-white border-transparent',
+  },
 
   // Sources
   scrape: {

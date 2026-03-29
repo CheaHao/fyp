@@ -37,6 +37,7 @@ import {
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { STAFF_AND_ABOVE } from '@common/constants/permissions';
 import { DiscoveredProductsRepository } from '../repositories';
 import { DiscoveredProductConversionService } from '../services';
 import {
@@ -53,7 +54,7 @@ import { DiscoveredProductStatus } from '@valuetrack/shared-types';
 
 @Controller('discovered-products')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin')
+@Roles(...STAFF_AND_ABOVE)
 export class DiscoveredProductsController {
   constructor(
     private readonly discoveredProductsRepository: DiscoveredProductsRepository,

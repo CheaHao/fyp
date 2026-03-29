@@ -101,4 +101,97 @@ export class EmailService {
 
     this.logger.log(`Password reset email sent to ${to}`);
   }
+
+  /**
+   * Notify manager(s) that a new approval request has been created.
+   */
+  async sendApprovalRequestEmail(
+    to: string | string[],
+    data: { requesterEmail: string; requestType: string; entityType: string; entityId?: string },
+  ): Promise<void> {
+    const recipients = Array.isArray(to) ? to : [to];
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">New Approval Request</h2>
+        <p>A new approval request has been submitted and requires your review.</p>
+        <table style="border-collapse: collapse; width: 100%; margin: 16px 0;">
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Requested by</td><td style="padding: 8px;">${data.requesterEmail}</td></tr>
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Action</td><td style="padding: 8px;">${data.requestType}</td></tr>
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Entity</td><td style="padding: 8px;">${data.entityType}${data.entityId ? ` (${data.entityId})` : ''}</td></tr>
+        </table>
+        <p style="color: #666; font-size: 14px;">Please log in to the admin panel to review this request.</p>
+      </div>
+    `;
+
+    if (this.devMode) {
+      this.logger.warn(
+        `[DEV] Approval request email for ${recipients.join(', ')}: ${data.requestType} on ${data.entityType}`,
+      );
+      return;
+    }
+
+    const { error } = await this.resend!.emails.send({
+      from: this.fromAddress,
+      to: recipients,
+      subject: `ValueTrack — Approval Required: ${data.requestType}`,
+      html,
+    });
+
+    if (error) {
+      this.logger.error(`Failed to send approval request email`, error);
+      throw new Error(error.message);
+    }
+
+    this.logger.log(`Approval request email sent to ${recipients.join(', ')}`);
+  }
+
+  /**
+   * Notify the requester that their approval request has been reviewed.
+   */
+  async sendApprovalReviewedEmail(
+    to: string,
+    data: {
+      reviewerEmail: string;
+      requestType: string;
+      entityType: string;
+      status: 'approved' | 'rejected';
+      reviewNote?: string;
+    },
+  ): Promise<void> {
+    const statusColor = data.status === 'approved' ? '#16a34a' : '#dc2626';
+    const statusLabel = data.status === 'approved' ? 'Approved' : 'Rejected';
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Approval Request ${statusLabel}</h2>
+        <p>Your approval request has been <strong style="color: ${statusColor};">${statusLabel.toLowerCase()}</strong>.</p>
+        <table style="border-collapse: collapse; width: 100%; margin: 16px 0;">
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Action</td><td style="padding: 8px;">${data.requestType}</td></tr>
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Entity</td><td style="padding: 8px;">${data.entityType}</td></tr>
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Reviewed by</td><td style="padding: 8px;">${data.reviewerEmail}</td></tr>
+          ${data.reviewNote ? `<tr><td style="padding: 8px; color: #666; font-weight: bold;">Note</td><td style="padding: 8px;">${data.reviewNote}</td></tr>` : ''}
+        </table>
+      </div>
+    `;
+
+    if (this.devMode) {
+      this.logger.warn(
+        `[DEV] Approval reviewed email for ${to}: ${data.requestType} → ${data.status}`,
+      );
+      return;
+    }
+
+    const { error } = await this.resend!.emails.send({
+      from: this.fromAddress,
+      to,
+      subject: `ValueTrack — Request ${statusLabel}: ${data.requestType}`,
+      html,
+    });
+
+    if (error) {
+      this.logger.error(`Failed to send approval reviewed email to ${to}`, error);
+      throw new Error(error.message);
+    }
+
+    this.logger.log(`Approval reviewed email sent to ${to}`);
+  }
 }

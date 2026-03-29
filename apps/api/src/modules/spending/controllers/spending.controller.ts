@@ -18,6 +18,7 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { UserRole } from '@valuetrack/shared-types';
+import { hasMinRole } from '@common/constants/permissions';
 
 @Controller('spending')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -54,7 +55,7 @@ export class SpendingController {
     @CurrentUser() user: { userId: string; role: string },
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.spendingService.findById(id, user.userId, user.role === UserRole.ADMIN);
+    return this.spendingService.findById(id, user.userId, hasMinRole(user.role, UserRole.STAFF));
   }
 
   @Patch(':id')
@@ -66,7 +67,7 @@ export class SpendingController {
     const result = await this.spendingService.update(
       id,
       user.userId,
-      user.role === UserRole.ADMIN,
+      hasMinRole(user.role, UserRole.STAFF),
       dto,
     );
     // Invalidate analytics cache on write
@@ -81,7 +82,7 @@ export class SpendingController {
     @CurrentUser() user: { userId: string; role: string },
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    await this.spendingService.delete(id, user.userId, user.role === UserRole.ADMIN);
+    await this.spendingService.delete(id, user.userId, hasMinRole(user.role, UserRole.STAFF));
     // Invalidate analytics cache on write
     await this.analyticsService.invalidateCache(user.userId);
     await this.recommendationsService.invalidateCache(user.userId);

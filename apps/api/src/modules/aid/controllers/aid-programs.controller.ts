@@ -30,20 +30,26 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { AidProgramsService } from '../services';
 import { CreateAidProgramDto, UpdateAidProgramDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
+import { Audited } from '@common/decorators/audited.decorator';
+import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
+import { MANAGER_AND_ABOVE } from '@common/constants/permissions';
 
 @Controller('aid/programs')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 export class AidProgramsController {
   constructor(private readonly programsService: AidProgramsService) {}
 
   @Post()
-  @Roles('admin')
+  @Roles(...MANAGER_AND_ABOVE)
+  @Audited({ action: 'create_aid_program', entityType: 'aid_program' })
   async create(@Body() dto: CreateAidProgramDto) {
     return this.programsService.create(dto);
   }
@@ -62,13 +68,15 @@ export class AidProgramsController {
   }
 
   @Patch(':id')
-  @Roles('admin')
+  @Roles(...MANAGER_AND_ABOVE)
+  @Audited({ action: 'update_aid_program', entityType: 'aid_program', entityIdParam: 'id' })
   async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAidProgramDto) {
     return this.programsService.update(id, dto);
   }
 
   @Delete(':id')
-  @Roles('admin')
+  @Roles(...MANAGER_AND_ABOVE)
+  @Audited({ action: 'delete_aid_program', entityType: 'aid_program', entityIdParam: 'id' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     await this.programsService.delete(id);

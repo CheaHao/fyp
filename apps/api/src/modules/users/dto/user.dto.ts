@@ -1,4 +1,13 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, Matches } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MinLength,
+  Matches,
+  IsIn,
+} from 'class-validator';
+import { UserRole } from '@valuetrack/shared-types';
 
 export class CreateUserDto {
   @IsEmail({}, { message: 'Please provide a valid email address' })
@@ -13,6 +22,12 @@ export class CreateUserDto {
       'Password must contain at least one lowercase letter, one uppercase letter and one number',
   })
   password!: string;
+
+  @IsOptional()
+  @IsIn([UserRole.CONSUMER, UserRole.STAFF, UserRole.MANAGER, UserRole.ADMIN], {
+    message: 'Role must be one of: consumer, staff, manager, admin',
+  })
+  role?: string;
 }
 
 export class UpdateUserDto {
@@ -28,6 +43,12 @@ export class UpdateUserDto {
       'Password must contain at least one lowercase letter, one uppercase letter and one number',
   })
   password?: string;
+
+  @IsOptional()
+  @IsIn([UserRole.CONSUMER, UserRole.STAFF, UserRole.MANAGER, UserRole.ADMIN], {
+    message: 'Role must be one of: consumer, staff, manager, admin',
+  })
+  role?: string;
 }
 
 export class UserResponseDto {

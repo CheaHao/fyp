@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { UserRole } from '@valuetrack/shared-types';
+import { hasMinRole } from '@common/constants/permissions';
 import { RecommendationsResult } from '../interfaces';
 
 @Controller('spending/recommendations')
@@ -16,7 +17,7 @@ export class RecommendationsController {
     @CurrentUser() user: { userId: string; role: string },
     @Query('userId') queryUserId?: string,
   ): Promise<RecommendationsResult> {
-    const userId = queryUserId && user.role === UserRole.ADMIN ? queryUserId : user.userId;
+    const userId = queryUserId && hasMinRole(user.role, UserRole.STAFF) ? queryUserId : user.userId;
     return this.recommendationsService.getRecommendations(userId);
   }
 }

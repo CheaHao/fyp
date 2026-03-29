@@ -1,9 +1,17 @@
-import { Injectable, ConflictException, NotFoundException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+  ForbiddenException,
+  Logger,
+} from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { ConfigService } from '@nestjs/config';
 import { UsersRepository } from '../repositories';
 import { CreateUserDto, UpdateUserDto, UserResponseDto } from '../dto';
 import { User } from '../interfaces';
+import { UserRole } from '@valuetrack/shared-types';
+import { ROLE_HIERARCHY } from '@common/constants/permissions';
 
 @Injectable()
 export class UsersService {
@@ -28,6 +36,7 @@ export class UsersService {
     const user = await this.usersRepository.create({
       email: dto.email,
       passwordHash,
+      ...(dto.role && { role: dto.role as 'consumer' | 'staff' | 'manager' | 'admin' }),
     });
 
     return this.toResponseDto(user);
@@ -55,7 +64,11 @@ export class UsersService {
     };
   }
 
-  async update(userId: string, dto: UpdateUserDto): Promise<UserResponseDto> {
+  async update(
+    userId: string,
+    dto: UpdateUserDto,
+    requestingUser?: { userId: string; role: string },
+  ): Promise<UserResponseDto> {
     const existing = await this.usersRepository.findById(userId);
     if (!existing) {
       throw new NotFoundException(`User ${userId} not found`);
@@ -75,6 +88,18 @@ export class UsersService {
       updateData.passwordHash = await bcrypt.hash(dto.password, this.bcryptRounds);
     }
 
+    if (dto.role && dto.role !== existing.role) {
+      // Only admin can change roles
+      if (!requestingUser || requestingUser.role !== UserRole.ADMIN) {
+        throw new ForbiddenException('Only admin can change user roles');
+      }
+      // Prevent admin from demoting themselves
+      if (requestingUser.userId === userId) {
+        throw new ForbiddenException('Cannot change your own role');
+      }
+      updateData.role = dto.role;
+    }
+
     if (Object.keys(updateData).length === 0) {
       return this.toResponseDto(existing);
     }
@@ -88,6 +113,16 @@ export class UsersService {
     if (!deleted) {
       throw new NotFoundException(`User ${userId} not found`);
     }
+  }
+
+  async findManagerAndAdminEmails(): Promise<string[]> {
+    const users = await this.usersRepository.findByRoles([UserRole.MANAGER, UserRole.ADMIN]);
+    return users.map((u) => u.email);
+  }
+
+  async findManagerAndAdminUserIds(): Promise<string[]> {
+    const users = await this.usersRepository.findByRoles([UserRole.MANAGER, UserRole.ADMIN]);
+    return users.map((u) => u.userId);
   }
 
   private toResponseDto(user: User): UserResponseDto {

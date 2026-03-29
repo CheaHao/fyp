@@ -18,6 +18,8 @@ import { ImportsModule } from './modules/imports/imports.module';
 import { IngestionModule } from './modules/ingestion/ingestion.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
 import { QueueAdminModule } from './workers/queue-admin.module';
+import { ApprovalsModule } from './modules/approvals/approvals.module';
+import { AuditModule } from './modules/audit/audit.module';
 
 @Module({
   imports: [
@@ -57,6 +59,8 @@ import { QueueAdminModule } from './workers/queue-admin.module';
     IngestionModule,
     PreferencesModule,
     QueueAdminModule,
+    ApprovalsModule,
+    AuditModule,
   ],
 })
 export class AppModule {}
