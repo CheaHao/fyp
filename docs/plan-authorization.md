@@ -261,3 +261,303 @@ Apply decorators per the permissions matrix above. Key controllers to update:
 6. **Emails**: Verify via Resend dashboard (prod) or console logs (dev mode)
 7. **Firebase push**: Create price alert → trigger condition → verify push notification on device
 8. **Migration safety**: `drizzle-kit generate` → review SQL → apply to dev DB → verify no data loss
+
+---
+
+## Step-by-Step Validation Guide
+
+Use this guide to manually validate every implemented feature end-to-end. Run the API server (`pnpm dev` in `apps/api`) and web server (`pnpm dev` in `apps/web`) before starting.
+
+---
+
+### UC-1: Test User Setup
+
+Before testing, create one user for each role using the API or directly in the database.
+
+```http
+POST /api/v1/auth/register
+Content-Type: application/json
+
+{ "email": "consumer@test.com", "password": "Test1234!", "name": "Consumer User" }
+```
+
+Repeat for:
+
+- `staff@test.com` — then set role to `staff` in DB: `UPDATE users SET role = 'staff' WHERE email = 'staff@test.com';`
+- `manager@test.com` — set role to `manager`
+- `admin@test.com` — set role to `admin`
+
+**Expected**: All 4 users exist in the `users` table with the correct `role` value.
+
+---
+
+### UC-2: API Role Enforcement (403 / 401 checks)
+
+Log in as each user to get a JWT token, then call protected endpoints.
+
+#### 2a — Consumer cannot access staff-only actions
+
+```http
+GET /api/v1/approvals
+Authorization: Bearer <consumer-token>
+```
+
+**Expected**: `403 Forbidden`
+
+#### 2b — Staff cannot access admin-only endpoint
+
+```http
+GET /api/v1/users
+Authorization: Bearer <staff-token>
+```
+
+**Expected**: `403 Forbidden`
+
+#### 2c — Manager can read approvals
+
+```http
+GET /api/v1/approvals
+Authorization: Bearer <manager-token>
+```
+
+**Expected**: `200 OK` with paginated approval list (empty initially)
+
+#### 2d — Admin can read users
+
+```http
+GET /api/v1/users
+Authorization: Bearer <admin-token>
+```
+
+**Expected**: `200 OK` with user list
+
+#### 2e — Unauthenticated request is rejected
+
+```http
+GET /api/v1/approvals
+```
+
+**Expected**: `401 Unauthorized`
+
+---
+
+### UC-3: Admin Panel Access Guard (Frontend)
+
+1. Log in as **consumer@test.com** at `http://localhost:3001/login`.
+2. Manually navigate to `http://localhost:3001/admin`.
+3. **Expected**: Immediately redirected to `/dashboard`. The admin layout should never render.
+
+4. Log in as **staff@test.com**, navigate to `http://localhost:3001/admin`.
+5. **Expected**: Admin panel loads. Sidebar shows only the sections and items that staff can see (no Approvals, no Audit Logs, no Users).
+
+---
+
+### UC-4: Sidebar Role Filtering (Frontend)
+
+| Logged in as | Should see                                            | Should NOT see                           |
+| ------------ | ----------------------------------------------------- | ---------------------------------------- |
+| **staff**    | Dashboard, basic nav items                            | Operations, Approvals, Audit Logs, Users |
+| **manager**  | Dashboard, Operations sections, Approvals, Audit Logs | Users (admin only)                       |
+| **admin**    | Everything including Users                            | —                                        |
+
+**Steps**:
+
+1. Log in as `staff@test.com` → open admin panel → inspect sidebar items.
+2. Log in as `manager@test.com` → verify Approvals and Audit Logs items appear.
+3. Log in as `admin@test.com` → verify Users item appears under the correct section.
+
+---
+
+### UC-5: Approval Flow — Happy Path (Staff Requests, Manager Approves)
+
+This tests the full create → pending → approve → execute lifecycle.
+
+1. Log in as **staff@test.com** and obtain a token.
+2. Attempt a sensitive action that requires approval (e.g., delete a product or trigger ingestion):
+
+```http
+DELETE /api/v1/products/:id
+Authorization: Bearer <staff-token>
+```
+
+**Expected**: `202 Accepted` with body `{ "status": "pending", "approvalRequestId": "..." }`. The product is **not** deleted yet.
+
+3. Log in as **manager@test.com** and list pending approvals:
+
+```http
+GET /api/v1/approvals?status=pending
+Authorization: Bearer <manager-token>
+```
+
+**Expected**: The approval request from step 2 appears with `status: "pending"`.
+
+4. Manager approves the request:
+
+```http
+PATCH /api/v1/approvals/:approvalRequestId/review
+Authorization: Bearer <manager-token>
+Content-Type: application/json
+
+{ "decision": "approved", "note": "Looks good, proceeding." }
+```
+
+**Expected**:
+
+- `200 OK` with updated approval record (`status: "approved"`, `reviewedBy`, `reviewedAt` set)
+- The product is now deleted from the database
+- An audit log entry exists for the deletion
+- Both the requester (staff) and reviewer (manager) receive an email/console log notification
+
+---
+
+### UC-6: Approval Flow — Rejection
+
+1. Create another pending approval request as **staff@test.com** (same as UC-5 step 2).
+2. As **manager@test.com**, reject it:
+
+```http
+PATCH /api/v1/approvals/:approvalRequestId/review
+Authorization: Bearer <manager-token>
+Content-Type: application/json
+
+{ "decision": "rejected", "note": "Not the right time." }
+```
+
+**Expected**:
+
+- `200 OK` with `status: "rejected"`
+- The target entity is **unchanged** (product still exists)
+- An audit log entry records the rejection event
+- The requester (staff) receives a rejection notification email/console log
+
+---
+
+### UC-7: Admin Bypass (No Approval Created)
+
+1. Log in as **admin@test.com** and delete the same type of entity directly:
+
+```http
+DELETE /api/v1/products/:id
+Authorization: Bearer <admin-token>
+```
+
+**Expected**:
+
+- `200 OK` — entity deleted immediately
+- **No** approval request was created in the `approval_requests` table
+- An audit log entry exists for the deletion with `userId` = admin's ID
+
+---
+
+### UC-8: Audit Trail Coverage
+
+Perform these operations and verify each appears in the audit log.
+
+| Operation                | HTTP call                            | Expected audit action                   |
+| ------------------------ | ------------------------------------ | --------------------------------------- |
+| Create a product         | `POST /api/v1/products`              | `CREATE`                                |
+| Update a product         | `PATCH /api/v1/products/:id`         | `UPDATE` with `oldValue` and `newValue` |
+| Delete a product (admin) | `DELETE /api/v1/products/:id`        | `DELETE` with `oldValue` set            |
+| Approve a request        | `PATCH /api/v1/approvals/:id/review` | `UPDATE` on the approval entity         |
+| Login                    | `POST /api/v1/auth/login`            | `LOGIN` event                           |
+
+After each operation, verify via:
+
+```http
+GET /api/v1/audit-logs?entityType=Product
+Authorization: Bearer <manager-token>
+```
+
+**Expected**: Entries appear with correct `action`, `entityId`, `userId`, `oldValue`, `newValue`, and `timestamp` fields.
+
+---
+
+### UC-9: Audit Log Page Filters (Frontend)
+
+1. Log in as **manager@test.com** and navigate to `/admin/audit-logs`.
+2. Verify the unfiltered list shows recent entries.
+3. Test each filter:
+
+| Filter          | Value to enter   | Expected outcome               |
+| --------------- | ---------------- | ------------------------------ |
+| **Action**      | `CREATE`         | Only create events visible     |
+| **Entity Type** | `Product`        | Only product-related entries   |
+| **User Email**  | `admin@test.com` | Only entries by the admin user |
+| **Start Date**  | Today's date     | Entries from today onward      |
+| **End Date**    | Yesterday's date | Empty list (no future entries) |
+
+4. Click on any row to open the detail dialog.
+5. **Expected**: Dialog shows `Old Value`, `New Value`, and `Metadata` as formatted JSON.
+
+---
+
+### UC-10: Approvals Page UI (Frontend)
+
+1. Log in as **manager@test.com** and navigate to `/admin/approvals`.
+2. Verify the table shows approval requests with columns: Type, Entity, Status, Requester, Reviewer.
+3. Use the **Status** filter dropdown to select `pending` — only pending requests should appear.
+4. Click the **quick approve** button (checkmark icon) on a pending row.
+   - **Expected**: A review dialog appears. Submit with decision `approved` and an optional note. The row's status updates to `approved`.
+5. Click the **quick reject** button (X icon) on another pending row.
+   - **Expected**: Review dialog with `rejected` pre-selected. Submit and confirm the row updates.
+6. Click any row's **detail** icon.
+   - **Expected**: Detail dialog opens showing full request metadata.
+
+---
+
+### UC-11: Email Notifications
+
+Since the dev environment uses console fallback (no `RESEND_API_KEY`), check the API server terminal output.
+
+**After UC-5 (approval created)**:
+Look for log output similar to:
+
+```
+[EmailService] Sending to staff@test.com: "Your request is pending review"
+[EmailService] Sending to manager@test.com: "A new approval request requires your attention"
+```
+
+**After UC-5 step 4 (approved)**:
+
+```
+[EmailService] Sending to staff@test.com: "Your request has been approved"
+[EmailService] Sending to manager@test.com: "You approved request #..."
+```
+
+**After UC-6 (rejected)**:
+
+```
+[EmailService] Sending to staff@test.com: "Your request has been rejected"
+```
+
+---
+
+### UC-12: Firebase Push Notifications
+
+If `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` env vars are **not** set, Firebase is in no-op/log mode.
+
+**Without Firebase credentials** — look for console log in the API terminal:
+
+```
+[NotificationService] Firebase not configured, skipping push notification
+```
+
+or similar fallback message.
+
+**With Firebase credentials** — after UC-5 step 4 (manager approves):
+
+- The device registered under the manager's FCM token should receive a push notification
+- Check Firebase Console → Cloud Messaging → Sends for delivery confirmation
+
+---
+
+### UC-13: End-to-End Regression Check
+
+After completing UC-1 through UC-12, run a final smoke test:
+
+1. **Consumer** can log in, view the consumer dashboard, and cannot access `/admin` routes.
+2. **Staff** can access the admin panel, see limited sidebar items, and submit actions that require approval.
+3. **Manager** can log in, see Approvals and Audit Logs in sidebar, review pending requests, and filter audit logs.
+4. **Admin** can do everything — user management, direct deletions, full sidebar access.
+5. Backend TypeScript compilation: `cd apps/api && npx tsc --noEmit` → **0 errors**.
+6. Frontend TypeScript compilation: `cd apps/web && npx tsc --noEmit` → **0 new errors** (pre-existing consumer-component errors are not from this feature set).
