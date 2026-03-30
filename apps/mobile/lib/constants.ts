@@ -5,10 +5,20 @@ function getApiBaseUrl(): string {
   const envUrl = Constants.expoConfig?.extra?.apiUrl ?? process.env.EXPO_PUBLIC_API_URL;
   if (envUrl) return envUrl;
 
-  // Physical device via Expo Go — use your machine's LAN IP
-  // Android emulator uses 10.0.2.2, iOS simulator uses localhost
+  // Auto-detect dev machine's LAN IP from Expo's debugger connection
+  // so it works on any network (WiFi, hotspot, etc.) without hardcoding
   if (__DEV__) {
-    return 'http://192.168.100.11:3000/api/v1';
+    const debuggerHost =
+      Constants.expoConfig?.hostUri ?? Constants.manifest2?.extra?.expoGo?.debuggerHost;
+    const lanIp = debuggerHost?.split(':')[0];
+    if (lanIp) {
+      return `http://${lanIp}:3000/api/v1`;
+    }
+    // Fallback for emulators
+    if (Platform.OS === 'android') {
+      return 'http://10.0.2.2:3000/api/v1';
+    }
+    return 'http://localhost:3000/api/v1';
   }
 
   return 'http://localhost:3000/api/v1';

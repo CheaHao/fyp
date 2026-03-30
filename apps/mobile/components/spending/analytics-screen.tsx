@@ -89,6 +89,16 @@ function compareMonth(current?: number, previous?: number) {
 }
 
 function pieSlice(cx: number, cy: number, radiusSize: number, start: number, end: number) {
+  // A full 360° arc is degenerate in SVG (start === end point), so draw a full circle instead
+  if (end - start >= 359.99) {
+    return [
+      `M ${cx - radiusSize} ${cy}`,
+      `A ${radiusSize} ${radiusSize} 0 1 1 ${cx + radiusSize} ${cy}`,
+      `A ${radiusSize} ${radiusSize} 0 1 1 ${cx - radiusSize} ${cy}`,
+      'Z',
+    ].join(' ');
+  }
+
   const startAngle = ((start - 90) * Math.PI) / 180;
   const endAngle = ((end - 90) * Math.PI) / 180;
   const x1 = cx + radiusSize * Math.cos(startAngle);
@@ -584,7 +594,8 @@ export default function AnalyticsScreen() {
     [monthTransactions],
   );
   const historyGroups = React.useMemo(() => {
-    const grouped: Array<{ dateKey: string; label: string; transactions: SpendingTransaction[] }> = [];
+    const grouped: Array<{ dateKey: string; label: string; transactions: SpendingTransaction[] }> =
+      [];
 
     for (const transaction of historyTransactions) {
       const dateKey = format(new Date(transaction.occurredAt), 'yyyy-MM-dd');
@@ -734,14 +745,12 @@ export default function AnalyticsScreen() {
       )
     : [];
   const editItems = editDraft?.items ?? [];
-  const editingStoreName =
-    editingTransaction?.storeId
-      ? (storeNameById.get(editingTransaction.storeId) ?? 'Unknown store')
-      : 'No store';
-  const editingSupermarketName =
-    editingTransaction?.storeId
-      ? (supermarketNameByStoreId.get(editingTransaction.storeId) ?? 'Unknown supermarket')
-      : 'Unknown supermarket';
+  const editingStoreName = editingTransaction?.storeId
+    ? (storeNameById.get(editingTransaction.storeId) ?? 'Unknown store')
+    : 'No store';
+  const editingSupermarketName = editingTransaction?.storeId
+    ? (supermarketNameByStoreId.get(editingTransaction.storeId) ?? 'Unknown supermarket')
+    : 'Unknown supermarket';
   const editingSupermarketLogo = getSupermarketImage(editingSupermarketName);
 
   function openCategorySheet(categoryId: string) {
@@ -1289,7 +1298,9 @@ export default function AnalyticsScreen() {
       ) : activeTab === 'history' ? (
         <>
           <SectionCard>
-            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Spending History</Text>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Spending History
+            </Text>
             <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
               Tap a record to edit transaction details for {monthLabel}.
             </Text>
@@ -1302,7 +1313,9 @@ export default function AnalyticsScreen() {
                       <Text style={[styles.historyGroupLabel, { color: theme.colors.text }]}>
                         {group.label}
                       </Text>
-                      <Text style={[styles.historyGroupCount, { color: theme.colors.textSecondary }]}>
+                      <Text
+                        style={[styles.historyGroupCount, { color: theme.colors.textSecondary }]}
+                      >
                         {group.transactions.length} record
                         {group.transactions.length === 1 ? '' : 's'}
                       </Text>
@@ -1323,7 +1336,9 @@ export default function AnalyticsScreen() {
                               },
                             ]}
                           >
-                            <View style={[styles.transactionHeader, styles.historyTransactionHeader]}>
+                            <View
+                              style={[styles.transactionHeader, styles.historyTransactionHeader]}
+                            >
                               <View style={styles.historyHeaderLeft}>
                                 <View
                                   style={[
@@ -1337,7 +1352,7 @@ export default function AnalyticsScreen() {
                                   {getSupermarketImage(
                                     transaction.storeId
                                       ? (supermarketNameByStoreId.get(transaction.storeId) ??
-                                        'Unknown supermarket')
+                                          'Unknown supermarket')
                                       : 'Unknown supermarket',
                                   ) ? (
                                     <Image
@@ -1345,7 +1360,7 @@ export default function AnalyticsScreen() {
                                         getSupermarketImage(
                                           transaction.storeId
                                             ? (supermarketNameByStoreId.get(transaction.storeId) ??
-                                              'Unknown supermarket')
+                                                'Unknown supermarket')
                                             : 'Unknown supermarket',
                                         )!
                                       }
@@ -1359,11 +1374,10 @@ export default function AnalyticsScreen() {
                                         { color: theme.colors.primary },
                                       ]}
                                     >
-                                      {(
-                                        transaction.storeId
-                                          ? (supermarketNameByStoreId.get(transaction.storeId) ??
-                                            'Unknown supermarket')
-                                          : 'Unknown supermarket'
+                                      {(transaction.storeId
+                                        ? (supermarketNameByStoreId.get(transaction.storeId) ??
+                                          'Unknown supermarket')
+                                        : 'Unknown supermarket'
                                       )
                                         .charAt(0)
                                         .toUpperCase()}
@@ -1421,7 +1435,12 @@ export default function AnalyticsScreen() {
                               </Text>
                             </View>
 
-                            <Text style={[styles.historyMetaText, { color: theme.colors.textSecondary }]}>
+                            <Text
+                              style={[
+                                styles.historyMetaText,
+                                { color: theme.colors.textSecondary },
+                              ]}
+                            >
                               {transaction.items?.length ?? 0} item
                               {(transaction.items?.length ?? 0) === 1 ? '' : 's'}
                             </Text>
@@ -1468,7 +1487,9 @@ export default function AnalyticsScreen() {
                                         </Text>
                                       )}
                                     </View>
-                                    <View style={[styles.transactionItemText, styles.historyItemText]}>
+                                    <View
+                                      style={[styles.transactionItemText, styles.historyItemText]}
+                                    >
                                       <Text
                                         style={[
                                           typography.body,
@@ -1599,7 +1620,10 @@ export default function AnalyticsScreen() {
                           />
                         ) : (
                           <Text
-                            style={[styles.editorStoreLogoFallback, { color: theme.colors.primary }]}
+                            style={[
+                              styles.editorStoreLogoFallback,
+                              { color: theme.colors.primary },
+                            ]}
                           >
                             {editingSupermarketName.charAt(0).toUpperCase()}
                           </Text>
@@ -1774,33 +1798,35 @@ export default function AnalyticsScreen() {
             <View style={styles.center}>
               <ActivityIndicator size="large" color={theme.colors.primary} />
             </View>
-          ) : (() => {
-            const savingsSuggestions = (recommendationsQuery.data?.recommendations ?? []).filter(
-              (r) => (SAVINGS_RECOMMENDATION_TYPES as readonly string[]).includes(r.type),
-            );
-            return savingsSuggestions.length === 0 ? (
-              <SectionCard>
-                <EmptyState
-                  icon={<Lightbulb size={36} color={theme.colors.primary} />}
-                  title="No suggestions yet"
-                  description="Add more spending records and we'll suggest ways to save more."
-                />
-              </SectionCard>
-            ) : (
-              <>
-                <View style={styles.tipsHeader}>
-                  <Lightbulb size={18} color={theme.colors.textSecondary} />
-                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                    {savingsSuggestions.length} personalised suggestion
-                    {savingsSuggestions.length === 1 ? '' : 's'} based on your spending
-                  </Text>
-                </View>
-                {savingsSuggestions.map((rec, index) => (
-                  <RecommendationCard key={`${rec.type}-${index}`} recommendation={rec} />
-                ))}
-              </>
-            );
-          })()}
+          ) : (
+            (() => {
+              const savingsSuggestions = (recommendationsQuery.data?.recommendations ?? []).filter(
+                (r) => (SAVINGS_RECOMMENDATION_TYPES as readonly string[]).includes(r.type),
+              );
+              return savingsSuggestions.length === 0 ? (
+                <SectionCard>
+                  <EmptyState
+                    icon={<Lightbulb size={36} color={theme.colors.primary} />}
+                    title="No suggestions yet"
+                    description="Add more spending records and we'll suggest ways to save more."
+                  />
+                </SectionCard>
+              ) : (
+                <>
+                  <View style={styles.tipsHeader}>
+                    <Lightbulb size={18} color={theme.colors.textSecondary} />
+                    <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                      {savingsSuggestions.length} personalised suggestion
+                      {savingsSuggestions.length === 1 ? '' : 's'} based on your spending
+                    </Text>
+                  </View>
+                  {savingsSuggestions.map((rec, index) => (
+                    <RecommendationCard key={`${rec.type}-${index}`} recommendation={rec} />
+                  ))}
+                </>
+              );
+            })()
+          )}
         </>
       )}
     </ScrollView>
