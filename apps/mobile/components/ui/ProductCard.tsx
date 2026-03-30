@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, Image } from 'react-native';
 import { Package, Heart } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, resolveImageUri } from '@/lib/utils';
 
 interface ProductCardProps {
   imageUrl?: string | null;
@@ -25,6 +25,8 @@ export function ProductCard({
 }: ProductCardProps) {
   const theme = useTheme();
   const priceStr = price != null && price !== '' ? formatPrice(price) : null;
+  const [imgError, setImgError] = useState(false);
+  const resolvedUri = resolveImageUri(imageUrl);
 
   return (
     <View className="rounded-2xl overflow-hidden border border-gray-200 bg-white shadow-md">
@@ -38,8 +40,13 @@ export function ProductCard({
         className="w-full items-center justify-center bg-white"
         style={{ height: cardWidth * 0.85 }}
       >
-        {imageUrl ? (
-          <Image source={{ uri: imageUrl }} className="w-[80%] h-[80%]" resizeMode="contain" />
+        {resolvedUri && !imgError ? (
+          <Image
+            source={{ uri: resolvedUri }}
+            className="w-[80%] h-[80%]"
+            resizeMode="contain"
+            onError={() => setImgError(true)}
+          />
         ) : emoji ? (
           <Text className="text-[56px]">{emoji}</Text>
         ) : (

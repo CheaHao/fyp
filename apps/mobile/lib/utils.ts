@@ -1,5 +1,15 @@
 import { format, formatDistanceToNow, isAfter, subDays } from 'date-fns';
-import { PRICE_SYMBOL } from './constants';
+import { PRICE_SYMBOL, API_BASE_URL } from './constants';
+
+export function resolveImageUri(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const base = API_BASE_URL.replace(/\/$/, '');
+  const path = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${base}${path}`;
+}
 
 export function formatPrice(price: number | string): string {
   const n = typeof price === 'string' ? parseFloat(price) : price;
@@ -51,7 +61,7 @@ export function calculateDistanceKm(
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(startLat) * Math.cos(endLat) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return earthRadiusKm * c;
+  return earthRadiusKm * c * 1.3; // road-distance approximation factor
 }
 
 export function formatDistanceKm(distanceKm: number): string {

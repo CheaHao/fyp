@@ -20,7 +20,9 @@
 
 # Stage 1: Install dependencies
 # Uses pnpm with --frozen-lockfile for reproducible installs.
-FROM node:22-alpine AS deps
+# node:22-slim is Debian (glibc) — must match the production Playwright image
+# (Ubuntu noble/glibc) so native addons like bcrypt compile with the right ABI.
+FROM node:22-slim AS deps
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 WORKDIR /app
 
@@ -36,7 +38,7 @@ RUN pnpm install --frozen-lockfile || pnpm install
 # Compile shared packages first (config, shared-types), then the API.
 # The worker uses the same compiled output as the API — it just has a
 # different entrypoint (dist/worker.js instead of dist/main.js).
-FROM node:22-alpine AS builder
+FROM node:22-slim AS builder
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 WORKDIR /app
 
@@ -80,4 +82,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends xvfb \
 
 # Wrap the worker entrypoint with Xvfb for headed-mode Chromium.
 # :99 = display number, 1280x1024x24 = resolution + colour depth.
-CMD ["sh", "-c", "Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &  sleep 1 && DISPLAY=:99 node --max-old-space-size=8192 dist/worker.js"]
+# Remove any stale lock file left over from a previous container run
+# (docker restart doesn't wipe /tmp, so Xvfb would refuse to start).
+CMD ["sh", "-c", "rm -f /tmp/.X99-lock && Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp & sleep 1 && DISPLAY=:99 node --max-old-space-size=8192 dist/worker.js"]

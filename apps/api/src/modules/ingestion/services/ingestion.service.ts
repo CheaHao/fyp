@@ -140,6 +140,10 @@ export class IngestionService {
         else if (result === 'dedup') pricesSkippedDedup++;
         else if (result === 'discovered') discoveredNew++;
       } catch (err) {
+        // Re-throw stop signals so they terminate the loop immediately
+        if (err instanceof Error && err.name === 'StopRequestedError') {
+          throw err;
+        }
         const msg = `Error processing ${product.retailerSku}: ${err instanceof Error ? err.message : String(err)}`;
         this.logger.error(msg);
         errors.push(msg);

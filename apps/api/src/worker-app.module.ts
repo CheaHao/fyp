@@ -16,6 +16,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { validateEnv } from '@valuetrack/config';
 import { DatabaseModule } from './database/database.module';
 import { WorkerModule } from './workers/worker.module';
+import { AuditModule } from './modules/audit/audit.module';
 
 @Module({
   imports: [
@@ -27,6 +28,10 @@ import { WorkerModule } from './workers/worker.module';
 
     // Database (Drizzle ORM + PostgreSQL + Redis)
     DatabaseModule,
+
+    // AuditModule is @Global — makes AuditService available to all modules
+    // loaded by the worker (e.g. ProductsModule controllers use AuditInterceptor)
+    AuditModule,
 
     // BullMQ (Redis job queues)
     BullModule.forRootAsync({

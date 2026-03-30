@@ -34,7 +34,15 @@ import {
   generateTrendInsights,
   generateSupermarketInsights,
 } from '@/lib/spending-insights';
+import { RecommendationType } from '@/types';
 import type { CreateSpendingItemInput, SpendingTrend, SpendingTransaction } from '@/types';
+
+const SAVINGS_RECOMMENDATION_TYPES = [
+  RecommendationType.CHEAPER_STORE,
+  RecommendationType.PRICE_DROP_TIMING,
+  RecommendationType.CHEAPER_ALTERNATIVE,
+  RecommendationType.OPTIMAL_CART_STORE,
+] as const;
 
 const PIE_COLORS = ['#3B82F6', '#22C55E', '#F59E0B', '#8B5CF6', '#EC4899'];
 const CHART_HEIGHT = 190;
@@ -941,7 +949,7 @@ export default function AnalyticsScreen() {
                   },
                 ]}
               >
-                {tab === 'analytics' ? 'Analytics' : tab === 'history' ? 'History' : 'Tips'}
+                {tab === 'analytics' ? 'Analytics' : tab === 'history' ? 'History' : 'Suggestions'}
               </Text>
             </TouchableOpacity>
           );
@@ -1766,28 +1774,33 @@ export default function AnalyticsScreen() {
             <View style={styles.center}>
               <ActivityIndicator size="large" color={theme.colors.primary} />
             </View>
-          ) : (recommendationsQuery.data?.recommendations ?? []).length === 0 ? (
-            <SectionCard>
-              <EmptyState
-                icon={<Lightbulb size={36} color={theme.colors.primary} />}
-                title="No tips yet"
-                description="Add more spending records and we'll suggest ways to save."
-              />
-            </SectionCard>
-          ) : (
-            <>
-              <View style={styles.tipsHeader}>
-                <Lightbulb size={18} color={theme.colors.textSecondary} />
-                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  {(recommendationsQuery.data?.recommendations ?? []).length} personalised tips
-                  based on your spending
-                </Text>
-              </View>
-              {(recommendationsQuery.data?.recommendations ?? []).map((rec, index) => (
-                <RecommendationCard key={`${rec.type}-${index}`} recommendation={rec} />
-              ))}
-            </>
-          )}
+          ) : (() => {
+            const savingsSuggestions = (recommendationsQuery.data?.recommendations ?? []).filter(
+              (r) => (SAVINGS_RECOMMENDATION_TYPES as readonly string[]).includes(r.type),
+            );
+            return savingsSuggestions.length === 0 ? (
+              <SectionCard>
+                <EmptyState
+                  icon={<Lightbulb size={36} color={theme.colors.primary} />}
+                  title="No suggestions yet"
+                  description="Add more spending records and we'll suggest ways to save more."
+                />
+              </SectionCard>
+            ) : (
+              <>
+                <View style={styles.tipsHeader}>
+                  <Lightbulb size={18} color={theme.colors.textSecondary} />
+                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                    {savingsSuggestions.length} personalised suggestion
+                    {savingsSuggestions.length === 1 ? '' : 's'} based on your spending
+                  </Text>
+                </View>
+                {savingsSuggestions.map((rec, index) => (
+                  <RecommendationCard key={`${rec.type}-${index}`} recommendation={rec} />
+                ))}
+              </>
+            );
+          })()}
         </>
       )}
     </ScrollView>

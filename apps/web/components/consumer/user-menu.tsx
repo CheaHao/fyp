@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { ChevronDown, LogOut, User } from 'lucide-react';
 
 import { useAuth } from '@/components/providers/auth-provider';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,19 +13,25 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
-export function UserMenu() {
+interface UserMenuProps {
+  variant?: 'default' | 'navbar';
+}
+
+export function UserMenu({ variant = 'default' }: UserMenuProps) {
   const { user, logout } = useAuth();
 
   const initials = user?.email ? user.email.substring(0, 2).toUpperCase() : '??';
   const emailName = user?.email ? user.email.split('@')[0] : 'Guest';
 
+  const triggerClass =
+    variant === 'navbar'
+      ? 'relative inline-flex h-10 items-center gap-2 rounded-full border border-border bg-background px-2 shadow-sm transition-colors hover:bg-muted cursor-pointer'
+      : 'relative inline-flex h-11 items-center gap-2 rounded-full border border-border bg-background px-2.5 shadow-sm transition-colors hover:bg-muted cursor-pointer';
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          className="relative h-11 rounded-full border border-white/65 bg-white/80 px-2.5 shadow-sm hover:bg-white dark:border-white/10 dark:bg-white/6 dark:hover:bg-white/10"
-        >
+        <div className={triggerClass}>
           <Avatar className="size-8 ring-2 ring-primary/20">
             <AvatarFallback className="text-xs bg-primary/10 text-primary font-medium">
               {initials}
@@ -39,11 +44,11 @@ export function UserMenu() {
             </p>
           </div>
           <ChevronDown className="hidden size-4 text-muted-foreground sm:block" />
-        </Button>
+        </div>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-56 rounded-2xl border-white/60 bg-background/95 p-2 backdrop-blur-xl"
+        className="w-56 rounded-2xl border-border bg-background p-2 shadow-lg"
       >
         <div className="px-2 py-1.5">
           <p className="text-sm font-medium">{user?.email}</p>

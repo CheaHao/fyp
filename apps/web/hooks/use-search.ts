@@ -6,7 +6,19 @@ import type { PaginatedResponse, SearchProductResult, SearchProductsParams } fro
 const keys = {
   all: ['search'] as const,
   products: (params: SearchProductsParams) => [...keys.all, 'products', params] as const,
+  featured: (limit: number) => [...keys.all, 'featured', limit] as const,
 };
+
+export function useFeaturedProducts(limit = 12) {
+  return useQuery({
+    queryKey: keys.featured(limit),
+    queryFn: () =>
+      apiClient.get<PaginatedResponse<SearchProductResult>>(
+        `/search/products?limit=${limit}&sort=price_asc`,
+      ),
+    staleTime: STALE_TIME_LIST,
+  });
+}
 
 export function useSearchProducts(params: SearchProductsParams = {}) {
   const {

@@ -32,7 +32,13 @@ import { useCurrentPrices, usePriceHistories, usePricePredictions } from '@/hook
 import { useProductListings, useStores } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
 import { Card, PriceText, EmptyState, Button } from '@/components/ui';
-import { calculateDistanceKm, formatPrice, formatDate, formatDistanceKm } from '@/lib/utils';
+import {
+  calculateDistanceKm,
+  formatPrice,
+  formatDate,
+  formatDistanceKm,
+  resolveImageUri,
+} from '@/lib/utils';
 import { useEnsureCart, useAddCartItem } from '@/hooks/use-carts';
 import type { CurrentPrice, Store as RetailStore } from '@/types';
 
@@ -192,6 +198,7 @@ export default function ProductDetailScreen() {
   const [locationDenied, setLocationDenied] = useState(false);
   const [locationReady, setLocationReady] = useState(false);
   const [expandedSupermarkets, setExpandedSupermarkets] = useState<string[]>([]);
+  const [productImgError, setProductImgError] = useState(false);
 
   const { data: productData, isLoading: productLoading } = useProduct(id);
   const { data: pricesData, isLoading: pricesLoading } = useCurrentPrices({
@@ -205,7 +212,17 @@ export default function ProductDetailScreen() {
 
   const product = productData;
   const prices = pricesData?.data ?? [];
-  const predictions = predictionsData?.data ?? [];
+  const allPredictions = predictionsData?.data ?? [];
+  // Deduplicate by horizonDays — keep the most recent prediction per horizon.
+  // The API returns rows ordered by predicted_at DESC, so first seen wins.
+  const predictions = Array.from(
+    allPredictions
+      .reduce((map, p) => {
+        if (!map.has(p.horizonDays)) map.set(p.horizonDays, p);
+        return map;
+      }, new Map<number, (typeof allPredictions)[0]>())
+      .values(),
+  );
   const listings = listingsRes?.data ?? [];
   const stores = storesRes?.data ?? [];
 
@@ -391,11 +408,12 @@ export default function ProductDetailScreen() {
         >
           <Card style={styles.infoCard}>
             <View style={[styles.imageContainer, { backgroundColor: theme.colors.surface }]}>
-              {product.imageUrl ? (
+              {product.imageUrl && !productImgError ? (
                 <Image
-                  source={{ uri: product.imageUrl }}
+                  source={{ uri: resolveImageUri(product.imageUrl) ?? product.imageUrl }}
                   style={styles.productImage}
                   resizeMode="contain"
+                  onError={() => setProductImgError(true)}
                 />
               ) : (
                 <Package size={64} color={theme.colors.primary + '40'} />

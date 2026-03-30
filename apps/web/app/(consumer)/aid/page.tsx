@@ -25,8 +25,8 @@ export default function AidProgramsPage() {
     <div className="space-y-6">
       <ConsumerPageHeader
         badge="Aid guide"
-        title="Make support programs easier to understand"
-        description="The aid experience now opens with a stronger explanation of what’s available and makes it easier to move from program discovery into detailed, actionable recommendations."
+        title="Browse aid programs"
+        description="Open a program to review coverage, eligibility, and recommended products."
         actions={
           <Button variant="outline" size="lg" asChild>
             <Link href="/search">Search eligible products</Link>
@@ -48,39 +48,22 @@ export default function AidProgramsPage() {
             tone: 'mint',
           },
         ]}
-      >
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="rounded-[1.5rem] border border-pink-300/35 bg-[linear-gradient(135deg,rgba(244,114,182,0.12),rgba(251,191,36,0.1))] p-5">
-            <div className="flex items-center gap-2 text-sm font-medium text-pink-700 dark:text-pink-300">
-              <Sparkles className="size-4" />
-              SARA Smart Basket
-            </div>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Open any program below to explore eligibility and AI-assisted basket suggestions that
-              stretch a limited budget further.
-            </p>
-          </div>
-          <div className="rounded-[1.5rem] border border-white/70 bg-white/72 p-4 text-sm leading-6 text-muted-foreground dark:border-white/10 dark:bg-white/6">
-            Use this page as your program directory, then move into a specific program once you’re
-            ready to evaluate budgets or eligible products.
-          </div>
-        </div>
-      </ConsumerPageHeader>
+      />
 
       <ConsumerSection
         title="Available programs"
-        description="A cleaner card layout makes each program easier to scan before opening the detail view."
+        description="Available programs in the current catalogue."
       >
         {isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} className="h-28 rounded-[1.5rem]" />
+              <Skeleton key={index} className="h-28 rounded-2xl" />
             ))}
           </div>
         ) : programs.length === 0 ? (
-          <div className="rounded-[1.75rem] border border-dashed border-primary/20 bg-primary/6 px-6 py-16 text-center">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-white/80 shadow-sm dark:bg-white/10">
-              <Heart className="size-7 text-muted-foreground/70" />
+          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-muted">
+              <Heart className="size-7 text-muted-foreground" />
             </div>
             <p className="mt-5 text-lg font-semibold">No programs available</p>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -91,7 +74,7 @@ export default function AidProgramsPage() {
           <div className="space-y-3">
             {programs.map((program) => (
               <Link key={program.aidProgramId} href={`/aid/${program.aidProgramId}`}>
-                <Card className="rounded-[1.6rem] border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.6))] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/6">
+                <Card className="rounded-2xl border border-border bg-background shadow-sm transition-all hover:border-primary/25 hover:shadow-md">
                   <CardContent className="py-5">
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0 space-y-2">
@@ -102,7 +85,7 @@ export default function AidProgramsPage() {
                           </Badge>
                         </div>
                         {program.description ? (
-                          <p className="text-sm leading-6 text-muted-foreground line-clamp-2">
+                          <p className="line-clamp-2 text-sm leading-6 text-muted-foreground">
                             {program.description}
                           </p>
                         ) : (

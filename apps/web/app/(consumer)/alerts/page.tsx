@@ -59,8 +59,8 @@ export default function AlertsPage() {
     <div className="space-y-6">
       <ConsumerPageHeader
         badge="Price alerts"
-        title="Keep a polished watchlist"
-        description="Alerts are now easier to scan and manage. Review active rules, pause them when your basket changes, and jump into detail pages from a cleaner watchlist."
+        title="Manage your price alerts"
+        description="Review active rules, pause them when your basket changes, and open any alert for more detail."
         actions={
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
@@ -90,14 +90,14 @@ export default function AlertsPage() {
           {
             label: 'Total alerts',
             value: formatNumber(total),
-            hint: 'Every watch rule currently saved in your account.',
+            hint: 'Every watch rule saved in your account.',
             icon: Bell,
             tone: 'primary',
           },
           {
             label: 'Active now',
             value: formatNumber(active),
-            hint: 'Rules that will trigger when pricing matches your condition.',
+            hint: 'Rules that can trigger right now.',
             icon: Sparkles,
             tone: 'mint',
           },
@@ -109,27 +109,22 @@ export default function AlertsPage() {
             tone: 'amber',
           },
         ]}
-      >
-        <div className="rounded-[1.5rem] border border-white/70 bg-white/72 p-4 text-sm leading-6 text-muted-foreground dark:border-white/10 dark:bg-white/6">
-          Set lower targets for staples you can wait on, and use higher-threshold alerts only for
-          products where sudden price increases matter to your weekly budget.
-        </div>
-      </ConsumerPageHeader>
+      />
 
       <ConsumerSection
         title="Your watchlist"
-        description="A more visual overview of every product you’re tracking."
+        description="Every alert rule you are currently tracking."
       >
         {isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} className="h-28 rounded-[1.5rem]" />
+              <Skeleton key={index} className="h-28 rounded-2xl" />
             ))}
           </div>
         ) : rules.length === 0 ? (
-          <div className="rounded-[1.75rem] border border-dashed border-primary/20 bg-primary/6 px-6 py-16 text-center">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-white/80 shadow-sm dark:bg-white/10">
-              <Bell className="size-7 text-muted-foreground/70" />
+          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-muted">
+              <Bell className="size-7 text-muted-foreground" />
             </div>
             <p className="mt-5 text-lg font-semibold">No alerts yet</p>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -141,7 +136,7 @@ export default function AlertsPage() {
             {rules.map((rule) => (
               <Card
                 key={rule.alertRuleId}
-                className="group rounded-[1.6rem] border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.6))] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/6"
+                className="group rounded-2xl border border-border bg-background shadow-sm transition-all hover:border-primary/25 hover:shadow-md"
               >
                 <CardContent className="py-5">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -156,7 +151,7 @@ export default function AlertsPage() {
                         </Badge>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-[1rem] bg-muted/45 px-3 py-2">
+                        <div className="rounded-xl bg-muted px-3 py-2">
                           <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
                             Target
                           </p>
@@ -165,7 +160,7 @@ export default function AlertsPage() {
                             {formatPrice(Number(rule.targetPrice))}
                           </p>
                         </div>
-                        <div className="rounded-[1rem] bg-muted/45 px-3 py-2">
+                        <div className="rounded-xl bg-muted px-3 py-2">
                           <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
                             Last trigger
                           </p>

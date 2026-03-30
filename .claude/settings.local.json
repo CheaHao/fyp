@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xargs grep:*)",
+      "Bash(head -50 /d/dev/valuetrack/apps/mobile/app/cart/compare/[id].tsx)",
+      "Bash(grep -n \"ComparisonCard\\\\|StoreGroup\\\\|renderOption\\\\|OptionCard\" /d/dev/valuetrack/apps/mobile/app/cart/compare/[id].tsx)",
+      "Bash(grep -n \"function getOptionIcon\\\\|function getOptionColor\" /d/dev/valuetrack/apps/mobile/app/cart/compare/[id].tsx)",
+      "Bash(grep -n \"getOptionIcon\\\\|getOptionColor\" /d/dev/valuetrack/apps/mobile/app/cart/compare/[id].tsx)",
+      "Bash(find /d/dev/valuetrack/packages -type f -name *.ts)"
+    ]
+  }
+}

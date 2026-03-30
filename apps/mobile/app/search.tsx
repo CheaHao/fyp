@@ -2,7 +2,6 @@ import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
-  Image,
   FlatList,
   TouchableOpacity,
   StyleSheet,
@@ -10,14 +9,13 @@ import {
   Dimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
-import { Package, SlidersHorizontal, Heart } from 'lucide-react-native';
+import { SlidersHorizontal } from 'lucide-react-native';
 import { useTheme, typography, spacing, radius, shadows } from '@/lib/theme';
 import { useSearchProducts } from '@/hooks/use-search';
 import { useCategories } from '@/hooks/use-categories';
 import { useAidPrograms } from '@/hooks/use-aid';
-import { SearchBar, EmptyState } from '@/components/ui';
+import { SearchBar, EmptyState, ProductCard } from '@/components/ui';
 import { SearchFilterPanel } from '@/components/search/SearchFilterPanel';
-import { formatPrice } from '@/lib/utils';
 import { SEARCH_DEBOUNCE_MS } from '@/lib/constants';
 import type { SearchResult } from '@/types';
 
@@ -68,9 +66,11 @@ export default function SearchScreen() {
     () => new Map(aidPrograms.map((program) => [program.aidProgramId, program.name])),
     [aidPrograms],
   );
-  const selectedCategoryLabel = selectedCategory ? categoryMap.get(selectedCategory) ?? 'Selected category' : 'All categories';
+  const selectedCategoryLabel = selectedCategory
+    ? (categoryMap.get(selectedCategory) ?? 'Selected category')
+    : 'All categories';
   const selectedAidProgramLabel = selectedAidProgram
-    ? aidProgramMap.get(selectedAidProgram) ?? 'Selected program'
+    ? (aidProgramMap.get(selectedAidProgram) ?? 'Selected program')
     : 'Any program';
   const activeFilterCount = Number(Boolean(selectedCategory)) + Number(Boolean(selectedAidProgram));
 
@@ -95,51 +95,14 @@ export default function SearchScreen() {
         activeOpacity={0.7}
         style={styles.gridItem}
       >
-        <View style={[styles.card, { backgroundColor: '#FFFFFF', shadowColor: theme.colors.text }]}>
-          {/* MyKasih badge */}
-          {item.isAidEligible && (
-            <View style={[styles.aidBadge, { backgroundColor: '#E91E63' }]}>
-              <Heart size={10} color="#fff" fill="#fff" />
-              <Text style={styles.aidBadgeText}>MyKasih</Text>
-            </View>
-          )}
-          {/* Product image */}
-          <View style={[styles.imageArea, { backgroundColor: '#FFFFFF' }]}>
-            {item.imageUrl ? (
-              <Image
-                source={{ uri: item.imageUrl }}
-                style={styles.productImage}
-                resizeMode="contain"
-              />
-            ) : (
-              <Package size={36} color={theme.colors.primary + '40'} />
-            )}
-          </View>
-          {/* Info */}
-          <View style={styles.cardInfo}>
-            {item.categoryName && (
-              <Text
-                numberOfLines={1}
-                style={[typography.small, { color: theme.colors.textTertiary }]}
-              >
-                {item.categoryName}
-              </Text>
-            )}
-            <Text numberOfLines={2} style={[typography.caption, { color: theme.colors.text }]}>
-              {item.name}
-            </Text>
-            {item.cheapestPrice != null && (
-              <Text
-                style={[
-                  typography.priceSmall,
-                  { color: theme.colors.primary, marginTop: spacing.xs },
-                ]}
-              >
-                {formatPrice(item.cheapestPrice)}
-              </Text>
-            )}
-          </View>
-        </View>
+        <ProductCard
+          cardWidth={CARD_WIDTH}
+          imageUrl={item.imageUrl}
+          name={item.name}
+          categoryName={item.categoryName}
+          price={item.cheapestPrice}
+          isAidEligible={item.isAidEligible}
+        />
       </TouchableOpacity>
     ),
     [theme, router],
@@ -200,7 +163,10 @@ export default function SearchScreen() {
                 <Text style={[styles.summaryChipLabel, { color: theme.colors.textSecondary }]}>
                   Category
                 </Text>
-                <Text numberOfLines={1} style={[styles.summaryChipValue, { color: theme.colors.text }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.summaryChipValue, { color: theme.colors.text }]}
+                >
                   {selectedCategoryLabel}
                 </Text>
               </View>
@@ -208,7 +174,10 @@ export default function SearchScreen() {
                 <Text style={[styles.summaryChipLabel, { color: theme.colors.textSecondary }]}>
                   Aid
                 </Text>
-                <Text numberOfLines={1} style={[styles.summaryChipValue, { color: theme.colors.text }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.summaryChipValue, { color: theme.colors.text }]}
+                >
                   {selectedAidProgramLabel}
                 </Text>
               </View>
@@ -356,46 +325,6 @@ const styles = StyleSheet.create({
   },
   gridItem: {
     width: CARD_WIDTH,
-  },
-  card: {
-    borderRadius: radius.xl,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    ...shadows.md,
-  },
-  aidBadge: {
-    position: 'absolute',
-    top: spacing.sm,
-    left: spacing.sm,
-    zIndex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-  },
-  aidBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  imageArea: {
-    width: '100%',
-    height: CARD_WIDTH * 0.85,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  productImage: {
-    width: '80%',
-    height: '80%',
-  },
-  cardInfo: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: 2,
-    backgroundColor: '#F8F9FA',
   },
   center: {
     flex: 1,

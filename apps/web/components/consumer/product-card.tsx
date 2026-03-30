@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Sparkles, Tag } from 'lucide-react';
+import { Heart, Package } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -15,59 +15,55 @@ interface ProductCardProps {
 export function ProductCard({ product }: ProductCardProps) {
   return (
     <Link href={`/products/${product.productId}`}>
-      <Card className="group h-full cursor-pointer rounded-[1.75rem] border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.86),rgba(255,255,255,0.6))] shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-lg dark:border-white/10 dark:bg-white/6">
-        <CardContent className="space-y-4 pt-5 pb-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-2">
-              <div className="flex size-11 items-center justify-center rounded-[1.1rem] bg-primary/10 text-primary">
-                <Tag className="size-4" />
-              </div>
-              <h3 className="text-base font-semibold leading-snug line-clamp-2">{product.name}</h3>
+      <Card className="group h-full cursor-pointer rounded-2xl border border-border bg-background py-0 shadow-sm transition-all hover:border-primary/25 hover:shadow-md">
+        <CardContent className="relative px-0">
+          {product.isAidEligible ? (
+            <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-full bg-pink-600 px-2 py-1 text-[10px] font-semibold text-white">
+              <Heart className="size-3 fill-current" />
+              MyKasih
             </div>
-            {product.isAidEligible ? (
-              <Badge
-                variant="secondary"
-                className="shrink-0 rounded-full border-0 bg-pink-100 text-[10px] uppercase text-pink-700 dark:bg-pink-900/30 dark:text-pink-300"
-              >
-                <Sparkles className="mr-1 size-3" />
-                Aid
-              </Badge>
-            ) : null}
+          ) : null}
+
+          <div className="flex h-40 items-center justify-center border-b border-border bg-white">
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Package className="size-6" />
+            </div>
           </div>
 
-          <p className="text-sm text-muted-foreground">{product.brand ?? 'Brand not specified'}</p>
-
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-2 bg-card px-4 py-3">
             {product.categoryName ? (
-              <Badge variant="outline" className="rounded-full text-[10px] uppercase">
+              <p className="text-[11px] leading-[14px] text-muted-foreground">
                 {product.categoryName}
-              </Badge>
+              </p>
             ) : null}
-            {product.unitSize ? (
-              <span className="text-[11px] text-muted-foreground">
-                {product.unitLabel ?? ''} {product.unitSize}
-              </span>
-            ) : null}
-          </div>
 
-          <div className="rounded-[1.25rem] bg-muted/45 p-4">
-            {product.lowestPrice !== null ? (
-              <div className="space-y-1">
-                <span className="text-2xl font-semibold tracking-tight text-primary">
-                  {formatPrice(Number(product.lowestPrice))}
+            <h3 className="line-clamp-2 text-sm font-medium leading-5">{product.name}</h3>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {product.brand ? (
+                <Badge variant="outline" className="rounded-full text-[10px]">
+                  {product.brand}
+                </Badge>
+              ) : null}
+              {product.unitSize ? (
+                <span className="text-[11px] text-muted-foreground">
+                  {product.unitLabel ?? ''} {product.unitSize}
                 </span>
+              ) : null}
+            </div>
+
+            {product.lowestPrice !== null ? (
+              <div className="pt-1">
+                <p className="text-base font-bold text-primary">
+                  {formatPrice(Number(product.lowestPrice))}
+                </p>
                 {product.supermarketName ? (
-                  <p className="text-sm text-muted-foreground">Best price at {product.supermarketName}</p>
+                  <p className="text-xs text-muted-foreground">{product.supermarketName}</p>
                 ) : null}
               </div>
             ) : (
-              <span className="text-sm text-muted-foreground">No price data available yet</span>
+              <p className="pt-1 text-xs text-muted-foreground">No price data available yet</p>
             )}
-          </div>
-
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>Open product details</span>
-            <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
           </div>
         </CardContent>
       </Card>

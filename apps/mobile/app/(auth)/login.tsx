@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   Alert,
 } from 'react-native';
+
 import { Link } from 'expo-router';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
@@ -15,6 +17,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/contexts/auth-context';
 import { useTheme, typography, spacing, colors } from '@/lib/theme';
 import { Button, Input } from '@/components/ui';
+
+const logo = require('@/assets/valuetrack.jpg');
 
 const loginSchema = z.object({
   email: z.string().min(1, 'Email is required').email('Please enter a valid email'),
@@ -55,7 +59,7 @@ export default function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <Text style={[typography.h1, { color: theme.colors.primary }]}>ValueTrack</Text>
+          <Image source={logo} style={styles.logo} resizeMode="contain" />
           <Text
             style={[typography.body, { color: theme.colors.textSecondary, marginTop: spacing.sm }]}
           >
@@ -154,6 +158,11 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     marginBottom: spacing['4xl'],
+  },
+  logo: {
+    width: 240,
+    height: 72,
+    marginBottom: spacing.sm,
   },
   form: {},
   footer: {

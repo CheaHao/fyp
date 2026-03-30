@@ -5,26 +5,19 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Modal,
-  Pressable,
-  KeyboardAvoidingView,
-  Platform,
   Alert,
   TouchableOpacity,
   Image,
-  TextInput,
   type ImageSourcePropType,
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import {
-  Check,
   ChevronDown,
   ChevronUp,
   MapPin,
   Package,
   Store,
-  X,
   DollarSign,
   Navigation,
   Trophy,
@@ -33,10 +26,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart, useCartComparison, useDeleteCart } from '@/hooks/use-carts';
 import { useProductsByIds } from '@/hooks/use-products';
 import { useCreateSpending } from '@/hooks/use-spending';
-import { Card, Button, EmptyState, PriceText } from '@/components/ui';
+import { Button, EmptyState, PriceText } from '@/components/ui';
 import { API_BASE_URL } from '@/lib/constants';
-import { formatDistanceKm, formatPrice } from '@/lib/utils';
-import { useTheme, typography, spacing, radius, shadows } from '@/lib/theme';
+import { formatDistanceKm } from '@/lib/utils';
+import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import type { ComparisonOption, ComparisonAssignment, CreateSpendingInput } from '@/types';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -48,6 +41,10 @@ function normalizeRouteParam(value: string | string[] | undefined) {
 
 function roundMoney(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function formatMoney(value: number) {
+  return `RM ${value.toFixed(2)}`;
 }
 
 function resolveImageUri(value: string | null | undefined) {
@@ -124,14 +121,6 @@ const LABEL_DISPLAY: Record<string, { title: string; subtitle: string }> = {
   },
 };
 
-type DraftItem = {
-  productId: string;
-  productName: string;
-  imageUrl: string | null;
-  quantity: string;
-  totalPrice: string;
-};
-
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export default function CartCompareScreen() {
@@ -193,10 +182,6 @@ export default function CartCompareScreen() {
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const [expandedStores, setExpandedStores] = useState<Set<string>>(new Set());
 
-  // Record spending modal
-  const [recordModalVisible, setRecordModalVisible] = useState(false);
-  const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
-
   // Build the option cards to display
   const options = useMemo(() => {
     if (!compareData) return [];
@@ -229,63 +214,39 @@ export default function CartCompareScreen() {
 
   // ─── Record Spending ───────────────────────────────────────────────────────
 
-  const buildDraftItems = (option: ComparisonOption): DraftItem[] => {
-    return option.assignments.map((a) => {
-      const product = productMap?.get(a.productId);
-      return {
-        productId: a.productId,
-        productName: a.productName || product?.name || 'Product',
-        imageUrl: resolveImageUri(product?.imageUrl),
-        quantity: String(a.quantity),
-        totalPrice: String(a.lineTotal),
-      };
-    });
-  };
-
-  const openRecordModal = () => {
+  const handleDirectRecord = async () => {
     if (!selectedOption) {
       Alert.alert('Select an option', 'Choose an option before recording spending.');
       return;
     }
-    setDraftItems(buildDraftItems(selectedOption));
-    setRecordModalVisible(true);
-  };
 
-  const updateDraftItem = (index: number, field: 'quantity' | 'totalPrice', value: string) => {
-    setDraftItems((current) => {
-      const next = [...current];
-      next[index] = { ...next[index], [field]: value };
-      return next;
+    const items = selectedOption.assignments.map((a) => {
+      const product = productMap?.get(a.productId);
+      return {
+        productId: a.productId,
+        productName: a.productName || product?.name || 'Product',
+        quantity: a.quantity,
+        lineTotal: a.lineTotal,
+      };
     });
-  };
 
-  const draftTotal = useMemo(() => {
-    return draftItems.reduce((sum, item) => {
-      const quantity = Number.parseInt(item.quantity, 10);
-      const price = Number.parseFloat(item.totalPrice);
-      if (!Number.isFinite(quantity) || !Number.isFinite(price) || quantity <= 0 || price <= 0)
-        return sum;
-      return sum + price;
-    }, 0);
-  }, [draftItems]);
-
-  const handleRecordSpending = async () => {
-    if (!selectedOption) return;
-
-    const validItems = draftItems
+    const validItems = items
       .map((item) => {
-        const quantity = Number.parseInt(item.quantity, 10);
-        const price = Number.parseFloat(item.totalPrice);
-        if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price <= 0)
+        if (
+          !Number.isFinite(item.quantity) ||
+          item.quantity <= 0 ||
+          !Number.isFinite(item.lineTotal) ||
+          item.lineTotal <= 0
+        )
           return null;
-        const lineTotal = roundMoney(price);
-        const unitPrice = roundMoney(lineTotal / quantity);
-        return { productId: item.productId, quantity, unitPrice, lineTotal };
+        const lineTotal = roundMoney(item.lineTotal);
+        const unitPrice = roundMoney(lineTotal / item.quantity);
+        return { productId: item.productId, quantity: item.quantity, unitPrice, lineTotal };
       })
       .filter(Boolean) as CreateSpendingInput['items'];
 
     if (validItems.length === 0) {
-      Alert.alert('Missing item prices', 'Enter at least one product price before recording.');
+      Alert.alert('No valid items', 'No items with valid prices found in this option.');
       return;
     }
 
@@ -304,7 +265,6 @@ export default function CartCompareScreen() {
       try {
         await deleteCart.mutateAsync(id);
       } catch (error: any) {
-        setRecordModalVisible(false);
         Alert.alert(
           'Recorded, but cart kept',
           error?.message ?? 'The spending was saved, but the cart could not be removed.',
@@ -312,7 +272,6 @@ export default function CartCompareScreen() {
         );
         return;
       }
-      setRecordModalVisible(false);
       Alert.alert('Recorded', 'The spending was saved and the cart was removed.', [
         { text: 'OK', onPress: () => router.replace('/(tabs)') },
       ]);
@@ -326,13 +285,13 @@ export default function CartCompareScreen() {
   const getOptionIcon = (label: string) => {
     switch (label) {
       case 'cheapest':
-        return <DollarSign size={18} color="#fff" />;
+        return <DollarSign size={15} color="#fff" />;
       case 'nearest':
-        return <Navigation size={18} color="#fff" />;
+        return <Navigation size={15} color="#fff" />;
       case 'best_of_both':
-        return <Trophy size={18} color="#fff" />;
+        return <Trophy size={15} color="#fff" />;
       default:
-        return <Store size={18} color="#fff" />;
+        return <Store size={15} color="#fff" />;
     }
   };
 
@@ -351,12 +310,21 @@ export default function CartCompareScreen() {
 
   const renderOptionCard = (option: ComparisonOption) => {
     const isSelected = selectedLabel === option.label;
-    const display = LABEL_DISPLAY[option.label] ?? {
-      title: option.label,
-      subtitle: '',
-    };
+    const display = LABEL_DISPLAY[option.label] ?? { title: option.label, subtitle: '' };
     const color = getOptionColor(option.label);
     const storeGroups = groupAssignmentsByStore(option);
+    const distances = storeGroups.map((g) => g.distanceKm).filter((d): d is number => d != null);
+    const totalDistance = distances.length > 0 ? distances.reduce((a, b) => a + b, 0) : null;
+    const tradeoffText =
+      option.label === 'cheapest'
+        ? option.extraDistanceKm != null && option.extraDistanceKm > 0
+          ? `${formatDistanceKm(option.extraDistanceKm)} farther`
+          : 'No extra distance'
+        : option.label === 'nearest'
+          ? option.extraCostVsCheapest != null && option.extraCostVsCheapest > 0
+            ? `${formatMoney(option.extraCostVsCheapest)} more expensive`
+            : 'No extra cost'
+          : 'Cheapest and nearest store is the same';
 
     return (
       <TouchableOpacity
@@ -367,97 +335,70 @@ export default function CartCompareScreen() {
           styles.optionCard,
           {
             borderColor: isSelected ? color : theme.colors.borderLight,
-            backgroundColor: isSelected ? color + '06' : theme.colors.background,
+            backgroundColor: isSelected ? color + '08' : theme.colors.surface,
             borderWidth: isSelected ? 2 : 1,
           },
         ]}
       >
-        {/* Header */}
         <View style={styles.optionHeader}>
-          <View style={[styles.optionIconBadge, { backgroundColor: color }]}>
-            {getOptionIcon(option.label)}
+          <View style={styles.optionHeaderLeft}>
+            <View style={[styles.optionIconBadge, { backgroundColor: color }]}>
+              {getOptionIcon(option.label)}
+            </View>
+            <View style={styles.optionHeaderText}>
+              <Text
+                style={{
+                  fontSize: 18,
+                  fontWeight: '700',
+                  color: theme.colors.text,
+                  letterSpacing: -0.35,
+                }}
+              >
+                {display.title}
+              </Text>
+              <Text
+                style={[typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}
+              >
+                {display.subtitle}
+              </Text>
+            </View>
           </View>
-          <View style={styles.optionHeaderText}>
-            <Text
-              style={{
-                fontSize: 17,
-                fontWeight: '700',
-                color: theme.colors.text,
-                letterSpacing: -0.3,
-              }}
-            >
-              {display.title}
+
+          <View style={styles.optionPriceBlock}>
+            <Text style={[styles.optionPriceValue, { color }]}>
+              {formatMoney(option.totalCost)}
             </Text>
-            <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-              {display.subtitle}
-            </Text>
+            <View style={styles.optionDistanceBlock}>
+              <Text style={[styles.optionDistanceText, { color: theme.colors.textSecondary }]}>
+                Total Distance
+              </Text>
+              <Text style={[styles.optionDistanceValue, { color }]}>
+                {totalDistance != null ? formatDistanceKm(totalDistance) : 'unknown'}
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Stats row */}
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Text style={[typography.small, { color: theme.colors.textTertiary }]}>Total</Text>
-            <Text style={{ fontSize: 16, fontWeight: '700', color }}>
-              RM {option.totalCost.toFixed(2)}
-            </Text>
-          </View>
-          <View style={[styles.statDivider, { backgroundColor: theme.colors.borderLight }]} />
-          <View style={styles.statItem}>
-            <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
-              Avg. Distance
-            </Text>
-            <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-              {(() => {
-                const distances = storeGroups
-                  .map((g) => g.distanceKm)
-                  .filter((d): d is number => d != null);
-                if (distances.length === 0) return '—';
-                const avg = distances.reduce((a, b) => a + b, 0) / distances.length;
-                return formatDistanceKm(avg);
-              })()}
-            </Text>
-          </View>
-          <View style={[styles.statDivider, { backgroundColor: theme.colors.borderLight }]} />
-          <View style={styles.statItem}>
-            <Text style={[typography.small, { color: theme.colors.textTertiary }]}>Stores</Text>
-            <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-              {option.storeCount}
-            </Text>
-          </View>
+        <View
+          style={[
+            styles.optionTradeoffRow,
+            {
+              backgroundColor: isSelected ? color + '0E' : theme.colors.background,
+              borderColor: isSelected ? color + '24' : theme.colors.borderLight,
+            },
+          ]}
+        >
+          <Text style={[styles.optionTradeoffText, { color: theme.colors.textSecondary }]}>
+            {tradeoffText}
+          </Text>
         </View>
 
-        {/* Extra cost/distance badges */}
-        {option.extraCostVsCheapest != null && option.extraCostVsCheapest > 0 && (
-          <View
-            style={[
-              styles.extraBadge,
-              {
-                backgroundColor: theme.colors.warning + '10',
-                borderColor: theme.colors.warning + '20',
-              },
-            ]}
-          >
-            <Text style={[typography.small, { color: theme.colors.warning }]}>
-              +RM {option.extraCostVsCheapest.toFixed(2)} vs cheapest
-            </Text>
-          </View>
-        )}
-        {option.extraDistanceKm != null && option.extraDistanceKm > 0 && (
-          <View
-            style={[
-              styles.extraBadge,
-              { backgroundColor: '#6366F1' + '10', borderColor: '#6366F1' + '20' },
-            ]}
-          >
-            <Text style={[typography.small, { color: '#6366F1' }]}>
-              +{option.extraDistanceKm.toFixed(1)} km vs nearest
-            </Text>
-          </View>
-        )}
-
-        {/* Store accordions */}
-        <View style={{ gap: spacing.sm }}>
+        <View style={styles.optionFooterRow}>
+          <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+            {storeGroups.length === 1 ? 'Single-store checkout' : 'Multi-stop split available'}
+          </Text>
+        </View>
+        <View style={styles.optionStoresSection}>
           {storeGroups.map((group) => {
             const storeKey = `${option.label}-${group.supermarketId}`;
             const isOpen = expandedStores.has(storeKey);
@@ -465,14 +406,13 @@ export default function CartCompareScreen() {
 
             return (
               <View key={group.supermarketId}>
-                {/* Accordion header */}
                 <TouchableOpacity
                   activeOpacity={0.7}
                   onPress={() => toggleStore(storeKey)}
                   style={[
                     styles.storeAccordionHeader,
                     {
-                      backgroundColor: isOpen ? color + '08' : theme.colors.surface,
+                      backgroundColor: isOpen ? color + '08' : theme.colors.background,
                       borderColor: isOpen ? color + '20' : theme.colors.borderLight,
                     },
                   ]}
@@ -480,14 +420,22 @@ export default function CartCompareScreen() {
                   {storeImg ? (
                     <Image source={storeImg} style={styles.storeGroupImage} resizeMode="cover" />
                   ) : (
-                    <View style={[styles.storeGroupPlaceholder, { backgroundColor: color + '12' }]}>
+                    <View
+                      style={[
+                        styles.storeGroupPlaceholder,
+                        {
+                          backgroundColor: color + '12',
+                          borderColor: color + '18',
+                        },
+                      ]}
+                    >
                       <Store size={14} color={color} />
                     </View>
                   )}
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text
                       numberOfLines={1}
-                      style={{ fontSize: 15, fontWeight: '700', color: theme.colors.text }}
+                      style={{ fontSize: 15, fontWeight: '600', color: theme.colors.text }}
                     >
                       {group.storeName}
                     </Text>
@@ -498,8 +446,7 @@ export default function CartCompareScreen() {
                       </Text>
                       <Text style={{ color: theme.colors.textTertiary, fontSize: 10 }}>·</Text>
                       <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                        {group.assignments.length} item
-                        {group.assignments.length === 1 ? '' : 's'}
+                        {group.assignments.length} item{group.assignments.length === 1 ? '' : 's'}
                       </Text>
                     </View>
                   </View>
@@ -510,7 +457,6 @@ export default function CartCompareScreen() {
                   )}
                 </TouchableOpacity>
 
-                {/* Accordion body */}
                 {isOpen && (
                   <View style={styles.storeAccordionBody}>
                     {group.assignments.map((a) => {
@@ -518,7 +464,7 @@ export default function CartCompareScreen() {
                       const imageUrl = resolveImageUri(product?.imageUrl);
                       return (
                         <AssignmentRow
-                          key={a.productId}
+                          key={`${option.label}-${group.supermarketId}-${a.productId}`}
                           assignment={a}
                           imageUrl={imageUrl}
                           accentColor={color}
@@ -640,7 +586,7 @@ export default function CartCompareScreen() {
                 <Text
                   style={[typography.small, { color: theme.colors.textSecondary, marginTop: 2 }]}
                 >
-                  {selectedOption.storeCount} store{selectedOption.storeCount === 1 ? '' : 's'}
+                  {selectedOption.storeCount} stop{selectedOption.storeCount === 1 ? '' : 's'}
                   {' · '}
                   {selectedOption.assignments.length} item
                   {selectedOption.assignments.length === 1 ? '' : 's'}
@@ -659,192 +605,14 @@ export default function CartCompareScreen() {
 
           <Button
             title="Record Spending"
-            onPress={openRecordModal}
+            onPress={handleDirectRecord}
+            loading={createSpending.isPending || deleteCart.isPending}
             disabled={!selectedOption}
             fullWidth
             size="lg"
             style={styles.footerButton}
           />
         </View>
-
-        {/* Record Spending Modal */}
-        <Modal
-          visible={recordModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setRecordModalVisible(false)}
-        >
-          <View style={styles.modalBackdrop}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => setRecordModalVisible(false)}
-            />
-            <KeyboardAvoidingView
-              style={styles.modalShell}
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            >
-              <View
-                style={
-                  [
-                    styles.modalCard,
-                    {
-                      backgroundColor: theme.colors.background,
-                      borderColor: theme.colors.border,
-                      ...shadows.lg,
-                    },
-                  ] as any
-                }
-              >
-                <View style={[styles.modalHandle, { backgroundColor: theme.colors.border }]} />
-                <View style={styles.modalHeader}>
-                  <View style={styles.modalHeaderText}>
-                    <Text
-                      style={[
-                        typography.small,
-                        styles.modalEyebrow,
-                        { color: theme.colors.primary },
-                      ]}
-                    >
-                      Record spending
-                    </Text>
-                    <Text style={[typography.h3, { color: theme.colors.text, marginTop: 4 }]}>
-                      Review paid amounts
-                    </Text>
-                    <Text
-                      style={[
-                        typography.caption,
-                        { color: theme.colors.textSecondary, marginTop: 4, lineHeight: 18 },
-                      ]}
-                    >
-                      Edit only what changed, then save it to spending history.
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setRecordModalVisible(false)}
-                    style={[
-                      styles.modalCloseButton,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.borderLight,
-                      },
-                    ]}
-                  >
-                    <X size={16} color={theme.colors.textSecondary} />
-                  </TouchableOpacity>
-                </View>
-
-                <View
-                  style={[
-                    styles.modalSummaryCard,
-                    {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.borderLight,
-                    },
-                  ]}
-                >
-                  <View style={styles.modalSummaryTopRow}>
-                    <View
-                      style={[
-                        styles.modalSummaryIcon,
-                        { backgroundColor: theme.colors.primary + '12' },
-                      ]}
-                    >
-                      <Store size={16} color={theme.colors.primary} />
-                    </View>
-                    <View style={styles.modalSummaryText}>
-                      <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                        Stores
-                      </Text>
-                      <Text
-                        numberOfLines={2}
-                        style={[
-                          typography.bodySemibold,
-                          { color: theme.colors.text, marginTop: 2 },
-                        ]}
-                      >
-                        {selectedOption?.stores.map((s) => s.supermarketName).join(', ') ??
-                          'Selected stores'}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.modalSummaryMeta}>
-                    <View
-                      style={[
-                        styles.modalMetaPill,
-                        {
-                          backgroundColor: theme.colors.background,
-                          borderColor: theme.colors.borderLight,
-                        },
-                      ]}
-                    >
-                      <Package size={14} color={theme.colors.primary} />
-                      <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                        {draftItems.length} item{draftItems.length === 1 ? '' : 's'}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.modalMetaPill,
-                        {
-                          backgroundColor: theme.colors.background,
-                          borderColor: theme.colors.borderLight,
-                        },
-                      ]}
-                    >
-                      <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                        Estimated {formatPrice(selectedOption?.totalCost ?? 0)}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                <ScrollView
-                  contentContainerStyle={styles.modalScrollContent}
-                  showsVerticalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                >
-                  {draftItems.map((item, index) => (
-                    <DraftProductRow
-                      key={item.productId}
-                      productName={item.productName}
-                      imageUrl={item.imageUrl}
-                      quantity={item.quantity}
-                      totalPrice={item.totalPrice}
-                      onQuantityChange={(v) => updateDraftItem(index, 'quantity', v)}
-                      onTotalPriceChange={(v) => updateDraftItem(index, 'totalPrice', v)}
-                    />
-                  ))}
-                </ScrollView>
-
-                <View style={[styles.modalTotalRow, { borderTopColor: theme.colors.border }]}>
-                  <View style={styles.modalTotalText}>
-                    <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
-                      Total to save
-                    </Text>
-                    <Text
-                      style={[
-                        typography.small,
-                        { color: theme.colors.textSecondary, marginTop: 2 },
-                      ]}
-                    >
-                      Final amount that will be added to your spending history.
-                    </Text>
-                  </View>
-                  <PriceText amount={draftTotal} size="lg" />
-                </View>
-
-                <Button
-                  title="Record Spending"
-                  onPress={handleRecordSpending}
-                  loading={createSpending.isPending || deleteCart.isPending}
-                  fullWidth
-                  size="lg"
-                  style={styles.footerButton}
-                />
-              </View>
-            </KeyboardAvoidingView>
-          </View>
-        </Modal>
       </View>
     </>
   );
@@ -914,128 +682,6 @@ function AssignmentRow({
   );
 }
 
-function DraftProductRow({
-  productName,
-  imageUrl,
-  quantity,
-  totalPrice,
-  onQuantityChange,
-  onTotalPriceChange,
-}: {
-  productName: string;
-  imageUrl: string | null;
-  quantity: string;
-  totalPrice: string;
-  onQuantityChange: (value: string) => void;
-  onTotalPriceChange: (value: string) => void;
-}) {
-  const theme = useTheme();
-  const [imageFailed, setImageFailed] = useState(false);
-  const parsedTotal = Number.parseFloat(totalPrice);
-  const lineTotal = Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : 0;
-
-  return (
-    <Card
-      style={{
-        ...styles.draftCard,
-        borderColor: theme.colors.borderLight,
-        backgroundColor: theme.colors.background,
-      }}
-    >
-      <View style={styles.draftHeader}>
-        {imageUrl && !imageFailed ? (
-          <Image
-            source={{ uri: imageUrl }}
-            style={styles.draftImage}
-            resizeMode="cover"
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <View
-            style={[
-              styles.draftImage,
-              {
-                backgroundColor: theme.colors.primary + '12',
-                borderWidth: 1,
-                borderColor: theme.colors.primary + '18',
-                alignItems: 'center',
-                justifyContent: 'center',
-              },
-            ]}
-          >
-            <Package size={20} color={theme.colors.primary} />
-          </View>
-        )}
-        <View style={styles.draftTextBlock}>
-          <Text numberOfLines={3} style={[typography.captionMedium, { color: theme.colors.text }]}>
-            {productName}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.draftRow}>
-        <DraftField
-          label="Qty"
-          value={quantity}
-          onChangeText={onQuantityChange}
-          keyboardType="numeric"
-          placeholder="0"
-        />
-        <DraftField
-          label="Paid (RM)"
-          value={totalPrice}
-          onChangeText={onTotalPriceChange}
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-        />
-      </View>
-
-      {lineTotal > 0 ? (
-        <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-          Saving {formatPrice(lineTotal)} for this item
-        </Text>
-      ) : null}
-    </Card>
-  );
-}
-
-function DraftField({
-  label,
-  value,
-  onChangeText,
-  keyboardType,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  keyboardType?: 'numeric' | 'decimal-pad';
-  placeholder?: string;
-}) {
-  const theme = useTheme();
-
-  return (
-    <View style={styles.draftFieldWrap}>
-      <Text style={[styles.draftFieldLabel, { color: theme.colors.textSecondary }]}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        keyboardType={keyboardType}
-        placeholder={placeholder}
-        placeholderTextColor={theme.colors.textTertiary}
-        style={[
-          styles.draftFieldInput,
-          {
-            color: theme.colors.text,
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-          },
-        ]}
-      />
-    </View>
-  );
-}
-
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
@@ -1046,14 +692,23 @@ const styles = StyleSheet.create({
 
   // Option card
   optionCard: {
-    borderRadius: 20,
-    padding: spacing.lg,
+    borderRadius: 16,
+    padding: spacing.md,
+    overflow: 'hidden',
     gap: spacing.md,
   },
   optionHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  optionHeaderLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    minWidth: 0,
   },
   optionIconBadge: {
     width: 40,
@@ -1064,7 +719,54 @@ const styles = StyleSheet.create({
   },
   optionHeaderText: {
     flex: 1,
-    gap: 2,
+    gap: 4,
+    minWidth: 0,
+  },
+  optionPriceBlock: {
+    alignItems: 'flex-end',
+    flexShrink: 0,
+    paddingLeft: spacing.sm,
+  },
+  optionDistanceBlock: {
+    marginTop: 4,
+    alignItems: 'flex-end',
+  },
+  optionPriceValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.45,
+  },
+  optionDistanceText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+    textAlign: 'right',
+  },
+  optionDistanceValue: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '700',
+  },
+  optionTradeoffRow: {
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  optionTradeoffText: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '700',
+  },
+  optionFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  optionStoresSection: {
+    gap: spacing.sm,
   },
   statsRow: {
     flexDirection: 'row',
@@ -1079,13 +781,6 @@ const styles = StyleSheet.create({
   statDivider: {
     width: 1,
     height: 28,
-  },
-  extraBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: radius.full,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
   },
   storesRow: {
     gap: spacing.sm,
@@ -1260,119 +955,5 @@ const styles = StyleSheet.create({
   footerButton: {
     minHeight: 58,
     borderRadius: radius.xl,
-  },
-
-  // Modal
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'flex-end',
-  },
-  modalShell: { flex: 1, justifyContent: 'flex-end' },
-  modalCard: {
-    maxHeight: '92%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    padding: spacing.lg,
-  },
-  modalHandle: {
-    alignSelf: 'center',
-    width: 44,
-    height: 5,
-    borderRadius: radius.full,
-    marginBottom: spacing.md,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'flex-start',
-    marginBottom: spacing.sm,
-  },
-  modalEyebrow: { textTransform: 'uppercase', letterSpacing: 0.8 },
-  modalHeaderText: { flex: 1, minWidth: 0 },
-  modalCloseButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalSummaryCard: {
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: spacing.md,
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  modalSummaryTopRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'flex-start',
-  },
-  modalSummaryIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalSummaryText: { flex: 1, minWidth: 0 },
-  modalSummaryMeta: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  modalMetaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  modalScrollContent: { paddingBottom: spacing.sm },
-  modalTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: spacing.md,
-    marginBottom: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: spacing.md,
-  },
-  modalTotalText: { flex: 1 },
-
-  // Draft items
-  draftCard: {
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    gap: spacing.sm,
-    borderRadius: 18,
-  },
-  draftHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  draftImage: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    flexShrink: 0,
-    overflow: 'hidden',
-  },
-  draftTextBlock: { flex: 1, minWidth: 0, gap: spacing.xs },
-  draftRow: { flexDirection: 'row', gap: spacing.sm },
-  draftFieldWrap: { flex: 1, minWidth: 0, gap: 6 },
-  draftFieldLabel: { ...typography.small },
-  draftFieldInput: {
-    height: 42,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    ...typography.captionMedium,
   },
 });

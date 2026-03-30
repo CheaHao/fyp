@@ -1,15 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import {
-  Heart,
-  Lightbulb,
-  Package,
-  TrendingDown,
-  TrendingUp,
-} from 'lucide-react-native';
+import { Heart, Lightbulb, Package, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { Card, Badge } from '@/components/ui';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, resolveImageUri } from '@/lib/utils';
 import type { SaraBasketProduct } from '@/types';
 
 interface SaraProductCardProps {
@@ -38,6 +32,8 @@ function TrendBadge({ direction, pctChange }: { direction: string; pctChange: nu
 
 export function SaraProductCard({ product }: SaraProductCardProps) {
   const router = useRouter();
+  const [imgError, setImgError] = useState(false);
+  const resolvedUri = resolveImageUri(product.imageUrl);
 
   const handlePress = () => {
     router.push(`/product/${product.productId}`);
@@ -50,11 +46,12 @@ export function SaraProductCard({ product }: SaraProductCardProps) {
         <View className="flex-row gap-3">
           {/* Product image */}
           <View className="w-[72px] h-[72px] rounded-xl bg-gray-50 dark:bg-slate-800 items-center justify-center overflow-hidden">
-            {product.imageUrl ? (
+            {resolvedUri && !imgError ? (
               <Image
-                source={{ uri: product.imageUrl }}
+                source={{ uri: resolvedUri }}
                 className="w-[85%] h-[85%]"
                 resizeMode="contain"
+                onError={() => setImgError(true)}
               />
             ) : (
               <Package size={28} color="#9CA3AF" />

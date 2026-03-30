@@ -20,10 +20,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useStores, useSupermarkets } from '@/hooks/use-retailers';
 import { formatNumber } from '@/lib/utils';
 
-const StoreMap = dynamic(() => import('@/components/consumer/store-map').then((mod) => mod.StoreMap), {
-  ssr: false,
-  loading: () => <Skeleton className="h-[34rem] w-full rounded-[1.75rem]" />,
-});
+const StoreMap = dynamic(
+  () => import('@/components/consumer/store-map').then((mod) => mod.StoreMap),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-[34rem] w-full rounded-2xl" />,
+  },
+);
 
 export default function StoresPage() {
   const [supermarketId, setSupermarketId] = useState('all');
@@ -54,15 +57,23 @@ export default function StoresPage() {
     <div className="space-y-6">
       <ConsumerPageHeader
         badge="Store map"
-        title="Explore your retail network visually"
-        description="The store experience now feels more map-first and polished, while still letting you switch to a cleaner list when you want quick scanning."
+        title="Browse stores"
+        description="Switch between map and list views, then filter by supermarket when you want a narrower view."
         actions={
           <div className="flex items-center gap-2">
-            <Button variant={view === 'map' ? 'default' : 'outline'} size="lg" onClick={() => setView('map')}>
+            <Button
+              variant={view === 'map' ? 'default' : 'outline'}
+              size="lg"
+              onClick={() => setView('map')}
+            >
               <MapIcon className="size-4" />
               Map
             </Button>
-            <Button variant={view === 'list' ? 'default' : 'outline'} size="lg" onClick={() => setView('list')}>
+            <Button
+              variant={view === 'list' ? 'default' : 'outline'}
+              size="lg"
+              onClick={() => setView('list')}
+            >
               <List className="size-4" />
               List
             </Button>
@@ -92,25 +103,19 @@ export default function StoresPage() {
           },
         ]}
       >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-xl text-sm leading-6 text-muted-foreground">
-            Filter by supermarket to focus on one chain or keep everything visible for a broader
-            location sweep.
-          </div>
-          <Select value={supermarketId} onValueChange={setSupermarketId}>
-            <SelectTrigger className="w-full rounded-[1.2rem] border-white/70 bg-white/88 shadow-sm sm:w-72">
-              <SelectValue placeholder="All supermarkets" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All supermarkets</SelectItem>
-              {supermarkets.map((supermarket) => (
-                <SelectItem key={supermarket.supermarketId} value={supermarket.supermarketId}>
-                  {supermarket.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <Select value={supermarketId} onValueChange={setSupermarketId}>
+          <SelectTrigger className="w-full rounded-xl border-border bg-background shadow-none sm:w-72">
+            <SelectValue placeholder="All supermarkets" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All supermarkets</SelectItem>
+            {supermarkets.map((supermarket) => (
+              <SelectItem key={supermarket.supermarketId} value={supermarket.supermarketId}>
+                {supermarket.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </ConsumerPageHeader>
 
       <ConsumerSection
@@ -122,7 +127,7 @@ export default function StoresPage() {
         }
       >
         {isLoading ? (
-          <Skeleton className="h-[34rem] w-full rounded-[1.75rem]" />
+          <Skeleton className="h-[34rem] w-full rounded-2xl" />
         ) : view === 'map' ? (
           <div className="space-y-4">
             <StoreMap
@@ -132,7 +137,7 @@ export default function StoresPage() {
             />
 
             {selectedStore ? (
-              <Card className="rounded-[1.5rem] border-primary/20 bg-primary/6 shadow-sm">
+              <Card className="rounded-2xl border border-border bg-card shadow-sm">
                 <CardContent className="py-5">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 space-y-2">
@@ -166,9 +171,9 @@ export default function StoresPage() {
             ) : null}
           </div>
         ) : stores.length === 0 ? (
-          <div className="rounded-[1.75rem] border border-dashed border-primary/20 bg-primary/6 px-6 py-16 text-center">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-white/80 shadow-sm dark:bg-white/10">
-              <MapPin className="size-7 text-muted-foreground/70" />
+          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-muted">
+              <MapPin className="size-7 text-muted-foreground" />
             </div>
             <p className="mt-5 text-lg font-semibold">No stores found</p>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -179,7 +184,7 @@ export default function StoresPage() {
           <div className="space-y-3">
             {stores.map((store) => (
               <Link key={store.storeId} href={`/stores/${store.storeId}`}>
-                <Card className="rounded-[1.5rem] border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.6))] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/6">
+                <Card className="rounded-2xl border border-border bg-background shadow-sm transition-all hover:border-primary/25 hover:shadow-md">
                   <CardContent className="py-4">
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0 space-y-2">

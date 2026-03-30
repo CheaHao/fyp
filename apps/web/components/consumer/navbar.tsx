@@ -1,100 +1,68 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Bell, CalendarDays, Search } from 'lucide-react';
+import { Bell, Search, ShoppingBag } from 'lucide-react';
 
 import { UserMenu } from '@/components/consumer/user-menu';
-import { MobileNav } from '@/components/consumer/mobile-nav';
 import { Button } from '@/components/ui/button';
-
-import { consumerNavItems, isConsumerRouteActive } from './navigation';
-
-const routeTitles: Record<string, { title: string; subtitle: string }> = {
-  '/dashboard': { title: 'Overview', subtitle: 'Your smartest price moves for today' },
-  '/search': { title: 'Explore prices', subtitle: 'Search essentials and compare current deals' },
-  '/carts': { title: 'Shopping plans', subtitle: 'Organize baskets and compare total spend' },
-  '/spending': { title: 'Spending', subtitle: 'Track household spend and recurring costs' },
-  '/alerts': { title: 'Price alerts', subtitle: 'Watch products and react at the right moment' },
-  '/aid': { title: 'Aid guide', subtitle: 'Browse programs and budget-friendly recommendations' },
-  '/stores': { title: 'Store map', subtitle: 'Move between nearby stores, chains, and routes' },
-  '/notifications': { title: 'Notifications', subtitle: 'Recent activity from the products you watch' },
-  '/profile': { title: 'Profile', subtitle: 'Account details and workspace preferences' },
-};
-
-function getHeaderMeta(pathname: string) {
-  const directMatch = Object.entries(routeTitles).find(([route]) =>
-    pathname === route || pathname.startsWith(`${route}/`),
-  );
-
-  if (directMatch) {
-    return directMatch[1];
-  }
-
-  const navMatch = consumerNavItems.find((item) => isConsumerRouteActive(pathname, item.href));
-  if (navMatch) {
-    return { title: navMatch.label, subtitle: navMatch.description };
-  }
-
-  return { title: 'Consumer workspace', subtitle: 'Plan better shopping decisions in one place' };
-}
+import { useCarts } from '@/hooks/use-carts';
 
 export function ConsumerNavbar() {
-  const pathname = usePathname();
-  const headerMeta = getHeaderMeta(pathname);
-  const formattedDate = new Intl.DateTimeFormat('en-MY', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date());
+  const { data: cartsData } = useCarts({ limit: 100 });
+  const cartCount = cartsData?.total ?? 0;
 
   return (
-    <header className="sticky top-0 z-30">
-      <div className="rounded-[1.75rem] border border-white/70 bg-white/76 px-4 py-3 shadow-[0_18px_60px_-42px_rgba(15,23,42,0.45)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/48 sm:px-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="lg:hidden">
-              <MobileNav />
-            </div>
-            <Link href="/dashboard" className="flex items-center gap-3 lg:hidden">
-              <div className="flex size-10 items-center justify-center rounded-[1.15rem] bg-primary text-primary-foreground shadow-lg shadow-primary/20">
-                <span className="font-display text-lg font-semibold">V</span>
-              </div>
-              <div className="min-w-0">
-                <p className="font-display text-lg leading-none">ValueTrack</p>
-                <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                  Consumer view
-                </p>
-              </div>
-            </Link>
-            <div className="hidden min-w-0 lg:block">
-              <p className="text-xs uppercase tracking-[0.22em] text-muted-foreground">
-                {formattedDate}
-              </p>
-              <h2 className="font-display truncate text-2xl leading-tight">{headerMeta.title}</h2>
-              <p className="truncate text-sm text-muted-foreground">{headerMeta.subtitle}</p>
-            </div>
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+        <Link
+          href="/dashboard"
+          className="flex shrink-0 items-center gap-3 rounded-2xl border border-transparent px-1 py-1 transition-colors hover:border-border hover:bg-card"
+        >
+          <div className="flex size-11 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,hsl(var(--primary))_0%,color-mix(in_srgb,hsl(var(--primary))_72%,white)_100%)] text-sm font-bold text-primary-foreground shadow-sm">
+            VT
           </div>
+          <div className="min-w-0">
+            <p className="text-base font-semibold tracking-tight">ValueTrack</p>
+            <p className="hidden text-xs text-muted-foreground sm:block">
+              Smarter grocery planning for every basket
+            </p>
+          </div>
+        </Link>
 
-          <div className="ml-auto flex items-center gap-2">
-            <div className="hidden items-center gap-2 md:flex">
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/search">
-                  <Search className="size-3.5" />
-                  Quick search
-                </Link>
-              </Button>
-              <Button variant="outline" size="icon-sm" asChild>
-                <Link href="/notifications" aria-label="Notifications">
-                  <Bell className="size-4" />
-                </Link>
-              </Button>
-            </div>
-            <div className="hidden items-center gap-2 rounded-full border border-white/60 bg-white/80 px-3 py-2 text-xs text-muted-foreground dark:border-white/10 dark:bg-white/6 md:flex">
-              <CalendarDays className="size-3.5" />
-              Live consumer workspace
-            </div>
-            <UserMenu />
+        <Link
+          href="/search"
+          className="hidden min-w-0 flex-1 items-center gap-3 rounded-full border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-sm transition-all hover:border-primary/25 hover:bg-background hover:text-foreground lg:flex"
+        >
+          <Search className="size-4 shrink-0" />
+          <span className="truncate">Search products, categories, or grocery essentials</span>
+        </Link>
+
+        <div className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-border bg-card p-1.5 shadow-sm">
+          <Button variant="ghost" size="icon" asChild className="rounded-full">
+            <Link href="/search" aria-label="Search products">
+              <Search className="size-5" />
+            </Link>
+          </Button>
+
+          <Button variant="ghost" size="icon" asChild className="relative rounded-full">
+            <Link href="/carts" aria-label="Shopping plans">
+              <ShoppingBag className="size-5" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                  {cartCount > 9 ? '9+' : cartCount}
+                </span>
+              )}
+            </Link>
+          </Button>
+
+          <Button variant="ghost" size="icon" asChild className="rounded-full">
+            <Link href="/notifications" aria-label="Notifications">
+              <Bell className="size-5" />
+            </Link>
+          </Button>
+
+          <div className="pl-1">
+            <UserMenu variant="navbar" />
           </div>
         </div>
       </div>

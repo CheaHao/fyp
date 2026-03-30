@@ -53,7 +53,7 @@ export function SearchFilters({ filters, onChange, onReset }: SearchFiltersProps
             onChange({ categoryId: value === 'all' ? undefined : (value ?? undefined) })
           }
         >
-          <SelectTrigger className="h-11 w-full rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8">
+          <SelectTrigger className="h-11 w-full rounded-xl border-border bg-background shadow-none">
             <SelectValue placeholder="All categories">
               {filters.categoryId
                 ? (categories.find((category) => category.categoryId === filters.categoryId)
@@ -82,7 +82,7 @@ export function SearchFilters({ filters, onChange, onReset }: SearchFiltersProps
             onChange({ supermarketId: value === 'all' ? undefined : (value ?? undefined) })
           }
         >
-          <SelectTrigger className="h-11 w-full rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8">
+          <SelectTrigger className="h-11 w-full rounded-xl border-border bg-background shadow-none">
             <SelectValue placeholder="All supermarkets">
               {filters.supermarketId
                 ? (supermarkets.find(
@@ -112,7 +112,7 @@ export function SearchFilters({ filters, onChange, onReset }: SearchFiltersProps
             onChange({ aidProgramId: value === 'all' ? undefined : (value ?? undefined) })
           }
         >
-          <SelectTrigger className="h-11 w-full rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8">
+          <SelectTrigger className="h-11 w-full rounded-xl border-border bg-background shadow-none">
             <SelectValue placeholder="All programs">
               {filters.aidProgramId
                 ? (aidPrograms.find((program) => program.aidProgramId === filters.aidProgramId)
@@ -145,7 +145,7 @@ export function SearchFilters({ filters, onChange, onReset }: SearchFiltersProps
             onChange={(event) =>
               onChange({ minPrice: event.target.value ? Number(event.target.value) : undefined })
             }
-            className="h-11 rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8"
+            className="h-11 rounded-xl border-border bg-background shadow-none"
           />
           <span className="text-xs text-muted-foreground">to</span>
           <Input
@@ -157,7 +157,7 @@ export function SearchFilters({ filters, onChange, onReset }: SearchFiltersProps
             onChange={(event) =>
               onChange({ maxPrice: event.target.value ? Number(event.target.value) : undefined })
             }
-            className="h-11 rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8"
+            className="h-11 rounded-xl border-border bg-background shadow-none"
           />
         </div>
       </div>
@@ -172,7 +172,7 @@ export function SearchFilters({ filters, onChange, onReset }: SearchFiltersProps
             onChange({ sort: value === 'relevance' ? undefined : (value ?? undefined) })
           }
         >
-          <SelectTrigger className="h-11 w-full rounded-[1rem] border-white/70 bg-white/88 shadow-sm dark:border-white/10 dark:bg-white/8">
+          <SelectTrigger className="h-11 w-full rounded-xl border-border bg-background shadow-none">
             <SelectValue placeholder="Relevance">
               {
                 {
