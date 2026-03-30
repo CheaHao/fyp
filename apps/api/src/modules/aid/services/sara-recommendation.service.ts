@@ -472,7 +472,7 @@ export class SaraRecommendationService {
 
     const dietaryFilter =
       dietaryTags.length > 0
-        ? `AND p.dietary_tags @> ARRAY[${dietaryTags.map((t) => `'${t}'`).join(',')}]::text[]`
+        ? `AND (p.dietary_tags @> ARRAY[${dietaryTags.map((t) => `'${t}'`).join(',')}]::text[] OR p.dietary_tags = '{}'::text[])`
         : '';
 
     const supermarketFilter =
