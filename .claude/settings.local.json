@@ -6,7 +6,9 @@
       "Bash(grep -n \"ComparisonCard\\\\|StoreGroup\\\\|renderOption\\\\|OptionCard\" /d/dev/valuetrack/apps/mobile/app/cart/compare/[id].tsx)",
       "Bash(grep -n \"function getOptionIcon\\\\|function getOptionColor\" /d/dev/valuetrack/apps/mobile/app/cart/compare/[id].tsx)",
       "Bash(grep -n \"getOptionIcon\\\\|getOptionColor\" /d/dev/valuetrack/apps/mobile/app/cart/compare/[id].tsx)",
-      "Bash(find /d/dev/valuetrack/packages -type f -name *.ts)"
+      "Bash(find /d/dev/valuetrack/packages -type f -name *.ts)",
+      "Bash(grep -E \"\\\\.\\(ts|tsx|js|jsx\\)$\")",
+      "Bash(npx tsc:*)"
     ]
   }
 }

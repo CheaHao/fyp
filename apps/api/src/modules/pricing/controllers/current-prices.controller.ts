@@ -12,7 +12,9 @@ import {
   HttpStatus,
   UseGuards,
   UseInterceptors,
+  Req,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { CurrentPricesService } from '../services';
 import { CreateCurrentPriceDto, UpdateCurrentPriceDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -73,7 +75,9 @@ export class CurrentPricesController {
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'delete_current_price', entityType: 'current_price', entityIdParam: 'id' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
+    const entity = await this.currentPricesService.findById(id);
+    (req as any).auditOldValue = entity;
     await this.currentPricesService.delete(id);
   }
 }

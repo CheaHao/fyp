@@ -5,8 +5,8 @@ import './globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { AuthProvider } from '@/components/providers/auth-provider';
+import { AppToaster } from '@/components/providers/app-toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { Toaster } from '@/components/ui/sonner';
 
 const manrope = Manrope({
   variable: '--font-manrope',
@@ -35,7 +35,7 @@ export default function RootLayout({
           <QueryProvider>
             <AuthProvider>
               <TooltipProvider>{children}</TooltipProvider>
-              <Toaster position="bottom-right" />
+              <AppToaster />
             </AuthProvider>
           </QueryProvider>
         </ThemeProvider>

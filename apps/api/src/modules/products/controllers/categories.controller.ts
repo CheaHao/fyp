@@ -7,6 +7,7 @@ import {
   Param,
   Body,
   Query,
+  Req,
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
@@ -14,7 +15,7 @@ import {
   UseInterceptors,
   Res,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { CategoriesService } from '../services';
 import { CreateCategoryDto, UpdateCategoryDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -59,7 +60,13 @@ export class CategoriesController {
   @Patch(':id')
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'update_category', entityType: 'category', entityIdParam: 'id' })
-  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCategoryDto) {
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCategoryDto,
+    @Req() req: Request,
+  ) {
+    const entity = await this.categoriesService.findById(id);
+    (req as any).auditOldValue = entity;
     return this.categoriesService.update(id, dto);
   }
 
@@ -69,8 +76,12 @@ export class CategoriesController {
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: { userId: string; role: string },
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    const category = await this.categoriesService.findById(id);
+    (req as any).auditOldValue = category;
+
     if (hasMinRole(user.role, UserRole.MANAGER)) {
       await this.categoriesService.delete(id);
       res.status(HttpStatus.NO_CONTENT);
@@ -81,11 +92,13 @@ export class CategoriesController {
       requestedBy: user.userId,
       entityType: 'category',
       entityId: id,
+      payload: { entityName: category.categoryName },
     });
     res.status(HttpStatus.ACCEPTED);
     return {
       message: 'Approval request created. A manager will review your request.',
       requestId: request.requestId,
+      entityName: category.categoryName,
     };
   }
 }

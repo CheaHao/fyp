@@ -102,7 +102,7 @@ describe('ProductsController', () => {
 
       const result = await controller.update(mockProductResponse.productId, {
         brand: 'NewBrand',
-      });
+      }, {} as any);
       expect(result.brand).toBe('NewBrand');
     });
   });
@@ -115,6 +115,7 @@ describe('ProductsController', () => {
       await controller.remove(
         mockProductResponse.productId,
         { userId: '1', role: 'admin' },
+        {} as any,
         mockRes,
       );
       expect(service.delete).toHaveBeenCalledWith(mockProductResponse.productId);

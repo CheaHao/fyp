@@ -107,7 +107,7 @@ describe('CurrentPricesController', () => {
     it('should delete a current price', async () => {
       service.delete.mockResolvedValue(undefined);
 
-      await controller.remove(mockResponse.currentPriceId);
+      await controller.remove(mockResponse.currentPriceId, {} as any);
       expect(service.delete).toHaveBeenCalledWith(mockResponse.currentPriceId);
     });
   });

@@ -107,7 +107,7 @@ describe('ProductListingsController', () => {
     it('should delete a listing', async () => {
       service.delete.mockResolvedValue(undefined);
 
-      await expect(controller.remove(mockResponse.productListingId)).resolves.toBeUndefined();
+      await expect(controller.remove(mockResponse.productListingId, {} as any)).resolves.toBeUndefined();
     });
   });
 });

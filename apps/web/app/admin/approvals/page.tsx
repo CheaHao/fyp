@@ -28,6 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useApprovals, useApproval, useReviewApproval } from '@/hooks/use-approvals';
 import { useAuth } from '@/components/providers/auth-provider';
+import { formatLabel, extractNameFromValue } from '@/lib/utils';
 import type { ApprovalRequest } from '@/types';
 
 export default function ApprovalsPage() {
@@ -71,12 +72,20 @@ export default function ApprovalsPage() {
     {
       accessorKey: 'requestType',
       header: 'Type',
-      cell: ({ row }) => <span className="font-mono text-xs">{row.original.requestType}</span>,
+      cell: ({ row }) => <span className="text-xs">{formatLabel(row.original.requestType)}</span>,
     },
     {
       accessorKey: 'entityType',
       header: 'Entity',
-      cell: ({ row }) => <span className="text-sm">{row.original.entityType}</span>,
+      cell: ({ row }) => {
+        const name = extractNameFromValue(row.original.payload);
+        return (
+          <span className="text-sm">
+            {formatLabel(row.original.entityType)}
+            {name ? `: ${name}` : ''}
+          </span>
+        );
+      },
     },
     {
       accessorKey: 'status',
@@ -175,16 +184,15 @@ export default function ApprovalsPage() {
             <SelectTrigger>
               <SelectValue placeholder="Filter by status" />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="approved">Approved</SelectItem>
-              <SelectItem value="rejected">Rejected</SelectItem>
-              <SelectItem value="executed">Executed</SelectItem>
-            </SelectContent>
-          </Select>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="approved">Approved</SelectItem>
+                <SelectItem value="rejected">Rejected</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-      </div>
 
       <DataTable
         columns={columns}
@@ -211,14 +219,27 @@ export default function ApprovalsPage() {
             <div className="space-y-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Type</span>
-                <span className="font-mono">{selectedRequest.requestType}</span>
+                <span>{formatLabel(selectedRequest.requestType)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Entity</span>
                 <span>
-                  {selectedRequest.entityType}{' '}
-                  {selectedRequest.entityId ? `(${selectedRequest.entityId.slice(0, 8)}...)` : ''}
+                  {formatLabel(selectedRequest.entityType)}
+                  {(() => {
+                    const name = extractNameFromValue(selectedRequest.payload);
+                    return name ? `: ${name}` : '';
+                  })()}
                 </span>
+              </div>
+              {selectedRequest.entityId && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Entity ID</span>
+                  <span className="font-mono text-xs">{selectedRequest.entityId}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Requested By</span>
+                <span>{selectedRequest.requesterEmail ?? selectedRequest.requestedBy}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Status</span>

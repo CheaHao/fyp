@@ -1,7 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq, desc, and, sql, SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
-import { approvalRequests } from '@database/schema';
+import { approvalRequests, users } from '@database/schema';
+
+const joinedSelect = {
+  requestId: approvalRequests.requestId,
+  requestType: approvalRequests.requestType,
+  status: approvalRequests.status,
+  requestedBy: approvalRequests.requestedBy,
+  reviewedBy: approvalRequests.reviewedBy,
+  entityType: approvalRequests.entityType,
+  entityId: approvalRequests.entityId,
+  payload: approvalRequests.payload,
+  reviewNote: approvalRequests.reviewNote,
+  requestedAt: approvalRequests.requestedAt,
+  reviewedAt: approvalRequests.reviewedAt,
+  executedAt: approvalRequests.executedAt,
+} as const;
 
 @Injectable()
 export class ApprovalsRepository {
@@ -28,9 +44,17 @@ export class ApprovalsRepository {
   }
 
   async findById(requestId: string) {
+    const requester = alias(users, 'requester');
+    const reviewer = alias(users, 'reviewer');
     const [row] = await this.db
-      .select()
+      .select({
+        ...joinedSelect,
+        requesterEmail: requester.email,
+        reviewerEmail: reviewer.email,
+      })
       .from(approvalRequests)
+      .leftJoin(requester, eq(approvalRequests.requestedBy, requester.userId))
+      .leftJoin(reviewer, eq(approvalRequests.reviewedBy, reviewer.userId))
       .where(eq(approvalRequests.requestId, requestId))
       .limit(1);
     return row ?? null;
@@ -47,9 +71,18 @@ export class ApprovalsRepository {
     const where = conditions.length > 0 ? and(...conditions) : undefined;
     const offset = (opts.page - 1) * opts.limit;
 
+    const requester = alias(users, 'requester');
+    const reviewer = alias(users, 'reviewer');
+
     const data = await this.db
-      .select()
+      .select({
+        ...joinedSelect,
+        requesterEmail: requester.email,
+        reviewerEmail: reviewer.email,
+      })
       .from(approvalRequests)
+      .leftJoin(requester, eq(approvalRequests.requestedBy, requester.userId))
+      .leftJoin(reviewer, eq(approvalRequests.reviewedBy, reviewer.userId))
       .where(where)
       .orderBy(desc(approvalRequests.requestedAt))
       .limit(opts.limit)
@@ -79,6 +112,21 @@ export class ApprovalsRepository {
       })
       .where(and(eq(approvalRequests.requestId, requestId), eq(approvalRequests.status, 'pending')))
       .returning();
+    return row ?? null;
+  }
+
+  async findPendingByEntity(entityType: string, entityId: string) {
+    const [row] = await this.db
+      .select()
+      .from(approvalRequests)
+      .where(
+        and(
+          eq(approvalRequests.entityType, entityType),
+          eq(approvalRequests.entityId, entityId),
+          eq(approvalRequests.status, 'pending'),
+        ),
+      )
+      .limit(1);
     return row ?? null;
   }
 

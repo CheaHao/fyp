@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
+import { AuditService } from '@modules/audit/services';
 import { DiscoveredProductsController } from './discovered-products.controller';
 import { DiscoveredProductsRepository } from '../repositories';
 import { DiscoveredProductConversionService } from '../services';
@@ -39,6 +41,20 @@ describe('DiscoveredProductsController', () => {
       controllers: [DiscoveredProductsController],
       providers: [
         {
+          provide: AuditInterceptor,
+          useValue: {
+            intercept: jest.fn(),
+          },
+        },
+        {
+          provide: AuditService,
+          useValue: {
+            log: jest.fn(),
+            findAll: jest.fn(),
+            findById: jest.fn(),
+          },
+        },
+        {
           provide: DiscoveredProductsRepository,
           useValue: {
             findByStatus: jest.fn(),
@@ -71,14 +87,14 @@ describe('DiscoveredProductsController', () => {
 
   describe('findAll', () => {
     it('should return paginated discovered products with defaults', async () => {
-      repository.findByStatus.mockResolvedValue({
+      repository.findPaginated.mockResolvedValue({
         data: [mockDiscoveredProduct],
         total: 1,
       });
 
       const result = await controller.findAll({});
 
-      expect(repository.findByStatus).toHaveBeenCalledWith(DiscoveredProductStatus.PENDING, 1, 20);
+      expect(repository.findPaginated).toHaveBeenCalledWith(1, 20);
       expect(result.data).toHaveLength(1);
       expect(result.total).toBe(1);
       expect(result.page).toBe(1);
@@ -128,6 +144,7 @@ describe('DiscoveredProductsController', () => {
         status: 'approved',
         reviewedAt: new Date('2024-01-02'),
       };
+      repository.findById.mockResolvedValue(mockDiscoveredProduct);
       repository.updateStatus.mockResolvedValue(updated);
 
       const result = await controller.updateStatus('dp-1', {
@@ -150,6 +167,7 @@ describe('DiscoveredProductsController', () => {
     });
 
     it('should throw NotFoundException if product does not exist', async () => {
+      repository.findById.mockResolvedValue(undefined as never);
       repository.updateStatus.mockResolvedValue(undefined as never);
 
       await expect(

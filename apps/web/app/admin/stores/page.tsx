@@ -206,10 +206,13 @@ export default function StoresPage() {
                   description={
                     isManager
                       ? `This will permanently delete "${store.name}".`
-                      : `This will submit a request to delete "${store.name}" for manager approval.`
+                      : `This will submit a request to delete "${store.name}" for manager approval. This action is irreversible — once submitted, the request cannot be recalled. A manager will need to approve or reject it.`
                   }
                   confirmLabel={isManager ? 'Delete' : 'Submit Request'}
                   onConfirm={() => handleDelete(store.storeId)}
+                  pendingCheck={
+                    isManager ? undefined : { entityType: 'store', entityId: store.storeId }
+                  }
                 />
               </DropdownMenuContent>
             </DropdownMenu>

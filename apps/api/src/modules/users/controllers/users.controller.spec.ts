@@ -79,6 +79,7 @@ describe('UsersController', () => {
           email: 'new@example.com',
         },
         { userId: 'admin-id', role: 'admin' },
+        {} as any,
       );
       expect(result.email).toBe('new@example.com');
     });
@@ -88,7 +89,7 @@ describe('UsersController', () => {
     it('should delete user', async () => {
       service.delete.mockResolvedValue(undefined);
 
-      await expect(controller.remove(mockUserResponse.userId)).resolves.toBeUndefined();
+      await expect(controller.remove(mockUserResponse.userId, {} as any)).resolves.toBeUndefined();
       expect(service.delete).toHaveBeenCalledWith(mockUserResponse.userId);
     });
   });

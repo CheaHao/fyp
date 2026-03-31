@@ -11,6 +11,11 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   variant?: 'destructive' | 'default';
   onConfirm: () => void | Promise<void>;
+  /** When provided, checks for a pending approval before showing the confirm dialog. */
+  pendingCheck?: {
+    entityType: string;
+    entityId: string;
+  };
 }
 
 export function ConfirmDialog({
@@ -20,16 +25,42 @@ export function ConfirmDialog({
   confirmLabel = 'Delete',
   variant = 'destructive',
   onConfirm,
+  pendingCheck,
 }: ConfirmDialogProps) {
   const { openConfirm } = useConfirmDialog();
 
   const triggerElement = trigger as ReactElement<{ onClick?: (e: React.MouseEvent) => void }>;
 
   const triggerWithHandler = cloneElement(triggerElement, {
-    onClick: (e: React.MouseEvent) => {
+    onClick: async (e: React.MouseEvent) => {
       triggerElement.props.onClick?.(e);
       if (e.defaultPrevented) return;
       e.stopPropagation();
+
+      if (pendingCheck) {
+        try {
+          const { apiClient } = await import('@/lib/api-client');
+          const result = await apiClient.get<{ hasPending: boolean; requestId: string | null }>(
+            '/approvals/pending-check',
+            { params: { entityType: pendingCheck.entityType, entityId: pendingCheck.entityId } },
+          );
+          if (result.hasPending) {
+            openConfirm({
+              title: 'Delete Request Already Submitted',
+              description:
+                'A delete request for this item has already been submitted and is awaiting manager review. You cannot submit another request until the current one is resolved.',
+              confirmLabel: 'Close',
+              variant: 'default',
+              onConfirm: () => {},
+              infoOnly: true,
+            });
+            return;
+          }
+        } catch {
+          // If the check fails, proceed with the normal dialog
+        }
+      }
+
       openConfirm({
         title,
         description,

@@ -7,6 +7,7 @@ import {
   Param,
   Body,
   Query,
+  Req,
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
@@ -14,7 +15,7 @@ import {
   UseInterceptors,
   Res,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { SupermarketsService } from '../services';
 import { CreateSupermarketDto, UpdateSupermarketDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -59,7 +60,13 @@ export class SupermarketsController {
   @Patch(':id')
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'update_supermarket', entityType: 'supermarket', entityIdParam: 'id' })
-  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSupermarketDto) {
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateSupermarketDto,
+    @Req() req: Request,
+  ) {
+    const entity = await this.supermarketsService.findById(id);
+    (req as any).auditOldValue = entity;
     return this.supermarketsService.update(id, dto);
   }
 
@@ -69,8 +76,12 @@ export class SupermarketsController {
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: { userId: string; role: string },
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    const supermarket = await this.supermarketsService.findById(id);
+    (req as any).auditOldValue = supermarket;
+
     if (hasMinRole(user.role, UserRole.MANAGER)) {
       await this.supermarketsService.delete(id);
       res.status(HttpStatus.NO_CONTENT);
@@ -81,11 +92,13 @@ export class SupermarketsController {
       requestedBy: user.userId,
       entityType: 'supermarket',
       entityId: id,
+      payload: { entityName: supermarket.name },
     });
     res.status(HttpStatus.ACCEPTED);
     return {
       message: 'Approval request created. A manager will review your request.',
       requestId: request.requestId,
+      entityName: supermarket.name,
     };
   }
 }

@@ -90,7 +90,7 @@ describe('AidProgramsController', () => {
       const updated = { ...mockProgramResponse, name: 'eKasih' };
       service.update.mockResolvedValue(updated);
 
-      const result = await controller.update(programId, { name: 'eKasih' });
+      const result = await controller.update(programId, { name: 'eKasih' }, {} as any);
 
       expect(result.name).toBe('eKasih');
     });
@@ -100,7 +100,7 @@ describe('AidProgramsController', () => {
     it('should delete a program', async () => {
       service.delete.mockResolvedValue(undefined);
 
-      await expect(controller.remove(programId)).resolves.toBeUndefined();
+      await expect(controller.remove(programId, {} as any)).resolves.toBeUndefined();
       expect(service.delete).toHaveBeenCalledWith(programId);
     });
   });

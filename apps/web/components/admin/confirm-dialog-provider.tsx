@@ -20,6 +20,8 @@ type ConfirmDialogRequest = {
   confirmLabel: string;
   variant: ConfirmVariant;
   onConfirm: () => void | Promise<void>;
+  /** When true, only show a Close button (no confirm action). */
+  infoOnly?: boolean;
 };
 
 type ConfirmDialogContextValue = {
@@ -60,13 +62,19 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
             <AlertDialogDescription>{request?.description ?? ''}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleConfirm}
-              className={request?.variant === 'destructive' ? 'bg-destructive text-white hover:bg-destructive/90' : undefined}
-            >
-              {request?.confirmLabel ?? 'Confirm'}
-            </AlertDialogAction>
+            {request?.infoOnly ? (
+              <AlertDialogCancel>Close</AlertDialogCancel>
+            ) : (
+              <>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleConfirm}
+                  className={request?.variant === 'destructive' ? 'bg-destructive text-white hover:bg-destructive/90' : undefined}
+                >
+                  {request?.confirmLabel ?? 'Confirm'}
+                </AlertDialogAction>
+              </>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

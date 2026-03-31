@@ -1,59 +1,42 @@
-// ─── SCRAPING FLOW — STEP 7 (API Container) — REVIEW API ────────────────────
-//
-// REST controller for the discovered-products review queue.
-//
-// After adapters scrape products and the repository inserts them into the
-// discovered_products table (Step 6), admins use these endpoints to review,
-// approve, or dismiss each item before it becomes a canonical product listing.
-//
-// Endpoints:
-//   GET    /discovered-products               — paginated list filtered by status
-//   GET    /discovered-products/:id            — single product detail
-//   PUT    /discovered-products/:id            — update a discovered product
-//   DELETE /discovered-products/:id            — delete a discovered product
-//   PATCH  /discovered-products/:id/status     — approve / dismiss a product
-//   POST   /discovered-products/:id/convert    — convert to new canonical product
-//   POST   /discovered-products/:id/link       — link to existing canonical product
-//   POST   /discovered-products/bulk-convert   — batch convert multiple products
-//   POST   /discovered-products/bulk-link      — batch link multiple products
-//
-// All endpoints require admin role (JWT + RolesGuard).
-// ─────────────────────────────────────────────────────────────────────────────
-
 import {
+  Body,
   Controller,
+  Delete,
   Get,
+  NotFoundException,
+  Param,
+  Patch,
+  ParseUUIDPipe,
   Post,
   Put,
-  Delete,
-  Patch,
-  Param,
   Query,
-  Body,
+  Req,
   UseGuards,
-  NotFoundException,
-  ParseUUIDPipe,
+  UseInterceptors,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { STAFF_AND_ABOVE } from '@common/constants/permissions';
+import { Audited } from '@common/decorators/audited.decorator';
+import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
 import { DiscoveredProductsRepository } from '../repositories';
 import { DiscoveredProductConversionService } from '../services';
 import {
-  UpdateDiscoveredProductStatusDto,
-  UpdateDiscoveredProductDto,
-  DiscoveredProductQueryDto,
-  DiscoveredProductResponseDto,
-  ConvertDiscoveredProductDto,
-  LinkDiscoveredProductDto,
   BulkConvertDto,
   BulkLinkDto,
+  ConvertDiscoveredProductDto,
+  DiscoveredProductQueryDto,
+  DiscoveredProductResponseDto,
+  LinkDiscoveredProductDto,
+  UpdateDiscoveredProductDto,
+  UpdateDiscoveredProductStatusDto,
 } from '../dto';
-import { DiscoveredProductStatus } from '@valuetrack/shared-types';
 
 @Controller('discovered-products')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 @Roles(...STAFF_AND_ABOVE)
 export class DiscoveredProductsController {
   constructor(
@@ -61,14 +44,13 @@ export class DiscoveredProductsController {
     private readonly conversionService: DiscoveredProductConversionService,
   ) {}
 
-  /** List discovered products, defaulting to PENDING status for the review queue. */
+  /** List discovered products for the admin dashboard. */
   @Get()
   async findAll(@Query() query: DiscoveredProductQueryDto) {
     const status = query.status;
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    // If no status filter (or "all"), return all statuses
     const { data, total } = status
       ? await this.discoveredProductsRepository.findByStatus(status, page, limit)
       : await this.discoveredProductsRepository.findPaginated(page, limit);
@@ -83,12 +65,14 @@ export class DiscoveredProductsController {
 
   /** Bulk convert multiple discovered products into new canonical products. */
   @Post('bulk-convert')
+  @Audited({ action: 'bulk_convert_discovered_products', entityType: 'discovered_product' })
   async bulkConvert(@Body() dto: BulkConvertDto) {
     return this.conversionService.bulkConvert(dto.discoveredProductIds);
   }
 
   /** Bulk link multiple discovered products to existing canonical products. */
   @Post('bulk-link')
+  @Audited({ action: 'bulk_link_discovered_products', entityType: 'discovered_product' })
   async bulkLink(@Body() dto: BulkLinkDto) {
     return this.conversionService.bulkLink(dto.items);
   }
@@ -104,7 +88,24 @@ export class DiscoveredProductsController {
 
   /** Update a discovered product's editable fields. */
   @Put(':id')
-  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateDiscoveredProductDto) {
+  @Audited({
+    action: 'update_discovered_product',
+    entityType: 'discovered_product',
+    entityIdParam: 'id',
+  })
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateDiscoveredProductDto,
+    @Req() req?: Request,
+  ) {
+    const current = await this.discoveredProductsRepository.findById(id);
+    if (!current) {
+      throw new NotFoundException(`Discovered product ${id} not found`);
+    }
+    if (req) {
+      (req as any).auditOldValue = current;
+    }
+
     const updated = await this.discoveredProductsRepository.update(id, dto);
     if (!updated) {
       throw new NotFoundException(`Discovered product ${id} not found`);
@@ -114,7 +115,20 @@ export class DiscoveredProductsController {
 
   /** Delete a discovered product. */
   @Delete(':id')
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
+  @Audited({
+    action: 'delete_discovered_product',
+    entityType: 'discovered_product',
+    entityIdParam: 'id',
+  })
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Req() req?: Request) {
+    const current = await this.discoveredProductsRepository.findById(id);
+    if (!current) {
+      throw new NotFoundException(`Discovered product ${id} not found`);
+    }
+    if (req) {
+      (req as any).auditOldValue = current;
+    }
+
     const deleted = await this.discoveredProductsRepository.delete(id);
     if (!deleted) {
       throw new NotFoundException(`Discovered product ${id} not found`);
@@ -124,10 +138,24 @@ export class DiscoveredProductsController {
 
   /** Transition a discovered product to approved or dismissed. */
   @Patch(':id/status')
+  @Audited({
+    action: 'update_discovered_product_status',
+    entityType: 'discovered_product',
+    entityIdParam: 'id',
+  })
   async updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateDiscoveredProductStatusDto,
+    @Req() req?: Request,
   ) {
+    const current = await this.discoveredProductsRepository.findById(id);
+    if (!current) {
+      throw new NotFoundException(`Discovered product ${id} not found`);
+    }
+    if (req) {
+      (req as any).auditOldValue = current;
+    }
+
     const updated = await this.discoveredProductsRepository.updateStatus(id, dto.status);
     if (!updated) {
       throw new NotFoundException(`Discovered product ${id} not found`);
@@ -135,15 +163,49 @@ export class DiscoveredProductsController {
     return this.toResponseDto({ ...updated, matchCandidateName: null, matchCandidateBrand: null });
   }
 
-  /** Convert a discovered product into a new canonical product + listing. */
+  /** Convert a discovered product into a new canonical product and listing. */
   @Post(':id/convert')
-  async convert(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ConvertDiscoveredProductDto) {
+  @Audited({
+    action: 'convert_discovered_product',
+    entityType: 'discovered_product',
+    entityIdParam: 'id',
+  })
+  async convert(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConvertDiscoveredProductDto,
+    @Req() req?: Request,
+  ) {
+    const current = await this.discoveredProductsRepository.findById(id);
+    if (!current) {
+      throw new NotFoundException(`Discovered product ${id} not found`);
+    }
+    if (req) {
+      (req as any).auditOldValue = current;
+    }
+
     return this.conversionService.convert(id, dto);
   }
 
   /** Link a discovered product to an existing canonical product. */
   @Post(':id/link')
-  async link(@Param('id', ParseUUIDPipe) id: string, @Body() dto: LinkDiscoveredProductDto) {
+  @Audited({
+    action: 'link_discovered_product',
+    entityType: 'discovered_product',
+    entityIdParam: 'id',
+  })
+  async link(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: LinkDiscoveredProductDto,
+    @Req() req?: Request,
+  ) {
+    const current = await this.discoveredProductsRepository.findById(id);
+    if (!current) {
+      throw new NotFoundException(`Discovered product ${id} not found`);
+    }
+    if (req) {
+      (req as any).auditOldValue = current;
+    }
+
     return this.conversionService.link(id, dto.productId);
   }
 

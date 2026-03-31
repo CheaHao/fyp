@@ -11,7 +11,9 @@ import {
   HttpStatus,
   UseGuards,
   UseInterceptors,
+  Req,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { PriceHistoriesService } from '../services';
 import { CreatePriceHistoryDto, CreatePriceHistoryBatchDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -78,7 +80,9 @@ export class PriceHistoriesController {
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'delete_price_history', entityType: 'price_history', entityIdParam: 'id' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
+    const entity = await this.priceHistoriesService.findById(id);
+    (req as any).auditOldValue = entity;
     await this.priceHistoriesService.delete(id);
   }
 }

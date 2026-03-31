@@ -8,6 +8,8 @@ const keys = {
   lists: () => [...keys.all, 'list'] as const,
   list: (params: Record<string, unknown>) => [...keys.lists(), params] as const,
   detail: (id: string) => [...keys.all, 'detail', id] as const,
+  pendingCheck: (entityType: string, entityId: string) =>
+    [...keys.all, 'pending-check', entityType, entityId] as const,
 };
 
 export function useApprovals(params: { status?: string; page?: number; limit?: number } = {}) {
@@ -27,6 +29,19 @@ export function useApproval(id: string) {
     queryKey: keys.detail(id),
     queryFn: () => apiClient.get<ApprovalRequest>(`/approvals/${id}`),
     enabled: !!id,
+  });
+}
+
+export function usePendingApproval(entityType: string, entityId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.pendingCheck(entityType, entityId),
+    queryFn: () =>
+      apiClient.get<{ hasPending: boolean; requestId: string | null }>(
+        '/approvals/pending-check',
+        { params: { entityType, entityId } },
+      ),
+    enabled: enabled && !!entityType && !!entityId,
+    staleTime: STALE_TIME_LIST,
   });
 }
 

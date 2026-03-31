@@ -27,7 +27,7 @@ Enforce the following:
 | ----------------------------------------------------------------------- | -------- | ----- | ------- | ----- |
 | Mobile app (cart, alerts, spending, preferences)                        | Yes      | Yes   | Yes     | Yes   |
 | Read admin data (products, categories, retailers, pricing, jobs queues) | No       | Yes   | Yes     | Yes   |
-| Manage mappings & discovered products (approve/reject/convert/link)     | No       | Yes   | Yes     | Yes   |
+| Manage mappings & discovered products (CRUD, convert/link)              | No       | Yes   | Yes     | Yes   |
 | Manage aid product & supermarket eligibility                            | No       | Yes   | Yes     | Yes   |
 | Request ingestion trigger                                               | No       | Yes   | Yes     | Yes   |
 | Approve ingestion trigger                                               | No       | No    | Yes     | Yes   |
@@ -40,6 +40,8 @@ Enforce the following:
 #### Detailed permissions by endpoint
 
 **Legend**: `Direct` = executes immediately, `Request` = creates approval request, `-` = no access (403)
+
+`Direct*` for discovered products means immediate execution with audit logging and no approval request.
 
 | Endpoint                                          | Consumer | Staff   | Manager | Admin  |
 | ------------------------------------------------- | -------- | ------- | ------- | ------ |
@@ -83,7 +85,7 @@ Enforce the following:
 | POST /jobs/:id/stop                               | -        | -       | Direct  | Direct |
 | **Discovered Products / Imports**                 |          |         |         |        |
 | GET /discovered-products, GET /imports            | -        | Yes     | Yes     | Yes    |
-| POST / PATCH / DELETE /discovered-products        | -        | Direct  | Direct  | Direct |
+| POST / PATCH / DELETE /discovered-products        | -        | Direct* | Direct* | Direct* |
 | POST /imports (trigger import)                    | -        | Direct  | Direct  | Direct |
 | **Approvals**                                     |          |         |         |        |
 | GET /approvals (list / detail)                    | -        | Yes     | Yes     | Yes    |
@@ -301,7 +303,8 @@ Apply decorators per the permissions matrix above. Key controllers to update:
 
 - **4 roles**: consumer, staff, manager, admin -- with clear permission boundaries
 - **Admin bypasses approval**: Admin can execute sensitive actions directly (still audit-logged)
-- **Approval required for** (when staff/manager): all deletes, trigger ingestion, edit aid programs
+- **Approval required for** (when staff/manager): all deletes except discovered-products CRUD, trigger ingestion, edit aid programs
+- **Discovered products** are direct staff+ CRUD in the admin dashboard and are audit-logged; they do not create approval requests
 - **Audit covers all CRUD**: every create/update/delete across all entities, plus approvals, logins, and notification events
 - **Email via Resend**: extend existing email service (no new provider needed)
 - **Firebase Admin SDK**: new dependency for push notifications

@@ -130,7 +130,7 @@ describe('PriceHistoriesController', () => {
     it('should delete a price history record', async () => {
       service.delete.mockResolvedValue(undefined);
 
-      await controller.remove(mockResponse.priceHistoryId);
+      await controller.remove(mockResponse.priceHistoryId, {} as any);
       expect(service.delete).toHaveBeenCalledWith(mockResponse.priceHistoryId);
     });
   });

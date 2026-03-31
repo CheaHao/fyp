@@ -31,7 +31,9 @@ import {
   HttpStatus,
   UseGuards,
   UseInterceptors,
+  Req,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { AidProgramsService } from '../services';
 import { CreateAidProgramDto, UpdateAidProgramDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -70,7 +72,9 @@ export class AidProgramsController {
   @Patch(':id')
   @Roles(...MANAGER_AND_ABOVE)
   @Audited({ action: 'update_aid_program', entityType: 'aid_program', entityIdParam: 'id' })
-  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAidProgramDto) {
+  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAidProgramDto, @Req() req: Request) {
+    const entity = await this.programsService.findById(id);
+    (req as any).auditOldValue = entity;
     return this.programsService.update(id, dto);
   }
 
@@ -78,7 +82,9 @@ export class AidProgramsController {
   @Roles(...MANAGER_AND_ABOVE)
   @Audited({ action: 'delete_aid_program', entityType: 'aid_program', entityIdParam: 'id' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
+    const entity = await this.programsService.findById(id);
+    (req as any).auditOldValue = entity;
     await this.programsService.delete(id);
   }
 }

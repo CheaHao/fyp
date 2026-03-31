@@ -105,19 +105,36 @@ export class EmailService {
   /**
    * Notify manager(s) that a new approval request has been created.
    */
+  private formatLabel(value: string): string {
+    return value
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
   async sendApprovalRequestEmail(
     to: string | string[],
-    data: { requesterEmail: string; requestType: string; entityType: string; entityId?: string },
+    data: {
+      requesterEmail: string;
+      requestType: string;
+      entityType: string;
+      entityId?: string;
+      entityName?: string;
+    },
   ): Promise<void> {
     const recipients = Array.isArray(to) ? to : [to];
+    const actionLabel = this.formatLabel(data.requestType);
+    const entityLabel = this.formatLabel(data.entityType);
+    const entityDisplay = data.entityName
+      ? `${entityLabel}: "${data.entityName}"`
+      : `${entityLabel}${data.entityId ? ` (${data.entityId})` : ''}`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #333;">New Approval Request</h2>
         <p>A new approval request has been submitted and requires your review.</p>
         <table style="border-collapse: collapse; width: 100%; margin: 16px 0;">
           <tr><td style="padding: 8px; color: #666; font-weight: bold;">Requested by</td><td style="padding: 8px;">${data.requesterEmail}</td></tr>
-          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Action</td><td style="padding: 8px;">${data.requestType}</td></tr>
-          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Entity</td><td style="padding: 8px;">${data.entityType}${data.entityId ? ` (${data.entityId})` : ''}</td></tr>
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Action</td><td style="padding: 8px;">${actionLabel}</td></tr>
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Item</td><td style="padding: 8px;">${entityDisplay}</td></tr>
         </table>
         <p style="color: #666; font-size: 14px;">Please log in to the admin panel to review this request.</p>
       </div>
@@ -133,7 +150,7 @@ export class EmailService {
     const { error } = await this.resend!.emails.send({
       from: this.fromAddress,
       to: recipients,
-      subject: `ValueTrack — Approval Required: ${data.requestType}`,
+      subject: `ValueTrack — Approval Required: ${actionLabel}`,
       html,
     });
 
@@ -154,22 +171,33 @@ export class EmailService {
       reviewerEmail: string;
       requestType: string;
       entityType: string;
+      entityName?: string;
       status: 'approved' | 'rejected';
       reviewNote?: string;
     },
   ): Promise<void> {
     const statusColor = data.status === 'approved' ? '#16a34a' : '#dc2626';
     const statusLabel = data.status === 'approved' ? 'Approved' : 'Rejected';
+    const actionLabel = this.formatLabel(data.requestType);
+    const entityLabel = this.formatLabel(data.entityType);
+    const entityDisplay = data.entityName
+      ? `${entityLabel}: "${data.entityName}"`
+      : entityLabel;
+    const outcomeMessage =
+      data.status === 'approved'
+        ? `The requested action (<strong>${actionLabel}</strong>) will be executed.`
+        : `The requested action (<strong>${actionLabel}</strong>) has been declined. No changes were made.`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #333;">Approval Request ${statusLabel}</h2>
         <p>Your approval request has been <strong style="color: ${statusColor};">${statusLabel.toLowerCase()}</strong>.</p>
         <table style="border-collapse: collapse; width: 100%; margin: 16px 0;">
-          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Action</td><td style="padding: 8px;">${data.requestType}</td></tr>
-          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Entity</td><td style="padding: 8px;">${data.entityType}</td></tr>
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Action</td><td style="padding: 8px;">${actionLabel}</td></tr>
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Item</td><td style="padding: 8px;">${entityDisplay}</td></tr>
           <tr><td style="padding: 8px; color: #666; font-weight: bold;">Reviewed by</td><td style="padding: 8px;">${data.reviewerEmail}</td></tr>
           ${data.reviewNote ? `<tr><td style="padding: 8px; color: #666; font-weight: bold;">Note</td><td style="padding: 8px;">${data.reviewNote}</td></tr>` : ''}
         </table>
+        <p style="font-size: 14px;">${outcomeMessage}</p>
       </div>
     `;
 
@@ -183,7 +211,7 @@ export class EmailService {
     const { error } = await this.resend!.emails.send({
       from: this.fromAddress,
       to,
-      subject: `ValueTrack — Request ${statusLabel}: ${data.requestType}`,
+      subject: `ValueTrack — Request ${statusLabel}: ${actionLabel}`,
       html,
     });
 

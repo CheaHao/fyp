@@ -33,10 +33,9 @@ export class ApprovalsService {
       `Approval request created: ${request.requestId} (${data.requestType} on ${data.entityType}/${data.entityId ?? 'N/A'})`,
     );
 
-    // Fire-and-forget: notify managers/admins via email
-    this.notifyManagersOfNewRequest(data).catch((err) =>
-      this.logger.error(`Failed to send approval request emails: ${err.message}`),
-    );
+    // Notify managers/admins before returning so the request can't be lost
+    // if the process is recycled immediately after the response.
+    await this.notifyManagersOfNewRequest(data);
 
     return request;
   }
@@ -46,30 +45,92 @@ export class ApprovalsService {
     requestedBy: string;
     entityType: string;
     entityId?: string;
+    payload?: unknown;
   }) {
-    const [requester, managerEmails] = await Promise.all([
+    const [requester, managerEmails, managerIds] = await Promise.all([
       this.usersService.findById(data.requestedBy),
       this.usersService.findManagerAndAdminEmails(),
+      this.usersService.findManagerAndAdminUserIds(),
     ]);
 
-    if (managerEmails.length === 0) return;
+    const recipients = this.normalizeRecipients(managerEmails);
+    this.logger.log(
+      `Approval request recipients resolved for ${data.requestType} on ${data.entityType}: ${recipients.join(', ') || '(none)'}`,
+    );
+    if (recipients.length === 0) {
+      this.logger.warn(
+        `Skipping approval request email for ${data.requestType} on ${data.entityType} because no manager/admin recipients were found`,
+      );
+      return;
+    }
 
-    await Promise.all([
-      this.emailService.sendApprovalRequestEmail(managerEmails, {
-        requesterEmail: requester.email,
-        requestType: data.requestType,
-        entityType: data.entityType,
-        entityId: data.entityId,
-      }),
-      this.firebaseService.sendToUsers(
-        await this.usersService.findManagerAndAdminUserIds(),
+    const entityName =
+      data.payload && typeof data.payload === 'object' && 'entityName' in data.payload
+        ? (data.payload as { entityName: string }).entityName
+        : undefined;
+
+    const emailPayload = {
+      requesterEmail: requester.email,
+      requestType: data.requestType,
+      entityType: data.entityType,
+      entityId: data.entityId,
+      entityName,
+    };
+
+    await this.sendApprovalRequestEmails(recipients, emailPayload);
+    await this.sendApprovalRequestPush(managerIds, requester.email, data.requestType, data.entityType);
+  }
+
+  private normalizeRecipients(emails: string[]): string[] {
+    return [...new Set(emails.map((email) => email.trim()).filter((email) => email.length > 0))];
+  }
+
+  private async sendApprovalRequestEmails(
+    recipients: string[],
+    data: {
+      requesterEmail: string;
+      requestType: string;
+      entityType: string;
+      entityId?: string;
+      entityName?: string;
+    },
+  ): Promise<void> {
+    const results = await Promise.allSettled(
+      recipients.map((recipient) => this.emailService.sendApprovalRequestEmail(recipient, data)),
+    );
+
+    results.forEach((result, index) => {
+      if (result.status === 'rejected') {
+        const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
+        this.logger.error(`Failed to send approval request email to ${recipients[index]}: ${reason}`);
+      }
+    });
+  }
+
+  private async sendApprovalRequestPush(
+    managerIds: string[],
+    requesterEmail: string,
+    requestType: string,
+    entityType: string,
+  ): Promise<void> {
+    if (managerIds.length === 0) return;
+
+    try {
+      await this.firebaseService.sendToUsers(
+        managerIds,
         {
           title: 'New Approval Request',
-          body: `${requester.email} requested ${data.requestType} on ${data.entityType}`,
+          body: `${requesterEmail} requested ${requestType} on ${entityType}`,
         },
-        { type: 'approval_request', requestType: data.requestType },
-      ),
-    ]);
+        { type: 'approval_request', requestType },
+      );
+    } catch (err) {
+      this.logger.error(`Failed to send approval request push notification: ${(err as Error).message}`);
+    }
+  }
+
+  async findPendingByEntity(entityType: string, entityId: string) {
+    return this.approvalsRepo.findPendingByEntity(entityType, entityId);
   }
 
   async findAll(opts: { status?: string; page: number; limit: number }) {
@@ -149,7 +210,7 @@ export class ApprovalsService {
   private async notifyRequesterOfReview(
     requestedBy: string,
     reviewerId: string,
-    request: { requestType: string; entityType: string },
+    request: { requestType: string; entityType: string; payload: unknown },
     status: 'approved' | 'rejected',
     reviewNote?: string,
   ) {
@@ -159,12 +220,17 @@ export class ApprovalsService {
     ]);
 
     const statusLabel = status === 'approved' ? 'Approved' : 'Rejected';
+    const entityName =
+      request.payload && typeof request.payload === 'object' && 'entityName' in request.payload
+        ? (request.payload as { entityName: string }).entityName
+        : undefined;
 
     await Promise.all([
       this.emailService.sendApprovalReviewedEmail(requester.email, {
         reviewerEmail: reviewerUser.email,
         requestType: request.requestType,
         entityType: request.entityType,
+        entityName,
         status,
         reviewNote,
       }),

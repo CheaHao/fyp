@@ -12,7 +12,9 @@ import {
   HttpStatus,
   UseGuards,
   UseInterceptors,
+  Req,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { ProductListingsService } from '../services';
 import { CreateProductListingDto, UpdateProductListingDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -72,7 +74,9 @@ export class ProductListingsController {
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'delete_product_listing', entityType: 'product_listing', entityIdParam: 'id' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
+    const entity = await this.productListingsService.findById(id);
+    (req as any).auditOldValue = entity;
     await this.productListingsService.delete(id);
   }
 }

@@ -86,13 +86,6 @@ const statusMap: Record<string, StatusConfig> = {
   },
   consumer: { label: 'Consumer', variant: 'outline' },
 
-  // Approval statuses
-  executed: {
-    label: 'Executed',
-    variant: 'default',
-    className: 'bg-green-600 hover:bg-green-700 text-white border-transparent',
-  },
-
   // Sources
   scrape: {
     label: 'Scrape',

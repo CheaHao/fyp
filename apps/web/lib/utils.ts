@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import type { AuditLog } from '@/types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -23,4 +24,75 @@ export function formatDuration(ms: number): string {
 
 export function formatNumber(n: number): string {
   return n.toLocaleString('en-MY');
+}
+
+/**
+ * Convert snake_case identifiers (e.g. "delete_product") to human-readable labels ("Delete Product").
+ */
+export function formatLabel(value: string): string {
+  return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * Try to extract a human-readable name from an audit log value object.
+ * Looks for common name fields: name, categoryName, email, etc.
+ */
+export function extractNameFromValue(value: unknown): string | null {
+  if (!value || typeof value !== 'object') return null;
+  const obj = value as Record<string, unknown>;
+  for (const key of [
+    'name',
+    'entityName',
+    'categoryName',
+    'email',
+    'storeName',
+    'supermarketName',
+    'programName',
+    'title',
+    'retailerSku',
+  ]) {
+    if (typeof obj[key] === 'string' && obj[key]) return obj[key] as string;
+  }
+  return null;
+}
+
+/**
+ * Generate a concise human-readable description for an audit log entry,
+ * including entity name and, for approval reviews, the request outcome.
+ */
+export function describeAuditLog(log: AuditLog): string {
+  const { entityType, newValue, oldValue } = log;
+
+  // Approval requests: pull context from the stored approval object
+  if (entityType === 'approval_request') {
+    const appr = (newValue ?? oldValue) as Record<string, unknown> | null | undefined;
+    if (appr && typeof appr === 'object') {
+      const reqType = typeof appr.requestType === 'string' ? appr.requestType : undefined;
+      const reqEntityType = typeof appr.entityType === 'string' ? appr.entityType : undefined;
+      const payload =
+        appr.payload && typeof appr.payload === 'object'
+          ? (appr.payload as Record<string, unknown>)
+          : null;
+      const entityName =
+        payload && typeof payload.entityName === 'string' ? payload.entityName : undefined;
+      const status = typeof appr.status === 'string' ? appr.status : undefined;
+
+      const parts: string[] = [];
+      if (status) parts.push(formatLabel(status));
+      const subject = reqType
+        ? formatLabel(reqType)
+        : reqEntityType
+          ? formatLabel(reqEntityType)
+          : 'Approval';
+      parts.push(subject);
+      if (entityName) parts.push(`"${entityName}"`);
+      return parts.join(' — ');
+    }
+    return 'Approval Request';
+  }
+
+  // Every other entity: entity type label + resolved name
+  const name = extractNameFromValue(newValue) ?? extractNameFromValue(oldValue);
+  const entityLabel = formatLabel(entityType);
+  return name ? `${entityLabel}: ${name}` : entityLabel;
 }

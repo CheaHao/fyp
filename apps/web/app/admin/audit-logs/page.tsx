@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { useAuditLogs, useAuditLog } from '@/hooks/use-audit-logs';
+import { formatLabel, describeAuditLog } from '@/lib/utils';
 import type { AuditLog, AuditLogFilters } from '@/types';
 
 const ENTITY_TYPES = [
@@ -67,12 +68,12 @@ export default function AuditLogsPage() {
     {
       accessorKey: 'action',
       header: 'Action',
-      cell: ({ row }) => <span className="font-mono text-xs">{row.original.action}</span>,
+      cell: ({ row }) => <span className="text-xs">{formatLabel(row.original.action)}</span>,
     },
     {
       accessorKey: 'entityType',
-      header: 'Entity',
-      cell: ({ row }) => <span className="text-sm">{row.original.entityType}</span>,
+      header: 'Description',
+      cell: ({ row }) => <span className="text-sm">{describeAuditLog(row.original)}</span>,
     },
     {
       accessorKey: 'entityId',
@@ -133,7 +134,7 @@ export default function AuditLogsPage() {
               <SelectItem value="all">All entities</SelectItem>
               {ENTITY_TYPES.map((t) => (
                 <SelectItem key={t} value={t}>
-                  {t}
+                  {formatLabel(t)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -213,15 +214,22 @@ export default function AuditLogsPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Action</span>
-                <span className="font-mono">{selectedLog.action}</span>
+                <span>{formatLabel(selectedLog.action)}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="shrink-0 text-muted-foreground">Description</span>
+                <span className="text-right">{describeAuditLog(selectedLog)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Entity</span>
-                <span>
-                  {selectedLog.entityType}{' '}
-                  {selectedLog.entityId ? `(${selectedLog.entityId.slice(0, 8)}...)` : ''}
-                </span>
+                <span className="text-muted-foreground">Entity Type</span>
+                <span className="text-muted-foreground">{formatLabel(selectedLog.entityType)}</span>
               </div>
+              {selectedLog.entityId && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Entity ID</span>
+                  <span className="font-mono text-xs">{selectedLog.entityId}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">User</span>
                 <span>{selectedLog.userEmail ?? selectedLog.userId ?? '—'}</span>

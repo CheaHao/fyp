@@ -7,6 +7,7 @@ import {
   Param,
   Body,
   Query,
+  Req,
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
@@ -14,7 +15,7 @@ import {
   UseInterceptors,
   Res,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { ProductsService } from '../services';
 import { CreateProductDto, UpdateProductDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -68,7 +69,13 @@ export class ProductsController {
   @Patch(':id')
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'update_product', entityType: 'product', entityIdParam: 'id' })
-  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateProductDto) {
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateProductDto,
+    @Req() req: Request,
+  ) {
+    const entity = await this.productsService.findById(id);
+    (req as any).auditOldValue = entity;
     return this.productsService.update(id, dto);
   }
 
@@ -78,8 +85,12 @@ export class ProductsController {
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: { userId: string; role: string },
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    const product = await this.productsService.findById(id);
+    (req as any).auditOldValue = product;
+
     if (hasMinRole(user.role, UserRole.MANAGER)) {
       await this.productsService.delete(id);
       res.status(HttpStatus.NO_CONTENT);
@@ -90,11 +101,13 @@ export class ProductsController {
       requestedBy: user.userId,
       entityType: 'product',
       entityId: id,
+      payload: { entityName: product.name },
     });
     res.status(HttpStatus.ACCEPTED);
     return {
       message: 'Approval request created. A manager will review your request.',
       requestId: request.requestId,
+      entityName: product.name,
     };
   }
 }

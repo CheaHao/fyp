@@ -85,7 +85,7 @@ describe('CategoriesController', () => {
 
       const result = await controller.update(mockCategoryResponse.categoryId, {
         categoryName: 'Fresh Food',
-      });
+      }, {} as any);
       expect(result.categoryName).toBe('Fresh Food');
     });
   });
@@ -98,6 +98,7 @@ describe('CategoriesController', () => {
       await controller.remove(
         mockCategoryResponse.categoryId,
         { userId: '1', role: 'admin' },
+        {} as any,
         mockRes,
       );
       expect(service.delete).toHaveBeenCalledWith(mockCategoryResponse.categoryId);

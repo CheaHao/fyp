@@ -39,6 +39,16 @@ export class ApprovalsController {
     });
   }
 
+  @Get('pending-check')
+  @Roles(...STAFF_AND_ABOVE)
+  async checkPending(
+    @Query('entityType') entityType: string,
+    @Query('entityId') entityId: string,
+  ) {
+    const pending = await this.approvalsService.findPendingByEntity(entityType, entityId);
+    return { hasPending: !!pending, requestId: pending?.requestId ?? null };
+  }
+
   @Get(':id')
   @Roles(...STAFF_AND_ABOVE)
   async findOne(@Param('id', ParseUUIDPipe) id: string) {

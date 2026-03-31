@@ -25,7 +25,7 @@ export class AuditInterceptor implements NestInterceptor {
     const user = request.user as { userId: string; email?: string; role?: string } | undefined;
     const entityId = metadata.entityIdParam ? request.params?.[metadata.entityIdParam] : undefined;
 
-    // Capture the request body as newValue for create/update
+    // Capture the request body for create/update
     const requestBody = request.body ? { ...request.body } : undefined;
     // Strip password from audit logs
     if (requestBody?.password) {
@@ -35,6 +35,13 @@ export class AuditInterceptor implements NestInterceptor {
     return next.handle().pipe(
       tap({
         next: (responseData: Record<string, unknown> | undefined) => {
+          // Controllers can attach request.auditOldValue to snapshot the entity before deletion
+          const oldValue = request.auditOldValue ?? undefined;
+
+          // For create/update, the response typically contains the full entity
+          // For delete, newValue will be the request body (usually empty) or approval response
+          const newValue = responseData ?? requestBody;
+
           // Fire-and-forget audit log
           this.auditService
             .log({
@@ -47,12 +54,14 @@ export class AuditInterceptor implements NestInterceptor {
                 (responseData?.requestId as string) ??
                 (responseData?.userId as string) ??
                 undefined,
-              newValue: requestBody,
+              oldValue,
+              newValue,
               metadata: {
                 method: request.method,
                 path: request.url,
                 ip: request.ip,
                 userAgent: request.headers?.['user-agent'],
+                ...(requestBody && request.method !== 'DELETE' ? { requestBody } : {}),
               },
             })
             .catch((err) => {

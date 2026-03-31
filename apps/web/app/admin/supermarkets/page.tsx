@@ -165,10 +165,15 @@ export default function SupermarketsPage() {
                   description={
                     isManager
                       ? `This will permanently delete "${s.name}" and all associated stores/listings.`
-                      : `This will submit a request to delete "${s.name}" for manager approval.`
+                      : `This will submit a request to delete "${s.name}" for manager approval. This action is irreversible — once submitted, the request cannot be recalled. A manager will need to approve or reject it.`
                   }
                   confirmLabel={isManager ? 'Delete' : 'Submit Request'}
                   onConfirm={() => handleDelete(s.supermarketId)}
+                  pendingCheck={
+                    isManager
+                      ? undefined
+                      : { entityType: 'supermarket', entityId: s.supermarketId }
+                  }
                 />
               </DropdownMenuContent>
             </DropdownMenu>

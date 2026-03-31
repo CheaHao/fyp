@@ -94,7 +94,7 @@ describe('StoresController', () => {
       const updated = { ...mockResponse, name: 'Updated Store' };
       service.update.mockResolvedValue(updated as any);
 
-      const result = await controller.update(mockResponse.storeId, { name: 'Updated Store' });
+      const result = await controller.update(mockResponse.storeId, { name: 'Updated Store' }, {} as any);
       expect(result.name).toBe('Updated Store');
     });
   });
@@ -104,7 +104,7 @@ describe('StoresController', () => {
       service.delete.mockResolvedValue(undefined);
       const mockRes = { status: jest.fn().mockReturnThis() } as any;
 
-      await controller.remove(mockResponse.storeId, { userId: '1', role: 'admin' }, mockRes);
+      await controller.remove(mockResponse.storeId, { userId: '1', role: 'admin' }, {} as any, mockRes);
       expect(service.delete).toHaveBeenCalledWith(mockResponse.storeId);
     });
   });

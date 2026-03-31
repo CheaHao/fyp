@@ -12,7 +12,9 @@ import {
   HttpStatus,
   UseGuards,
   UseInterceptors,
+  Req,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { UsersService } from '../services';
 import { CreateUserDto, UpdateUserDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -56,7 +58,10 @@ export class UsersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUserDto,
     @CurrentUser() user: { userId: string; role: string },
+    @Req() req: Request,
   ) {
+    const entity = await this.usersService.findById(id);
+    (req as any).auditOldValue = entity;
     return this.usersService.update(id, dto, user);
   }
 
@@ -64,7 +69,9 @@ export class UsersController {
   @Roles(...ADMIN_ONLY)
   @Audited({ action: 'delete_user', entityType: 'user', entityIdParam: 'id' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
+    const entity = await this.usersService.findById(id);
+    (req as any).auditOldValue = entity;
     await this.usersService.delete(id);
   }
 }
