@@ -153,39 +153,45 @@ export class ProductSeedingService {
     batchId: string,
     observedAt: Date,
   ): Promise<{ productsCreated: number; listingsCreated: number; pricesInserted: number }> {
-    // Create products
-    const productValues = batch.map((p) => {
-      const name = p.name.trim();
+    let productsCreated = 0;
+    let listingsCreated = 0;
+    let pricesInserted = 0;
+
+    for (const scraped of batch) {
+      const name = scraped.name.trim();
       if (!name) {
-        throw new Error(`Encountered empty product name during baseline seeding for ${p.retailerSku}`);
+        throw new Error(`Encountered empty product name during baseline seeding for ${scraped.retailerSku}`);
       }
-      const categoryId = this.categoryHintMap.resolve(p.categoryHint);
-      const { unitLabel, unitSize } = parseUnit(name);
-      return {
-        name,
-        brand: p.brand ?? null,
-        categoryId,
-        unitLabel,
-        unitSize,
-      };
-    });
 
-    const createdProducts = await this.productsRepository.createBatch(productValues);
+      // Check for existing product by exact name + brand
+      const brand = scraped.brand ?? null;
+      let product = await this.productsRepository.findByNameAndBrand(name, brand);
 
-    // Create listings
-    const listingValues = createdProducts.map((product, idx) => ({
-      productId: product.productId,
-      supermarketId,
-      retailerSku: batch[idx].retailerSku,
-      sourceUrl: batch[idx].sourceUrl ?? null,
-    }));
+      if (!product) {
+        const categoryId = this.categoryHintMap.resolve(scraped.categoryHint);
+        const { unitLabel, unitSize } = parseUnit(name);
+        product = await this.productsRepository.create({
+          name,
+          brand,
+          categoryId,
+          unitLabel,
+          unitSize,
+        });
+        productsCreated++;
+      }
 
-    const createdListings = await this.productListingsRepository.createBatch(listingValues);
+      // Check for existing listing by retailer_sku + supermarket_id
+      const listing = await this.productListingsRepository.findOrCreateBySkuAndSupermarket({
+        productId: product.productId,
+        supermarketId,
+        retailerSku: scraped.retailerSku,
+        sourceUrl: scraped.sourceUrl ?? null,
+      });
 
-    // Insert current prices + price histories
-    for (let j = 0; j < createdListings.length; j++) {
-      const listing = createdListings[j];
-      const scraped = batch[j];
+      // Track whether the listing was newly created (no existing current price)
+      const isNewListing = !listing.createdAt || listing.createdAt >= observedAt;
+      if (isNewListing) listingsCreated++;
+
       const priceStr = String(scraped.price);
 
       await this.currentPricesRepository.upsert({
@@ -195,21 +201,25 @@ export class ProductSeedingService {
         observedAt,
       });
 
-      await this.priceHistoriesRepository.create({
-        productListingId: listing.productListingId,
-        price: priceStr,
-        currency: scraped.currency ?? 'MYR',
+      // Only insert price history if not already recorded today for this listing
+      const alreadyRecorded = await this.priceHistoriesRepository.existsForListingToday(
+        listing.productListingId,
         observedAt,
-        source: PriceSource.SCRAPE,
-        sourceBatchId: batchId,
-      });
+      );
+      if (!alreadyRecorded) {
+        await this.priceHistoriesRepository.create({
+          productListingId: listing.productListingId,
+          price: priceStr,
+          currency: scraped.currency ?? 'MYR',
+          observedAt,
+          source: PriceSource.SCRAPE,
+          sourceBatchId: batchId,
+        });
+        pricesInserted++;
+      }
     }
 
-    return {
-      productsCreated: createdProducts.length,
-      listingsCreated: createdListings.length,
-      pricesInserted: createdListings.length,
-    };
+    return { productsCreated, listingsCreated, pricesInserted };
   }
 
   /**
@@ -282,6 +292,16 @@ export class ProductSeedingService {
     batchId: string,
     observedAt: Date,
   ): Promise<'matched' | 'created' | 'discovered'> {
+    // Check if listing already exists for this SKU + supermarket (idempotency)
+    const existingListing = await this.productListingsRepository.findByRetailerSkuAndSupermarket(
+      scraped.retailerSku,
+      supermarketId,
+    );
+    if (existingListing) {
+      await this.insertPrice(existingListing.productListingId, scraped, batchId, observedAt);
+      return 'matched';
+    }
+
     // Fuzzy name+brand match
     const similarProducts = await this.productsRepository.findBySimilarNameAndBrand(
       scraped.name,
@@ -295,13 +315,9 @@ export class ProductSeedingService {
       // Check brand match (case-insensitive)
       const brandMatch = this.brandsMatch(scraped.brand, best.brand);
 
-      // pg_trgm returns sorted by similarity desc, so [0] is the best match.
-      // We'll compute the actual score to decide confidence level.
-      // Since findBySimilarName already filters > 0.3, we check if brand also matches
-      // for high-confidence auto-link.
       if (brandMatch) {
         // High confidence: auto-link to existing product
-        const listing = await this.productListingsRepository.create({
+        const listing = await this.productListingsRepository.findOrCreateBySkuAndSupermarket({
           productId: best.productId,
           supermarketId,
           retailerSku: scraped.retailerSku,
@@ -328,23 +344,27 @@ export class ProductSeedingService {
       }
     }
 
-    // No match: create new product + listing + price
-    const categoryId = this.categoryHintMap.resolve(scraped.categoryHint);
+    // No match: find or create product by exact name+brand, then listing
     const productName = scraped.name.trim();
     if (!productName) {
       throw new Error(`Cannot create product without a name for SKU ${scraped.retailerSku}`);
     }
-    const { unitLabel, unitSize } = parseUnit(productName);
+    const brand = scraped.brand ?? null;
 
-    const product = await this.productsRepository.create({
-      name: productName,
-      brand: scraped.brand ?? null,
-      categoryId,
-      unitLabel,
-      unitSize,
-    });
+    let product = await this.productsRepository.findByNameAndBrand(productName, brand);
+    if (!product) {
+      const categoryId = this.categoryHintMap.resolve(scraped.categoryHint);
+      const { unitLabel, unitSize } = parseUnit(productName);
+      product = await this.productsRepository.create({
+        name: productName,
+        brand,
+        categoryId,
+        unitLabel,
+        unitSize,
+      });
+    }
 
-    const listing = await this.productListingsRepository.create({
+    const listing = await this.productListingsRepository.findOrCreateBySkuAndSupermarket({
       productId: product.productId,
       supermarketId,
       retailerSku: scraped.retailerSku,
@@ -356,11 +376,28 @@ export class ProductSeedingService {
   }
 
   private brandsMatch(scrapedBrand: string | undefined, existingBrand: string | null): boolean {
+    const a = this.normalizeBrand(scrapedBrand);
+    const b = this.normalizeBrand(existingBrand);
     // If neither has a brand, treat as match (name similarity is enough)
-    if (!scrapedBrand && !existingBrand) return true;
+    if (!a && !b) return true;
     // If only one has a brand, not a match
-    if (!scrapedBrand || !existingBrand) return false;
-    return scrapedBrand.trim().toLowerCase() === existingBrand.trim().toLowerCase();
+    if (!a || !b) return false;
+    return a === b;
+  }
+
+  /**
+   * Normalize a brand value: trim, lowercase, and strip retailer/store names
+   * that were incorrectly stored as brands (e.g. from Shopify vendor field).
+   */
+  private normalizeBrand(brand: string | undefined | null): string | null {
+    if (!brand) return null;
+    const trimmed = brand.trim();
+    if (!trimmed) return null;
+    // Retailer/store names containing " | " are not real brands
+    if (trimmed.includes(' | ')) return null;
+    const lower = trimmed.toLowerCase();
+    if (lower.includes('jaya grocer') || lower.includes('trendcell')) return null;
+    return lower;
   }
 
   private async insertPrice(
@@ -378,13 +415,20 @@ export class ProductSeedingService {
       observedAt,
     });
 
-    await this.priceHistoriesRepository.create({
+    // Only insert price history if not already recorded today for this listing
+    const alreadyRecorded = await this.priceHistoriesRepository.existsForListingToday(
       productListingId,
-      price: priceStr,
-      currency: scraped.currency ?? 'MYR',
       observedAt,
-      source: PriceSource.SCRAPE,
-      sourceBatchId: batchId,
-    });
+    );
+    if (!alreadyRecorded) {
+      await this.priceHistoriesRepository.create({
+        productListingId,
+        price: priceStr,
+        currency: scraped.currency ?? 'MYR',
+        observedAt,
+        source: PriceSource.SCRAPE,
+        sourceBatchId: batchId,
+      });
+    }
   }
 }

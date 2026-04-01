@@ -131,6 +131,7 @@ export class JayaGrocerAdapter implements IRetailerAdapter {
    */
   private mapProduct(shopifyProduct: ShopifyProduct): ScrapedProduct[] {
     const results: ScrapedProduct[] = [];
+    const brand = this.extractBrand(shopifyProduct.vendor);
 
     for (const variant of shopifyProduct.variants) {
       const price = parseFloat(variant.price);
@@ -144,7 +145,7 @@ export class JayaGrocerAdapter implements IRetailerAdapter {
           shopifyProduct.variants.length > 1
             ? `${shopifyProduct.title} - ${variant.title}`
             : shopifyProduct.title,
-        brand: shopifyProduct.vendor || undefined,
+        brand,
         price,
         currency: 'MYR',
         sourceUrl: `${this.baseUrl}/products/${shopifyProduct.handle}`,
@@ -154,10 +155,29 @@ export class JayaGrocerAdapter implements IRetailerAdapter {
           shopifyProductId: shopifyProduct.id,
           shopifyVariantId: variant.id,
           handle: shopifyProduct.handle,
+          vendor: shopifyProduct.vendor || null,
         },
       });
     }
 
     return results;
+  }
+
+  /**
+   * Extract a real product brand from the Shopify vendor field.
+   * Shopify's vendor is often the store/seller name (e.g. "Jaya Grocer | Online Store KL",
+   * "TRENDCELL SDN BHD | Online Store KL") rather than the product brand.
+   * Filter these out to avoid creating duplicate products keyed on retailer names.
+   */
+  private extractBrand(vendor: string | undefined): string | undefined {
+    if (!vendor) return undefined;
+    const v = vendor.trim();
+    if (!v) return undefined;
+    // Vendor names containing " | " are store/seller identifiers, not product brands
+    if (v.includes(' | ')) return undefined;
+    // Known retailer names that appear as vendors
+    const lower = v.toLowerCase();
+    if (lower.includes('jaya grocer') || lower.includes('trendcell')) return undefined;
+    return v;
   }
 }

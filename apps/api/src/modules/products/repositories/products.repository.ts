@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq, sql, gt, desc } from 'drizzle-orm';
+import { eq, and, sql, gt, desc, isNull } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { products } from '@database/schema';
 import { NewProduct, Product } from '../interfaces';
@@ -38,6 +38,24 @@ export class ProductsRepository {
    * Uses the partial index idx_products_barcode for O(1) lookup.
    * Called by IngestionService Step 0 (barcode-first matching).
    */
+  /**
+   * Find an existing product by exact (name, brand) match.
+   * Used by seeding pipeline to avoid creating duplicate canonical products.
+   */
+  async findByNameAndBrand(name: string, brand: string | null): Promise<Product | undefined> {
+    const [product] = await this.db
+      .select()
+      .from(products)
+      .where(
+        and(
+          eq(products.name, name),
+          brand ? eq(products.brand, brand) : isNull(products.brand),
+        ),
+      )
+      .limit(1);
+    return product;
+  }
+
   async findByBarcode(barcode: string): Promise<Product | undefined> {
     const [product] = await this.db
       .select()

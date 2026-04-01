@@ -6,6 +6,7 @@ import {
   boolean,
   timestamp,
   doublePrecision,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { products } from './products';
 
@@ -50,23 +51,32 @@ export const stores = pgTable('stores', {
 // "this product is sold at this supermarket under this SKU / URL".
 // Created when an admin approves a discovered_product.
 
-export const productListings = pgTable('product_listings', {
-  productListingId: uuid('product_listing_id').primaryKey().defaultRandom(),
-  productId: uuid('product_id')
-    .notNull()
-    .references(() => products.productId, { onDelete: 'cascade' }),
-  supermarketId: uuid('supermarket_id')
-    .notNull()
-    .references(() => supermarkets.supermarketId, { onDelete: 'cascade' }),
-  retailerSku: varchar('retailer_sku', { length: 255 }),
-  sourceUrl: text('source_url'),
-  packSize: varchar('pack_size', { length: 50 }),
-  packUnit: varchar('pack_unit', { length: 50 }),
-  // Retailer-specific barcode for this listing. May differ from the
-  // canonical products.barcode (e.g. store-pack vs single-unit).
-  // Partial index idx_product_listings_barcode created in migration 0009.
-  barcode: varchar('barcode', { length: 50 }),
-  isActive: boolean('is_active').notNull().default(true),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const productListings = pgTable(
+  'product_listings',
+  {
+    productListingId: uuid('product_listing_id').primaryKey().defaultRandom(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.productId, { onDelete: 'cascade' }),
+    supermarketId: uuid('supermarket_id')
+      .notNull()
+      .references(() => supermarkets.supermarketId, { onDelete: 'cascade' }),
+    retailerSku: varchar('retailer_sku', { length: 255 }),
+    sourceUrl: text('source_url'),
+    packSize: varchar('pack_size', { length: 50 }),
+    packUnit: varchar('pack_unit', { length: 50 }),
+    // Retailer-specific barcode for this listing. May differ from the
+    // canonical products.barcode (e.g. store-pack vs single-unit).
+    // Partial index idx_product_listings_barcode created in migration 0009.
+    barcode: varchar('barcode', { length: 50 }),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // Prevent duplicate listings for the same SKU at the same retailer.
+    // Partial index: only applies when retailer_sku is NOT NULL.
+    uniqueIndex('uq_product_listings_sku_supermarket')
+      .on(table.retailerSku, table.supermarketId),
+  ],
+);

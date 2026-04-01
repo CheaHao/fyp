@@ -187,6 +187,39 @@ export class ProductListingsRepository {
    * @param itemCode      OpenDOSM item code (e.g. "123")
    * @returns The found or created ProductListing
    */
+  /**
+   * Find an existing listing by (retailer_sku, supermarket_id), or create one.
+   * Uses check-then-insert with ON CONFLICT DO NOTHING for race-condition safety.
+   */
+  async findOrCreateBySkuAndSupermarket(
+    data: NewProductListing & { retailerSku: string; supermarketId: string },
+  ): Promise<ProductListing> {
+    const existing = await this.findByRetailerSkuAndSupermarket(
+      data.retailerSku,
+      data.supermarketId,
+    );
+    if (existing) return existing;
+
+    const [listing] = await this.db
+      .insert(productListings)
+      .values(data)
+      .onConflictDoNothing()
+      .returning();
+
+    if (!listing) {
+      const fallback = await this.findByRetailerSkuAndSupermarket(
+        data.retailerSku,
+        data.supermarketId,
+      );
+      return fallback!;
+    }
+
+    this.logger.log(
+      `Listing created: product=${data.productId}, sku=${data.retailerSku}, supermarket=${data.supermarketId}`,
+    );
+    return listing;
+  }
+
   async findOrCreateForOpendosm(
     productId: string,
     supermarketId: string,

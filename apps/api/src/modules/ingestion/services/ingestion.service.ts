@@ -253,15 +253,23 @@ export class IngestionService {
     if (similarProducts.length > 0) {
       const best = similarProducts[0];
 
-      // Brand-aware confidence check
+      // Brand-aware confidence check (retailer names like "Jaya Grocer | Store" treated as null)
+      const scrapedBrand = this.normalizeBrand(product.brand);
+      const bestBrand = this.normalizeBrand(best.brand);
       const brandMatch =
-        (!product.brand && !best.brand) ||
-        (product.brand &&
-          best.brand &&
-          product.brand.trim().toLowerCase() === best.brand.trim().toLowerCase());
+        (!scrapedBrand && !bestBrand) ||
+        (scrapedBrand && bestBrand && scrapedBrand === bestBrand);
 
       if (brandMatch) {
-        // High confidence: auto-link by creating a new listing for this supermarket
+        // High confidence: auto-link by finding or creating a listing for this supermarket.
+        // Check first to avoid duplicate listings if the same SKU was already linked.
+        const existingListing = await this.productListingsService.findByRetailerSkuAndSupermarket(
+          product.retailerSku,
+          supermarketId,
+        );
+        if (existingListing) {
+          return this.upsertPrice(existingListing.productListingId, product, batchId, observedAt);
+        }
         const newListing = await this.productListingsService.create({
           productId: best.productId,
           supermarketId,
@@ -383,5 +391,19 @@ export class IngestionService {
 
   getAdapterMap(): Map<string, IRetailerAdapter> {
     return this.adapters;
+  }
+
+  /**
+   * Normalize a brand value: strip retailer/store names that were incorrectly
+   * stored as brands (e.g. Shopify vendor field like "Jaya Grocer | Online Store KL").
+   */
+  private normalizeBrand(brand: string | undefined | null): string | null {
+    if (!brand) return null;
+    const trimmed = brand.trim();
+    if (!trimmed) return null;
+    if (trimmed.includes(' | ')) return null;
+    const lower = trimmed.toLowerCase();
+    if (lower.includes('jaya grocer') || lower.includes('trendcell')) return null;
+    return lower;
   }
 }
