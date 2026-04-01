@@ -47,10 +47,7 @@ export class ProductsRepository {
       .select()
       .from(products)
       .where(
-        and(
-          eq(products.name, name),
-          brand ? eq(products.brand, brand) : isNull(products.brand),
-        ),
+        and(eq(products.name, name), brand ? eq(products.brand, brand) : isNull(products.brand)),
       )
       .limit(1);
     return product;
@@ -177,4 +174,91 @@ export class ProductsRepository {
       .returning();
     return result.length > 0;
   }
+
+  /**
+   * Returns the most-purchased products across all users, ranked by total
+   * purchase count from spending_items.
+   *
+   * Fast two-phase approach:
+   *   Phase 1 – aggregate spending_items to get at most `safeLimit` product
+   *              IDs (tiny result set, indexed group-by)
+   *   Phase 2 – enrich only those rows with price / store / aid data
+   *              (all WHERE clauses filter on the small IN-list from phase 1)
+   */
+  async findPopular(limit: number = 6): Promise<PopularProductRow[]> {
+    const safeLimit = Math.max(1, Math.min(limit, 50));
+    const result = await this.db.execute<PopularProductRow>(
+      sql.raw(`
+        WITH top_purchased AS (
+          SELECT product_id, COUNT(*)::int AS purchase_count
+          FROM spending_items
+          WHERE product_id IS NOT NULL
+          GROUP BY product_id
+          ORDER BY purchase_count DESC
+          LIMIT ${safeLimit}
+        ),
+        prices AS (
+          SELECT pl.product_id, MIN(cp.price::numeric)::float8 AS lowest_price
+          FROM product_listings pl
+          JOIN current_prices cp ON cp.product_listing_id = pl.product_listing_id
+          WHERE pl.is_active = true
+            AND pl.product_id IN (SELECT product_id FROM top_purchased)
+          GROUP BY pl.product_id
+        ),
+        stores AS (
+          SELECT DISTINCT ON (pl.product_id)
+            pl.product_id,
+            s.name AS supermarket_name
+          FROM product_listings pl
+          JOIN current_prices cp ON cp.product_listing_id = pl.product_listing_id
+          JOIN supermarkets s ON s.supermarket_id = pl.supermarket_id
+          WHERE pl.is_active = true
+            AND pl.product_id IN (SELECT product_id FROM top_purchased)
+          ORDER BY pl.product_id, cp.price::numeric ASC
+        ),
+        aid AS (
+          SELECT DISTINCT product_id
+          FROM aid_product_eligibility
+          WHERE eligible = true
+            AND product_id IN (SELECT product_id FROM top_purchased)
+        )
+        SELECT
+          p.product_id       AS "productId",
+          p.name,
+          p.brand,
+          p.unit_label       AS "unitLabel",
+          p.unit_size        AS "unitSize",
+          p.image_url        AS "imageUrl",
+          p.category_id      AS "categoryId",
+          c.category_name    AS "categoryName",
+          pr.lowest_price    AS "lowestPrice",
+          st.supermarket_name AS "supermarketName",
+          (a.product_id IS NOT NULL) AS "isAidEligible",
+          tp.purchase_count  AS "purchaseCount"
+        FROM top_purchased tp
+        JOIN products p ON p.product_id = tp.product_id AND p.is_active = true
+        LEFT JOIN categories c ON c.category_id = p.category_id
+        LEFT JOIN prices pr    ON pr.product_id  = p.product_id
+        LEFT JOIN stores st    ON st.product_id  = p.product_id
+        LEFT JOIN aid a        ON a.product_id   = p.product_id
+        ORDER BY tp.purchase_count DESC, pr.lowest_price ASC NULLS LAST
+      `),
+    );
+    return result.rows ?? [];
+  }
+}
+
+export interface PopularProductRow extends Record<string, unknown> {
+  productId: string;
+  name: string;
+  brand: string | null;
+  unitLabel: string | null;
+  unitSize: string | null;
+  imageUrl: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  lowestPrice: number | null;
+  supermarketName: string | null;
+  isAidEligible: boolean;
+  purchaseCount: number;
 }

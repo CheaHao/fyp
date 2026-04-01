@@ -61,6 +61,12 @@ export class ProductsController {
     return this.productsService.findAll(pageNum, limitNum);
   }
 
+  @Get('popular')
+  async getPopular(@Query('limit') limit?: string) {
+    const limitNum = limit ? Math.max(1, Math.min(parseInt(limit, 10), 50)) : 6;
+    return this.productsService.getPopular(limitNum);
+  }
+
   @Get(':id')
   async findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.productsService.findById(id);

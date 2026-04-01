@@ -1,2 +1,2 @@
 export { CategoriesRepository } from './categories.repository';
-export { ProductsRepository } from './products.repository';
+export { ProductsRepository, PopularProductRow } from './products.repository';

@@ -143,47 +143,6 @@ function HeroSection() {
   );
 }
 
-function ValueProps() {
-  const items = [
-    {
-      icon: Search,
-      title: 'Search & Compare',
-      description: 'Browse thousands of products and compare prices across supermarkets instantly.',
-    },
-    {
-      icon: TrendingDown,
-      title: 'Price Predictions',
-      description: 'ML-powered forecasts help you time your purchases for the best prices.',
-    },
-    {
-      icon: BarChart3,
-      title: 'Spending Insights',
-      description: 'Track your grocery spending with category breakdowns and monthly trends.',
-    },
-    {
-      icon: ShieldCheck,
-      title: 'SARA Eligible',
-      description: 'Easily identify products eligible under government aid programs.',
-    },
-  ];
-
-  return (
-    <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {items.map((item) => (
-          <div key={item.title} className="flex flex-col gap-2">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <item.icon className="size-5" />
-            </div>
-            <h3 className="text-sm font-semibold">{item.title}</h3>
-            <p className="text-sm text-muted-foreground">{item.description}</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 /** Cycles through neutral tones for cards based on position */
 const CARD_TONES = [
   'bg-slate-100',
@@ -250,7 +209,10 @@ function CategoriesSection() {
 function FeaturedProducts() {
   const { data, isLoading } = useFeaturedProducts(6);
 
-  const products = data?.data ?? [];
+  const products = data ?? [];
+
+  // Don't render section if there's no data and we're done loading
+  if (!isLoading && products.length === 0) return null;
 
   return (
     <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
@@ -258,10 +220,10 @@ function FeaturedProducts() {
       <div className="mb-8 flex items-end justify-between">
         <div>
           <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Featured Products
+            Popular Products
           </h2>
           <p className="mt-1.5 text-sm text-slate-500">
-            Best prices across Malaysia's top supermarkets, updated daily.
+            Most purchased products by ValueTrack shoppers.
           </p>
         </div>
         <Link
@@ -295,12 +257,27 @@ function FeaturedProducts() {
                   {/* ── Image area ── */}
                   <div className="relative flex aspect-4/3 items-center justify-center overflow-hidden rounded-t-2xl bg-slate-50">
                     {product.isAidEligible && (
-                      <span className="absolute left-3 top-3 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+                      <span className="absolute left-3 top-3 z-10 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
                         SARA
                       </span>
                     )}
-                    {/* Large initial watermark as product visual placeholder */}
-                    <span className="select-none text-[80px] font-black leading-none text-slate-200 transition-transform duration-300 group-hover:scale-110">
+                    {product.imageUrl ? (
+                      <img
+                        src={product.imageUrl}
+                        alt={product.name}
+                        className="h-full w-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                          const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                          if (fallback) fallback.style.display = 'flex';
+                        }}
+                      />
+                    ) : null}
+                    {/* Fallback: shown when no imageUrl or image fails to load */}
+                    <span
+                      className="select-none text-[80px] font-black leading-none text-slate-200 transition-transform duration-300 group-hover:scale-110"
+                      style={{ display: product.imageUrl ? 'none' : 'flex' }}
+                    >
                       {product.name.charAt(0).toUpperCase()}
                     </span>
                   </div>
@@ -330,7 +307,7 @@ function FeaturedProducts() {
                     <div className="mt-auto flex items-baseline justify-between pt-1">
                       {product.lowestPrice != null ? (
                         <span className="text-[17px] font-bold text-primary">
-                          {formatPrice(product.lowestPrice)}
+                          {formatPrice(Number(product.lowestPrice))}
                         </span>
                       ) : (
                         <span className="text-xs text-slate-400">Price unavailable</span>
@@ -373,7 +350,6 @@ export default function HomePage() {
     <>
       <HeroSection />
       <CategoriesSection />
-      <ValueProps />
       <FeaturedProducts />
     </>
   );

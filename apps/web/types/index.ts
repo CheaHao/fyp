@@ -604,6 +604,7 @@ export interface SearchProductResult {
   categoryName: string | null;
   unitLabel: string | null;
   unitSize: string | null;
+  imageUrl: string | null;
   lowestPrice: number | null;
   supermarketName: string | null;
   isAidEligible: boolean;

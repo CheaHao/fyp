@@ -17,7 +17,7 @@
 // Tables: products (canonical master catalog)// ─────────────────────────────────────────────────────────────────────────────
 
 import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
-import { ProductsRepository } from '../repositories';
+import { ProductsRepository, PopularProductRow } from '../repositories';
 import { CategoriesRepository } from '../repositories';
 import { CreateProductDto, UpdateProductDto, ProductResponseDto } from '../dto';
 import { Product } from '../interfaces';
@@ -170,6 +170,10 @@ export class ProductsService {
     if (!deleted) {
       throw new NotFoundException(`Product ${productId} not found`);
     }
+  }
+
+  async getPopular(limit: number = 6): Promise<PopularProductRow[]> {
+    return this.productsRepository.findPopular(limit);
   }
 
   /**

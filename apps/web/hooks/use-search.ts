@@ -7,15 +7,13 @@ const keys = {
   all: ['search'] as const,
   products: (params: SearchProductsParams) => [...keys.all, 'products', params] as const,
   featured: (limit: number) => [...keys.all, 'featured', limit] as const,
+  popular: (limit: number) => [...keys.all, 'popular', limit] as const,
 };
 
-export function useFeaturedProducts(limit = 12) {
+export function useFeaturedProducts(limit = 6) {
   return useQuery({
-    queryKey: keys.featured(limit),
-    queryFn: () =>
-      apiClient.get<PaginatedResponse<SearchProductResult>>(
-        `/search/products?limit=${limit}&sort=price_asc`,
-      ),
+    queryKey: keys.popular(limit),
+    queryFn: () => apiClient.get<SearchProductResult[]>(`/products/popular?limit=${limit}`),
     staleTime: STALE_TIME_LIST,
   });
 }
