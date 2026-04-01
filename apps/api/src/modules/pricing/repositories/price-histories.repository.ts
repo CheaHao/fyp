@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, count, eq, gte, lte } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, lte } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { priceHistories } from '@database/schema';
 import { NewPriceHistory, PriceHistory } from '../interfaces';
@@ -164,6 +164,46 @@ export class PriceHistoriesRepository {
       )
       .limit(1);
     return result.length > 0;
+  }
+
+  /**
+   * Batch dedup check: find which listing IDs already have a price_history
+   * row on the given date. Returns a Set for O(1) lookup.
+   * Used by the ingestion pipeline to eliminate N individual dedup queries.
+   */
+  async findListingIdsWithHistoryOnDate(
+    listingIds: string[],
+    date: Date,
+  ): Promise<Set<string>> {
+    if (listingIds.length === 0) return new Set();
+
+    const startOfDay = new Date(date);
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setUTCHours(23, 59, 59, 999);
+
+    // Process in chunks to stay within Postgres parameter limits
+    const CHUNK_SIZE = 5000;
+    const result = new Set<string>();
+
+    for (let i = 0; i < listingIds.length; i += CHUNK_SIZE) {
+      const chunk = listingIds.slice(i, i + CHUNK_SIZE);
+      const rows = await this.db
+        .selectDistinct({ listingId: priceHistories.productListingId })
+        .from(priceHistories)
+        .where(
+          and(
+            inArray(priceHistories.productListingId, chunk),
+            gte(priceHistories.observedAt, startOfDay),
+            lte(priceHistories.observedAt, endOfDay),
+          ),
+        );
+      for (const row of rows) {
+        result.add(row.listingId);
+      }
+    }
+
+    return result;
   }
 
   async findAll(

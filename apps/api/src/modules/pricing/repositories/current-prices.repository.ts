@@ -56,6 +56,35 @@ export class CurrentPricesRepository {
     return price;
   }
 
+  /**
+   * Batch upsert current prices. Used by the ingestion pipeline to write
+   * all SKU-matched price updates in bulk (1-2 queries instead of N).
+   * Uses SQL `excluded` references for the ON CONFLICT SET clause.
+   */
+  async upsertBatch(items: NewCurrentPrice[]): Promise<void> {
+    if (items.length === 0) return;
+
+    const CHUNK_SIZE = 500;
+    for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+      const chunk = items.slice(i, i + CHUNK_SIZE);
+      await this.db
+        .insert(currentPrices)
+        .values(chunk)
+        .onConflictDoUpdate({
+          target: currentPrices.productListingId,
+          set: {
+            price: sql`excluded.price`,
+            unitPrice: sql`excluded.unit_price`,
+            unitPriceUnit: sql`excluded.unit_price_unit`,
+            currency: sql`excluded.currency`,
+            observedAt: sql`excluded.observed_at`,
+            updatedAt: new Date(),
+          },
+        });
+    }
+    this.logger.log(`Batch upserted ${items.length} current prices`);
+  }
+
   async findById(currentPriceId: string): Promise<CurrentPrice | undefined> {
     const [price] = await this.db
       .select()

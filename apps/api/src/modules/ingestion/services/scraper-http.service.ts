@@ -66,8 +66,8 @@ export class ScraperHttpService {
     this.dryRun = this.configService.get<string>('SCRAPE_DRY_RUN', 'false') === 'true';
     this.maxPages = Number(this.configService.get('SCRAPE_MAX_PAGES', 50));
     this.cacheTtlMs = Number(this.configService.get('SCRAPE_CACHE_TTL_MS', 3600000)); // 1h
-    this.baseDelayMs = Number(this.configService.get('SCRAPE_BASE_DELAY_MS', 2000));
-    this.concurrency = Number(this.configService.get('SCRAPE_CONCURRENCY', 1));
+    this.baseDelayMs = Number(this.configService.get('SCRAPE_BASE_DELAY_MS', 800));
+    this.concurrency = Number(this.configService.get('SCRAPE_CONCURRENCY', 3));
     this.cacheDir = join(process.cwd(), '.cache', 'scraper');
 
     if (!existsSync(this.cacheDir)) {

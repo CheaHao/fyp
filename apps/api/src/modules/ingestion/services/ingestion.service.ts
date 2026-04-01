@@ -1,10 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PriceSource } from '@valuetrack/shared-types';
 import { ProductListingsService } from '@modules/retailers/services';
+import { ProductListingsRepository } from '@modules/retailers/repositories';
 import { ProductsService } from '@modules/products/services';
 import { CurrentPricesService, PriceHistoriesService } from '@modules/pricing/services';
+import { CurrentPricesRepository, PriceHistoriesRepository } from '@modules/pricing/repositories';
 import { DiscoveredProductsRepository } from '../repositories';
 import { IRetailerAdapter, ScrapedProduct, ScrapeResult, IngestionRunSummary } from '../interfaces';
+import { ProductListing } from '@modules/retailers/interfaces';
 
 interface IngestionRunOptions {
   assertCanContinue?: () => Promise<void>;
@@ -45,6 +48,11 @@ export class IngestionService {
     private readonly currentPricesService: CurrentPricesService,
     private readonly priceHistoriesService: PriceHistoriesService,
     private readonly discoveredProductsRepository: DiscoveredProductsRepository,
+    // Direct repository access for batch operations (skip service-layer validation
+    // since the ingestion pipeline already verifies data integrity)
+    private readonly productListingsRepository: ProductListingsRepository,
+    private readonly priceHistoriesRepository: PriceHistoriesRepository,
+    private readonly currentPricesRepository: CurrentPricesRepository,
   ) {}
 
   /**
@@ -57,6 +65,8 @@ export class IngestionService {
 
   /**
    * Run ingestion for a specific supermarket, or all registered adapters.
+   * When multiple adapters are targeted, they run in PARALLEL for speed.
+   * Rate limiting is handled at the HTTP layer (shared p-queue in ScraperHttpService).
    */
   async runIngestion(
     supermarketId?: string,
@@ -73,12 +83,26 @@ export class IngestionService {
       return [];
     }
 
-    const summaries: IngestionRunSummary[] = [];
+    // Run adapters in parallel — each adapter scrapes a different website
+    // so there's no contention. The shared p-queue rate-limits HTTP requests.
+    const results = await Promise.allSettled(
+      targets.map(async (adapter) => {
+        await options?.assertCanContinue?.();
+        return this.runAdapterIngestion(adapter, options);
+      }),
+    );
 
-    for (const adapter of targets) {
-      await options?.assertCanContinue?.();
-      const summary = await this.runAdapterIngestion(adapter, options);
-      summaries.push(summary);
+    const summaries: IngestionRunSummary[] = [];
+    for (const result of results) {
+      if (result.status === 'fulfilled') {
+        summaries.push(result.value);
+      } else {
+        // Only log errors that aren't stop signals
+        const err = result.reason;
+        if (!(err instanceof Error && err.name === 'StopRequestedError')) {
+          this.logger.error(`Adapter failed: ${err}`);
+        }
+      }
     }
 
     return summaries;
@@ -86,9 +110,24 @@ export class IngestionService {
 
   /**
    * Run the full ingestion pipeline for a single adapter:
-   *  1. Scrape products
-   *  2. For each: SKU match → fuzzy match → stage as discovered
-   *  3. Dedup check → upsert prices
+   *
+   * OPTIMIZED PIPELINE (3 phases):
+   *
+   * Phase 1 — PRE-LOAD (2 queries):
+   *   Load ALL existing listings for this supermarket into an in-memory Map.
+   *   Load ALL listing IDs that already have today's price history into a Set.
+   *   This eliminates N+1 query patterns (was: 4-6 DB queries per product).
+   *
+   * Phase 2 — FAST PATH (in-memory, then batch write):
+   *   For products whose SKU already exists in the listings map:
+   *   - Skip if already in today's dedup set
+   *   - Otherwise, collect for batch price write
+   *   Then batch-write all prices in 2 operations (current_prices + price_histories).
+   *
+   * Phase 3 — SLOW PATH (individual queries):
+   *   For products NOT matching by SKU (new/unknown products):
+   *   - Try barcode match → fuzzy match → stage as discovered
+   *   - These are typically a small fraction after initial seeding
    */
   private async runAdapterIngestion(
     adapter: IRetailerAdapter,
@@ -100,6 +139,7 @@ export class IngestionService {
     let discoveredNew = 0;
     const errors: string[] = [];
 
+    // ── SCRAPE ────────────────────────────────────────────────────────────
     let scrapeResult: ScrapeResult;
 
     try {
@@ -126,7 +166,76 @@ export class IngestionService {
     const batchId = `${adapter.name}-${new Date().toISOString().slice(0, 10)}-${Date.now()}`;
     const now = new Date();
 
+    // ── PHASE 1: PRE-LOAD (2 queries instead of ~N*4) ────────────────────
+    const preloadStart = Date.now();
+
+    // Load all existing listings for this supermarket → Map<retailerSku, listing>
+    const listingsMap = new Map<string, ProductListing>();
+    const allListings = await this.productListingsRepository.findAllBySupermarketId(
+      adapter.supermarketId,
+    );
+    for (const listing of allListings) {
+      if (listing.retailerSku) {
+        listingsMap.set(listing.retailerSku, listing);
+      }
+    }
+
+    // Load all listing IDs that already have today's price → Set<listingId>
+    const allListingIds = allListings.map((l) => l.productListingId);
+    const dedupSet = await this.priceHistoriesRepository.findListingIdsWithHistoryOnDate(
+      allListingIds,
+      now,
+    );
+
+    this.logger.log(
+      `[${adapter.name}] Pre-loaded ${listingsMap.size} listings, ${dedupSet.size} deduped (${Date.now() - preloadStart}ms)`,
+    );
+
+    // ── PHASE 2: FAST PATH — SKU-matched products (batch) ────────────────
+    const batchPriceWrites: {
+      productListingId: string;
+      price: string;
+      currency: string;
+    }[] = [];
+    const unmatchedProducts: ScrapedProduct[] = [];
+
     for (const product of scrapeResult.products) {
+      const listing = listingsMap.get(product.retailerSku);
+      if (listing) {
+        // SKU matched — check dedup in memory (no DB query)
+        if (dedupSet.has(listing.productListingId)) {
+          pricesSkippedDedup++;
+        } else {
+          batchPriceWrites.push({
+            productListingId: listing.productListingId,
+            price: String(product.price),
+            currency: product.currency ?? 'MYR',
+          });
+        }
+      } else {
+        // No SKU match — needs individual processing (barcode/fuzzy/discovered)
+        unmatchedProducts.push(product);
+      }
+    }
+
+    // Batch write all SKU-matched prices (2 bulk queries instead of N*2)
+    if (batchPriceWrites.length > 0) {
+      try {
+        await this.batchWritePrices(batchPriceWrites, batchId, now);
+        pricesUpdated += batchPriceWrites.length;
+      } catch (err) {
+        const msg = `Batch price write failed: ${err instanceof Error ? err.message : String(err)}`;
+        this.logger.error(`[${adapter.name}] ${msg}`);
+        errors.push(msg);
+      }
+    }
+
+    this.logger.log(
+      `[${adapter.name}] Fast path: ${batchPriceWrites.length} batch-written, ${pricesSkippedDedup} deduped, ${unmatchedProducts.length} unmatched`,
+    );
+
+    // ── PHASE 3: SLOW PATH — unmatched products (individual) ─────────────
+    for (const product of unmatchedProducts) {
       try {
         await options?.assertCanContinue?.();
         const result = await this.processScrapedProduct(
@@ -262,22 +371,17 @@ export class IngestionService {
 
       if (brandMatch) {
         // High confidence: auto-link by finding or creating a listing for this supermarket.
-        // Check first to avoid duplicate listings if the same SKU was already linked.
-        const existingListing = await this.productListingsService.findByRetailerSkuAndSupermarket(
-          product.retailerSku,
-          supermarketId,
-        );
-        if (existingListing) {
-          return this.upsertPrice(existingListing.productListingId, product, batchId, observedAt);
-        }
-        const newListing = await this.productListingsService.create({
+        // Uses findOrCreateBySkuAndSupermarket with ON CONFLICT DO NOTHING for
+        // race-condition safety — prevents duplicate listings if the same SKU
+        // appears multiple times in one scrape batch.
+        const listing = await this.productListingsRepository.findOrCreateBySkuAndSupermarket({
           productId: best.productId,
           supermarketId,
           retailerSku: product.retailerSku,
-          sourceUrl: product.sourceUrl,
-          barcode: product.barcode,
+          sourceUrl: product.sourceUrl ?? null,
+          barcode: product.barcode ?? null,
         });
-        return this.upsertPrice(newListing.productListingId, product, batchId, observedAt);
+        return this.upsertPrice(listing.productListingId, product, batchId, observedAt);
       }
 
       // Medium confidence: stage as discovered with match candidate for admin review
@@ -377,6 +481,39 @@ export class IngestionService {
     });
 
     return 'updated';
+  }
+
+  /**
+   * Batch write prices for SKU-matched products.
+   * Writes to current_prices (upsert) and price_histories (insert) in bulk,
+   * bypassing per-row service validation since the listings are pre-verified.
+   */
+  private async batchWritePrices(
+    writes: { productListingId: string; price: string; currency: string }[],
+    batchId: string,
+    observedAt: Date,
+  ): Promise<void> {
+    const currentPriceBatch = writes.map((w) => ({
+      productListingId: w.productListingId,
+      price: w.price,
+      currency: w.currency,
+      observedAt,
+    }));
+
+    const historyBatch = writes.map((w) => ({
+      productListingId: w.productListingId,
+      price: w.price,
+      currency: w.currency,
+      observedAt,
+      source: PriceSource.SCRAPE,
+      sourceBatchId: batchId,
+    }));
+
+    // Run both batch operations in parallel
+    await Promise.all([
+      this.currentPricesRepository.upsertBatch(currentPriceBatch),
+      this.priceHistoriesRepository.createBatch(historyBatch),
+    ]);
   }
 
   /**

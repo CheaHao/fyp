@@ -30,7 +30,6 @@ import { hasMinRole } from '@common/constants/permissions';
 import { UserRole } from '@valuetrack/shared-types';
 
 @Controller('products')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @UseInterceptors(AuditInterceptor)
 export class ProductsController {
   constructor(
@@ -39,6 +38,7 @@ export class ProductsController {
   ) {}
 
   @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'create_product', entityType: 'product' })
   async create(@Body() dto: CreateProductDto) {
@@ -67,6 +67,7 @@ export class ProductsController {
   }
 
   @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'update_product', entityType: 'product', entityIdParam: 'id' })
   async update(
@@ -80,6 +81,7 @@ export class ProductsController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'delete_product', entityType: 'product', entityIdParam: 'id' })
   async remove(

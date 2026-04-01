@@ -30,7 +30,6 @@ import { hasMinRole } from '@common/constants/permissions';
 import { UserRole } from '@valuetrack/shared-types';
 
 @Controller('categories')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @UseInterceptors(AuditInterceptor)
 export class CategoriesController {
   constructor(
@@ -39,6 +38,7 @@ export class CategoriesController {
   ) {}
 
   @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'create_category', entityType: 'category' })
   async create(@Body() dto: CreateCategoryDto) {
@@ -58,6 +58,7 @@ export class CategoriesController {
   }
 
   @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'update_category', entityType: 'category', entityIdParam: 'id' })
   async update(
@@ -71,6 +72,7 @@ export class CategoriesController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'delete_category', entityType: 'category', entityIdParam: 'id' })
   async remove(

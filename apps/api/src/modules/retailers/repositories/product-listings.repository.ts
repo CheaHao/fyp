@@ -63,6 +63,18 @@ export class ProductListingsRepository {
     return listing;
   }
 
+  /**
+   * Load ALL listings for a supermarket. Used by the ingestion pipeline
+   * to pre-load a SKU→listing map for batch processing, eliminating
+   * per-product DB queries for known products (N queries → 1 query).
+   */
+  async findAllBySupermarketId(supermarketId: string): Promise<ProductListing[]> {
+    return this.db
+      .select()
+      .from(productListings)
+      .where(eq(productListings.supermarketId, supermarketId));
+  }
+
   async findByProductAndSupermarket(
     productId: string,
     supermarketId: string,
