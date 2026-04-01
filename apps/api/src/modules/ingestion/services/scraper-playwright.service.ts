@@ -11,6 +11,11 @@ export interface PlaywrightScrapeOptions {
   storageState?: string | { cookies: any[]; origins: any[] };
 }
 
+export interface PlaywrightDelayOptions {
+  /** Override the default base delay (ms) for this call. */
+  baseDelayMs?: number;
+}
+
 /**
  * Manages a shared Chromium browser instance for Playwright-based scrapers.
  *
@@ -129,10 +134,12 @@ export class ScraperPlaywrightService implements OnModuleDestroy {
 
   /**
    * Add a randomised delay (base ±30%) between actions to look human.
+   * Accepts an optional override for per-adapter delay tuning.
    */
-  async delay(): Promise<void> {
-    const jitter = this.baseDelayMs * 0.3 * (Math.random() * 2 - 1);
-    const ms = Math.max(500, this.baseDelayMs + jitter);
+  async delay(options?: PlaywrightDelayOptions): Promise<void> {
+    const base = options?.baseDelayMs ?? this.baseDelayMs;
+    const jitter = base * 0.3 * (Math.random() * 2 - 1);
+    const ms = Math.max(500, base + jitter);
     await new Promise((resolve) => setTimeout(resolve, ms));
   }
 
@@ -153,11 +160,13 @@ export class ScraperPlaywrightService implements OnModuleDestroy {
    */
   private randomDesktopUA(): string {
     const userAgents = [
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Safari/605.1.15',
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
-      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:137.0) Gecko/20100101 Firefox/137.0',
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_4) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36',
     ];
     return userAgents[Math.floor(Math.random() * userAgents.length)];
   }

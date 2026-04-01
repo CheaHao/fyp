@@ -4,7 +4,7 @@ import { Job, Queue } from 'bullmq';
 import { JobType, QueueName } from '@valuetrack/shared-types';
 import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { IngestionService, ProductSeedingService } from '@modules/ingestion/services';
-import { IngestionJobData } from '@modules/ingestion/interfaces';
+import { IngestionJobData, IngestionRunSummary } from '@modules/ingestion/interfaces';
 import { BaseWorkerProcessor } from '../base-worker.processor';
 import { StopRequestedError } from '../errors/stop-requested.error';
 
@@ -43,7 +43,7 @@ export class IngestionProcessor extends BaseWorkerProcessor {
    * Execute one ingestion job. A job may target a single supermarket or all
    * registered adapters depending on the queued payload.
    */
-  async process(job: Job<IngestionJobData>): Promise<void> {
+  async process(job: Job<IngestionJobData>): Promise<any> {
     if (job.name === 'seed-products') {
       return this.processSeed(job);
     }
@@ -85,6 +85,9 @@ export class IngestionProcessor extends BaseWorkerProcessor {
           `dedup=${summary.pricesSkippedDedup} discovered=${summary.discoveredNew} errors=${summary.errors.length}`,
       );
     }
+
+    // Return summaries so onCompleted can inspect discoveredNew for auto-chain decision
+    return summaries;
   }
 
   private async processSeed(job: Job<any>): Promise<void> {
@@ -114,13 +117,31 @@ export class IngestionProcessor extends BaseWorkerProcessor {
   async onCompleted(job: Job): Promise<void> {
     await super.onCompleted(job);
 
-    // Auto-chain: after a scrape job completes, enqueue a seed job
+    // Auto-chain: after a scrape job completes, enqueue a seed job ONLY if
+    // the ingestion discovered new products that need seeding.
+    // Without this guard, the seed job runs after every scrape and re-scrapes
+    // all products again just to match them — wasting ~45 minutes.
     if (job.name !== 'seed-products') {
       try {
+        // Check if any adapter reported newly discovered products
+        const summaries: IngestionRunSummary[] = job.returnvalue ?? [];
+        const totalDiscovered = Array.isArray(summaries)
+          ? summaries.reduce((sum, s) => sum + (s?.discoveredNew ?? 0), 0)
+          : 0;
+
+        if (totalDiscovered === 0) {
+          this.logger.log(
+            `Skipping auto-chain seed — no new products discovered in ingestion ${job.id}`,
+          );
+          return;
+        }
+
         const adapters = this.ingestionService.getAdapterMap();
         const baselineId = adapters.keys().next().value;
         if (baselineId) {
-          this.logger.log(`Auto-chaining seed job after ingestion ${job.id}`);
+          this.logger.log(
+            `Auto-chaining seed job after ingestion ${job.id} (${totalDiscovered} new products discovered)`,
+          );
 
           const run = await this.jobsService.createRun({
             jobName: 'seed-auto',

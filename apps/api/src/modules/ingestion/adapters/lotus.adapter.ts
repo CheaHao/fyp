@@ -139,6 +139,9 @@ export class LotusAdapter implements IRetailerAdapter {
     const errors: string[] = [];
     const maxApiCalls = this.scraperHttp.maxPagesLimit;
     let totalApiCalls = 0;
+    // Dedup across categories — the same product can appear in multiple
+    // categories (e.g. "grocery" and "snacks"). Track by SKU.
+    const seen = new Set<string>();
 
     this.logger.log(
       `Starting Lotus scrape (categories=${this.categories.length}, pageSize=${this.pageSize}, ` +
@@ -182,7 +185,12 @@ export class LotusAdapter implements IRetailerAdapter {
           }
 
           const products = items.map((p) => this.mapProduct(p, categoryKey)).filter(Boolean);
-          allProducts.push(...(products as ScrapedProduct[]));
+          for (const product of products as ScrapedProduct[]) {
+            if (!seen.has(product.retailerSku)) {
+              seen.add(product.retailerSku);
+              allProducts.push(product);
+            }
+          }
 
           this.logger.log(
             `[${categoryKey}] offset=${offset} returned=${items.length} mapped=${products.length} ` +

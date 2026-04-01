@@ -59,7 +59,12 @@ export class ScraperHttpService {
   private readonly cacheDir: string;
   private readonly baseDelayMs: number;
   private readonly concurrency: number;
-  private pQueue: import('p-queue').default | null = null;
+  /**
+   * Per-host p-queues — each retailer website gets its own rate-limited
+   * queue so adapters scraping different sites run truly in parallel.
+   * Key = hostname (e.g. "jayagrocer.com", "api-o2o.lotuss.com.my").
+   */
+  private readonly hostQueues = new Map<string, import('p-queue').default>();
 
   constructor(private readonly configService: ConfigService) {
     this.userAgent = new UserAgent({ deviceCategory: 'desktop' });
@@ -76,18 +81,32 @@ export class ScraperHttpService {
   }
 
   /**
-   * Lazily initialise p-queue (ESM-only module).
+   * Get or create a rate-limited queue for a specific host.
+   * Each host gets its own queue so requests to different retailers
+   * run in parallel, while requests to the same host are rate-limited.
    */
-  private async getQueue(): Promise<import('p-queue').default> {
-    if (!this.pQueue) {
+  private async getQueue(url: string): Promise<import('p-queue').default> {
+    let host: string;
+    try {
+      host = new URL(url).hostname;
+    } catch {
+      host = '__default__';
+    }
+
+    let queue = this.hostQueues.get(host);
+    if (!queue) {
       const { default: PQueue } = await import('p-queue');
-      this.pQueue = new PQueue({
+      queue = new PQueue({
         concurrency: this.concurrency,
         interval: this.baseDelayMs,
         intervalCap: this.concurrency,
       });
+      this.hostQueues.set(host, queue);
+      this.logger.log(
+        `Created rate-limit queue for host: ${host} (concurrency=${this.concurrency}, interval=${this.baseDelayMs}ms)`,
+      );
     }
-    return this.pQueue;
+    return queue;
   }
 
   get isDryRun(): boolean {
@@ -125,7 +144,7 @@ export class ScraperHttpService {
       return [] as unknown as T;
     }
 
-    const queue = await this.getQueue();
+    const queue = await this.getQueue(url);
 
     return queue.add(async () => {
       const ua = this.userAgent.toString();
@@ -183,7 +202,7 @@ export class ScraperHttpService {
       return '';
     }
 
-    const queue = await this.getQueue();
+    const queue = await this.getQueue(url);
 
     return queue.add(async () => {
       const ua = this.userAgent.toString();

@@ -75,7 +75,7 @@ export class SpendingAnalyticsService {
       WITH item_totals AS (
         SELECT
           p.category_id AS "categoryId",
-          c.name AS "categoryName",
+          c.category_name AS "categoryName",
           si.line_total::numeric AS amount
         FROM spending_items si
         JOIN spending_transactions st ON si.spending_transaction_id = st.spending_transaction_id

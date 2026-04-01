@@ -90,6 +90,9 @@ export class AeonAdapter implements IRetailerAdapter {
   private readonly baseUrl: string;
   private readonly categories: string[];
   private readonly maxLoadMore: number;
+  /** AEON-specific delay between page navigations (ms). Higher than HTTP
+   *  adapters to avoid DataDome CAPTCHA triggers. */
+  private readonly baseDelayMs: number;
 
   constructor(
     private readonly playwrightScraper: ScraperPlaywrightService,
@@ -98,6 +101,9 @@ export class AeonAdapter implements IRetailerAdapter {
     this.supermarketId = this.configService.get<string>('AEON_SUPERMARKET_ID', '');
     this.baseUrl = this.configService.get<string>('AEON_BASE_URL', 'https://myaeon2go.com');
     this.maxLoadMore = Number(this.configService.get('AEON_MAX_LOAD_MORE', 50));
+    // AEON needs its own delay — DataDome flags IPs at < 3s intervals.
+    // Falls back to a safe 3000ms default, independent of SCRAPE_BASE_DELAY_MS.
+    this.baseDelayMs = Number(this.configService.get('AEON_BASE_DELAY_MS', 3000));
 
     const categoriesJson = this.configService.get<string>('AEON_CATEGORIES', '');
     this.categories = categoriesJson ? JSON.parse(categoriesJson) : [];
@@ -121,13 +127,24 @@ export class AeonAdapter implements IRetailerAdapter {
         `maxLoadMore=${this.maxLoadMore})`,
     );
 
-    // Try to restore DataDome cookies from a previous successful session
+    // Try to restore DataDome cookies from a previous successful session.
+    // Discard cookies older than 2 hours — stale DataDome tokens are often
+    // pre-flagged and cause immediate captcha on the next session.
     let storageState: string | undefined;
     try {
       const fs = await import('fs');
       if (fs.existsSync(this.storageStatePath)) {
-        storageState = this.storageStatePath;
-        this.logger.log('Restoring DataDome cookies from previous session');
+        const stats = fs.statSync(this.storageStatePath);
+        const ageMs = Date.now() - stats.mtimeMs;
+        if (ageMs < 2 * 60 * 60 * 1000) {
+          storageState = this.storageStatePath;
+          this.logger.log('Restoring DataDome cookies from previous session');
+        } else {
+          this.logger.log(
+            `DataDome cookies are stale (${Math.round(ageMs / 60000)}min old) — starting fresh`,
+          );
+          fs.unlinkSync(this.storageStatePath);
+        }
       }
     } catch {}
 
@@ -138,14 +155,40 @@ export class AeonAdapter implements IRetailerAdapter {
     await context.addInitScript(() => {
       // Fake Chrome runtime
       const win = globalThis as unknown as Record<string, any>;
-      win.chrome = { runtime: {}, loadTimes: () => {}, csi: () => {} };
+      win.chrome = {
+        runtime: { id: undefined, connect: () => {}, sendMessage: () => {} },
+        loadTimes: () => ({
+          commitLoadTime: Date.now() / 1000 - 0.5,
+          connectionInfo: 'http/1.1',
+          finishDocumentLoadTime: Date.now() / 1000 - 0.1,
+          finishLoadTime: Date.now() / 1000 - 0.05,
+          firstPaintAfterLoadTime: 0,
+          firstPaintTime: Date.now() / 1000 - 0.3,
+          navigationType: 'Other',
+          npnNegotiatedProtocol: 'unknown',
+          requestTime: Date.now() / 1000 - 0.6,
+          startLoadTime: Date.now() / 1000 - 0.5,
+          wasAlternateProtocolAvailable: false,
+          wasFetchedViaSpdy: false,
+          wasNpnNegotiated: false,
+        }),
+        csi: () => ({ pageT: Date.now(), startE: Date.now() - 500, onloadT: Date.now() - 100 }),
+      };
 
       // Fake plugins array (DataDome checks length > 0)
       Object.defineProperty(navigator, 'plugins', {
         get: () => [
-          { name: 'Chrome PDF Plugin' },
-          { name: 'Chrome PDF Viewer' },
-          { name: 'Native Client' },
+          {
+            name: 'Chrome PDF Plugin',
+            filename: 'internal-pdf-viewer',
+            description: 'Portable Document Format',
+          },
+          {
+            name: 'Chrome PDF Viewer',
+            filename: 'mhjfbmdgcfjbbpaeojofohoefgiehjai',
+            description: '',
+          },
+          { name: 'Native Client', filename: 'internal-nacl-plugin', description: '' },
         ],
       });
 
@@ -165,6 +208,59 @@ export class AeonAdapter implements IRetailerAdapter {
           return origQuery(params);
         };
       }
+
+      // Fake WebGL renderer — DataDome fingerprints GPU info via getParameter()
+      const g = globalThis as unknown as Record<string, any>;
+      const WebGLRC = g.WebGLRenderingContext;
+      if (WebGLRC) {
+        const getParameterOrig = WebGLRC.prototype.getParameter;
+        WebGLRC.prototype.getParameter = function (param: number) {
+          // UNMASKED_VENDOR_WEBGL
+          if (param === 0x9245) return 'Google Inc. (NVIDIA)';
+          // UNMASKED_RENDERER_WEBGL
+          if (param === 0x9246)
+            return 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)';
+          return getParameterOrig.call(this, param);
+        };
+      }
+
+      // Patch canvas fingerprint — add subtle noise to toDataURL output
+      const CanvasEl = g.HTMLCanvasElement;
+      if (CanvasEl) {
+        const toDataURLOrig = CanvasEl.prototype.toDataURL;
+        CanvasEl.prototype.toDataURL = function (type?: string, quality?: any) {
+          if (this.width > 16 && this.height > 16) {
+            const ctx = this.getContext('2d');
+            if (ctx) {
+              const style = ctx.fillStyle;
+              ctx.fillStyle = `rgba(${Math.floor(Math.random() * 10)},${Math.floor(Math.random() * 10)},${Math.floor(Math.random() * 10)},0.01)`;
+              ctx.fillRect(0, 0, 1, 1);
+              ctx.fillStyle = style;
+            }
+          }
+          return toDataURLOrig.call(this, type, quality);
+        };
+      }
+
+      // Fake connection info (DataDome checks NetworkInformation API)
+      Object.defineProperty(navigator, 'connection', {
+        get: () => ({
+          effectiveType: '4g',
+          rtt: 50,
+          downlink: 10,
+          saveData: false,
+        }),
+      });
+
+      // Fake hardware concurrency (consistent with a real desktop PC)
+      Object.defineProperty(navigator, 'hardwareConcurrency', {
+        get: () => 8,
+      });
+
+      // Fake device memory
+      Object.defineProperty(navigator, 'deviceMemory', {
+        get: () => 8,
+      });
     });
 
     try {
@@ -185,6 +281,16 @@ export class AeonAdapter implements IRetailerAdapter {
         await this.playwrightScraper.navigatePage(page, this.baseUrl, {
           navigationTimeoutMs: 45_000,
         });
+
+        // Simulate human-like behavior during warm-up to avoid DataDome signals:
+        // real users move the mouse, scroll a bit, and wait before navigating.
+        await page.mouse.move(400 + Math.random() * 200, 300 + Math.random() * 200);
+        await new Promise((r) => setTimeout(r, 800 + Math.random() * 1200));
+        await page.mouse.move(600 + Math.random() * 100, 400 + Math.random() * 100);
+        await page.evaluate(() =>
+          (globalThis as unknown as Record<string, any>).scrollBy(0, 200 + Math.random() * 300),
+        );
+        await new Promise((r) => setTimeout(r, 1000 + Math.random() * 1500));
 
         // Wait for the JS challenge to resolve — the real homepage has a
         // nav/header/footer or at minimum an anchor tag.
@@ -229,20 +335,59 @@ export class AeonAdapter implements IRetailerAdapter {
           warmupInfo.bodyText.toLowerCase().includes('verification required');
 
         if (warmupBlocked) {
-          const msg =
-            `DataDome CAPTCHA detected during homepage warm-up — ` +
-            `IP is flagged. Visit ${this.baseUrl} in a browser to solve the CAPTCHA, ` +
-            `then retry.`;
-          this.logger.error(msg);
-          errors.push(msg);
-          return {
-            supermarketId: this.supermarketId,
-            adapterName: this.name,
-            products: [],
-            pagesScraped: 0,
-            durationMs: Date.now() - start,
-            errors,
-          };
+          // DataDome sometimes triggers on first load but clears after waiting.
+          // Wait longer and reload once before giving up.
+          this.logger.warn('DataDome CAPTCHA detected on first attempt — waiting and retrying...');
+          await new Promise((r) => setTimeout(r, 15_000 + Math.random() * 10_000));
+
+          // Reload homepage with fresh request
+          await page.reload({ waitUntil: 'networkidle', timeout: 45_000 }).catch(() => {});
+          await page.mouse.move(300 + Math.random() * 400, 200 + Math.random() * 300);
+          await new Promise((r) => setTimeout(r, 5_000 + Math.random() * 5_000));
+
+          // Check again
+          const retryInfo = await page
+            .evaluate(() => {
+              const doc = (globalThis as unknown as Record<string, any>).document;
+              const bodyText = (doc.body?.innerText || '').substring(0, 500);
+              const hasCaptchaIframe = !!doc.querySelector('iframe[src*="captcha-delivery"]');
+              const productLinks = doc.querySelectorAll('a[href*="/products/"]').length;
+              return { bodyText, hasCaptchaIframe, productLinks };
+            })
+            .catch(() => ({ bodyText: '', hasCaptchaIframe: true, productLinks: 0 }));
+
+          const stillBlocked =
+            retryInfo.hasCaptchaIframe ||
+            retryInfo.bodyText.toLowerCase().includes('automated (bot) activity') ||
+            retryInfo.bodyText.toLowerCase().includes('verification required');
+
+          if (stillBlocked) {
+            // Delete stale cookies so next run starts completely fresh
+            try {
+              const fs = await import('fs');
+              if (fs.existsSync(this.storageStatePath)) {
+                fs.unlinkSync(this.storageStatePath);
+                this.logger.log('Deleted stale DataDome cookies for clean retry on next run');
+              }
+            } catch {}
+
+            const msg =
+              `DataDome CAPTCHA persists after retry — ` +
+              `IP may be flagged. Visit ${this.baseUrl} in a browser to solve the CAPTCHA, ` +
+              `then retry.`;
+            this.logger.error(msg);
+            errors.push(msg);
+            return {
+              supermarketId: this.supermarketId,
+              adapterName: this.name,
+              products: [],
+              pagesScraped: 0,
+              durationMs: Date.now() - start,
+              errors,
+            };
+          }
+
+          this.logger.log('DataDome CAPTCHA cleared after retry — continuing');
         }
 
         // Save homepage screenshot for comparison
@@ -250,8 +395,9 @@ export class AeonAdapter implements IRetailerAdapter {
           .screenshot({ path: '/app/browser-data/debug-homepage.png', fullPage: false })
           .catch(() => {});
 
-        // Longer delay after warm-up so DataDome cookies propagate
-        await new Promise((r) => setTimeout(r, 5_000));
+        // Longer delay after warm-up so DataDome cookies propagate.
+        // Randomise the wait to vary fingerprint across runs.
+        await new Promise((r) => setTimeout(r, 8_000 + Math.random() * 7_000));
 
         // Persist DataDome cookies for future runs
         await context
@@ -405,7 +551,7 @@ export class AeonAdapter implements IRetailerAdapter {
             errors.push(msg);
           }
 
-          await this.playwrightScraper.delay();
+          await this.playwrightScraper.delay({ baseDelayMs: this.baseDelayMs });
         }
       } finally {
         await page.close();
@@ -483,7 +629,7 @@ export class AeonAdapter implements IRetailerAdapter {
 
       await btn.click();
       await page.waitForLoadState('networkidle').catch(() => {});
-      await this.playwrightScraper.delay();
+      await this.playwrightScraper.delay({ baseDelayMs: this.baseDelayMs });
       clicks++;
     }
 

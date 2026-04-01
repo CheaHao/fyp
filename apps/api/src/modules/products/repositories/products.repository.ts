@@ -41,16 +41,38 @@ export class ProductsRepository {
   /**
    * Find an existing product by exact (name, brand) match.
    * Used by seeding pipeline to avoid creating duplicate canonical products.
+   *
+   * Uses case-insensitive name matching (LOWER/TRIM) and a forgiving brand
+   * strategy: when the scraped brand is NULL the query still matches products
+   * that have a brand set (since the brand may have come from another source).
    */
   async findByNameAndBrand(name: string, brand: string | null): Promise<Product | undefined> {
-    const [product] = await this.db
+    const normalizedName = name.trim();
+
+    // 1. Try exact (case-insensitive) name + brand match
+    if (brand) {
+      const [exact] = await this.db
+        .select()
+        .from(products)
+        .where(
+          and(
+            sql`LOWER(TRIM(${products.name})) = LOWER(${normalizedName})`,
+            sql`LOWER(TRIM(${products.brand})) = LOWER(${brand.trim()})`,
+          ),
+        )
+        .limit(1);
+      if (exact) return exact;
+    }
+
+    // 2. Fallback: match by name only (case-insensitive).
+    //    This handles the common case where one scraper provides a brand and
+    //    another doesn't (e.g. Jaya Grocer filters out Shopify vendor names).
+    const [byName] = await this.db
       .select()
       .from(products)
-      .where(
-        and(eq(products.name, name), brand ? eq(products.brand, brand) : isNull(products.brand)),
-      )
+      .where(sql`LOWER(TRIM(${products.name})) = LOWER(${normalizedName})`)
       .limit(1);
-    return product;
+    return byName;
   }
 
   async findByBarcode(barcode: string): Promise<Product | undefined> {

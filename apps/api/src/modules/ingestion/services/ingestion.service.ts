@@ -163,6 +163,22 @@ export class IngestionService {
 
     this.logger.log(`[${adapter.name}] Scrape returned ${scrapeResult.products.length} products`);
 
+    // ── DEDUP SCRAPED PRODUCTS ─────────────────────────────────────────
+    // Adapters that iterate categories (Lotus, Mydin) may return the same
+    // retailerSku multiple times. Deduplicate by SKU — last occurrence wins
+    // (later categories often have more specific breadcrumb/category hints).
+    const deduplicatedMap = new Map<string, ScrapedProduct>();
+    for (const product of scrapeResult.products) {
+      deduplicatedMap.set(product.retailerSku, product);
+    }
+    const uniqueProducts = Array.from(deduplicatedMap.values());
+    const dupsRemoved = scrapeResult.products.length - uniqueProducts.length;
+    if (dupsRemoved > 0) {
+      this.logger.log(
+        `[${adapter.name}] Deduplicated ${dupsRemoved} duplicate SKUs (${scrapeResult.products.length} → ${uniqueProducts.length})`,
+      );
+    }
+
     const batchId = `${adapter.name}-${new Date().toISOString().slice(0, 10)}-${Date.now()}`;
     const now = new Date();
 
@@ -198,14 +214,21 @@ export class IngestionService {
       currency: string;
     }[] = [];
     const unmatchedProducts: ScrapedProduct[] = [];
+    // Track listing IDs already queued for batch write to prevent
+    // duplicate price_history rows from within the same scrape run.
+    const batchSeenListings = new Set<string>();
 
-    for (const product of scrapeResult.products) {
+    for (const product of uniqueProducts) {
       const listing = listingsMap.get(product.retailerSku);
       if (listing) {
         // SKU matched — check dedup in memory (no DB query)
-        if (dedupSet.has(listing.productListingId)) {
+        if (
+          dedupSet.has(listing.productListingId) ||
+          batchSeenListings.has(listing.productListingId)
+        ) {
           pricesSkippedDedup++;
         } else {
+          batchSeenListings.add(listing.productListingId);
           batchPriceWrites.push({
             productListingId: listing.productListingId,
             price: String(product.price),
@@ -267,7 +290,7 @@ export class IngestionService {
     return {
       supermarketId: adapter.supermarketId,
       adapterName: adapter.name,
-      totalScraped: scrapeResult.products.length,
+      totalScraped: uniqueProducts.length,
       pricesUpdated,
       pricesSkippedDedup,
       discoveredNew,
@@ -366,8 +389,7 @@ export class IngestionService {
       const scrapedBrand = this.normalizeBrand(product.brand);
       const bestBrand = this.normalizeBrand(best.brand);
       const brandMatch =
-        (!scrapedBrand && !bestBrand) ||
-        (scrapedBrand && bestBrand && scrapedBrand === bestBrand);
+        (!scrapedBrand && !bestBrand) || (scrapedBrand && bestBrand && scrapedBrand === bestBrand);
 
       if (brandMatch) {
         // High confidence: auto-link by finding or creating a listing for this supermarket.

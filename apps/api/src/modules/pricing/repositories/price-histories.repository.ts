@@ -171,10 +171,7 @@ export class PriceHistoriesRepository {
    * row on the given date. Returns a Set for O(1) lookup.
    * Used by the ingestion pipeline to eliminate N individual dedup queries.
    */
-  async findListingIdsWithHistoryOnDate(
-    listingIds: string[],
-    date: Date,
-  ): Promise<Set<string>> {
+  async findListingIdsWithHistoryOnDate(listingIds: string[], date: Date): Promise<Set<string>> {
     if (listingIds.length === 0) return new Set();
 
     const startOfDay = new Date(date);

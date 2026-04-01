@@ -6,6 +6,28 @@ dist
 .env
 *.log
 .turbo
+
+# Next.js build output
+apps/web/.next
+
+# Mobile app (not needed for API build)
+apps/mobile/.expo
+
+# Parquet data files
+apps/pricecatcher
+
+# Forecast caches
 apps/forecast/.pytest_cache
 apps/forecast/**/.pytest_cache
 apps/forecast/pytest-cache-files-*
+apps/forecast/__pycache__
+
+# API uploads
+apps/api/uploads
+
+# Build artifacts
+build-output.txt
+check-result.txt
+
+# Docker infra (avoid recursive context)
+infrastructure/docker/html-*.txt

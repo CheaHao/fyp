@@ -97,8 +97,23 @@ export class ProductSeedingService {
 
   /**
    * Seed the baseline retailer: every scraped product becomes a new canonical product.
+   * If the supermarket already has seeded listings, skip baseline and use match mode
+   * instead to prevent creating duplicate products on repeated runs.
    */
   async seedBaseline(adapter: IRetailerAdapter): Promise<SeedingSummary> {
+    // Guard: if this supermarket already has listings, it was already seeded.
+    // Run in match mode instead to avoid creating thousands of duplicate products.
+    const existingListings = await this.productListingsRepository.findAllBySupermarketId(
+      adapter.supermarketId,
+    );
+    if (existingListings.length > 0) {
+      this.logger.log(
+        `[${adapter.name}] Supermarket already has ${existingListings.length} listings — ` +
+          `skipping baseline seeding, using match mode instead`,
+      );
+      return this.matchRetailer(adapter);
+    }
+
     const start = Date.now();
     let productsCreated = 0;
     let listingsCreated = 0;
@@ -109,12 +124,24 @@ export class ProductSeedingService {
     this.logger.log(`[${adapter.name}] Scraped ${scrapeResult.products.length} products`);
     errors.push(...scrapeResult.errors);
 
+    // Deduplicate by retailerSku — adapters iterating categories may return duplicates
+    const deduplicatedMap = new Map<string, ScrapedProduct>();
+    for (const product of scrapeResult.products) {
+      deduplicatedMap.set(product.retailerSku, product);
+    }
+    const uniqueProducts = Array.from(deduplicatedMap.values());
+    if (uniqueProducts.length < scrapeResult.products.length) {
+      this.logger.log(
+        `[${adapter.name}] Deduplicated ${scrapeResult.products.length - uniqueProducts.length} duplicate SKUs`,
+      );
+    }
+
     const batchId = `seed-${adapter.name}-${Date.now()}`;
     const now = new Date();
     const BATCH_SIZE = 100;
 
-    for (let i = 0; i < scrapeResult.products.length; i += BATCH_SIZE) {
-      const batch = scrapeResult.products.slice(i, i + BATCH_SIZE);
+    for (let i = 0; i < uniqueProducts.length; i += BATCH_SIZE) {
+      const batch = uniqueProducts.slice(i, i + BATCH_SIZE);
 
       try {
         const result = await this.seedBaselineBatch(batch, adapter.supermarketId, batchId, now);
@@ -127,9 +154,9 @@ export class ProductSeedingService {
         errors.push(msg);
       }
 
-      if ((i + BATCH_SIZE) % 500 === 0 || i + BATCH_SIZE >= scrapeResult.products.length) {
+      if ((i + BATCH_SIZE) % 500 === 0 || i + BATCH_SIZE >= uniqueProducts.length) {
         this.logger.log(
-          `[${adapter.name}] Progress: ${Math.min(i + BATCH_SIZE, scrapeResult.products.length)}/${scrapeResult.products.length}`,
+          `[${adapter.name}] Progress: ${Math.min(i + BATCH_SIZE, uniqueProducts.length)}/${uniqueProducts.length}`,
         );
       }
     }
@@ -160,7 +187,9 @@ export class ProductSeedingService {
     for (const scraped of batch) {
       const name = scraped.name.trim();
       if (!name) {
-        throw new Error(`Encountered empty product name during baseline seeding for ${scraped.retailerSku}`);
+        throw new Error(
+          `Encountered empty product name during baseline seeding for ${scraped.retailerSku}`,
+        );
       }
 
       // Check for existing product by exact name + brand
@@ -241,11 +270,23 @@ export class ProductSeedingService {
     this.logger.log(`[${adapter.name}] Scraped ${scrapeResult.products.length} products`);
     errors.push(...scrapeResult.errors);
 
+    // Deduplicate by retailerSku
+    const deduplicatedMap = new Map<string, ScrapedProduct>();
+    for (const product of scrapeResult.products) {
+      deduplicatedMap.set(product.retailerSku, product);
+    }
+    const uniqueProducts = Array.from(deduplicatedMap.values());
+    if (uniqueProducts.length < scrapeResult.products.length) {
+      this.logger.log(
+        `[${adapter.name}] Deduplicated ${scrapeResult.products.length - uniqueProducts.length} duplicate SKUs`,
+      );
+    }
+
     const batchId = `seed-${adapter.name}-${Date.now()}`;
     const now = new Date();
 
-    for (let i = 0; i < scrapeResult.products.length; i++) {
-      const scraped = scrapeResult.products[i];
+    for (let i = 0; i < uniqueProducts.length; i++) {
+      const scraped = uniqueProducts[i];
 
       try {
         const result = await this.matchAndInsert(scraped, adapter.supermarketId, batchId, now);
@@ -264,7 +305,7 @@ export class ProductSeedingService {
 
       if ((i + 1) % 500 === 0) {
         this.logger.log(
-          `[${adapter.name}] Progress: ${i + 1}/${scrapeResult.products.length} (matched=${matchedToExisting}, created=${productsCreated}, discovered=${stagedAsDiscovered})`,
+          `[${adapter.name}] Progress: ${i + 1}/${uniqueProducts.length} (matched=${matchedToExisting}, created=${productsCreated}, discovered=${stagedAsDiscovered})`,
         );
       }
     }

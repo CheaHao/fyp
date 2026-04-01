@@ -497,28 +497,32 @@ export interface UpdateSpendingInput {
 
 export interface MonthlyAnalytics {
   month: string;
-  total: number;
+  totalAmount: number;
   transactionCount: number;
 }
 
 export interface CategoryBreakdown {
   categoryId: string | null;
   categoryName: string;
-  total: number;
+  totalAmount: number;
+  itemCount: number;
   percentage: number;
 }
 
 export interface StoreBreakdown {
-  supermarketId: string | null;
+  storeId: string | null;
+  storeName: string;
   supermarketName: string;
-  total: number;
+  totalAmount: number;
+  transactionCount: number;
   percentage: number;
 }
 
 export interface SpendingTrend {
   period: string;
-  total: number;
+  totalAmount: number;
   transactionCount: number;
+  averagePerTransaction: number;
 }
 
 export interface Recommendation {
@@ -605,9 +609,11 @@ export interface SearchProductResult {
   unitLabel: string | null;
   unitSize: string | null;
   imageUrl: string | null;
-  lowestPrice: number | null;
-  supermarketName: string | null;
+  cheapestPrice: number | null;
+  cheapestRetailer: string | null;
+  retailerCount: number;
   isAidEligible: boolean;
+  isActive: boolean;
 }
 
 export interface SearchProductsParams {

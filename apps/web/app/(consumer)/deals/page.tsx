@@ -45,18 +45,18 @@ export default function DealsPage() {
                     <p className="text-xs text-muted-foreground">{product.brand}</p>
                   )}
                   <div className="mt-auto flex items-baseline gap-1.5 pt-1">
-                    {product.lowestPrice != null ? (
+                    {product.cheapestPrice != null ? (
                       <span className="text-sm font-semibold text-primary">
-                        {formatPrice(product.lowestPrice)}
+                        {formatPrice(product.cheapestPrice)}
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground">No price</span>
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
-                    {product.supermarketName && (
+                    {product.cheapestRetailer && (
                       <span className="text-[10px] text-muted-foreground">
-                        at {product.supermarketName}
+                        at {product.cheapestRetailer}
                       </span>
                     )}
                     {product.isAidEligible && (

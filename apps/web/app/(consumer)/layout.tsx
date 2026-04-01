@@ -3,15 +3,14 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ChevronDown, Menu, Search, ShoppingCart, TrendingDown, UserRound, X } from 'lucide-react';
+import { Bell, Menu, Search, ShoppingCart, TrendingDown, UserRound, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const navLinks = [
-  { href: '/categories', label: 'Categories', chevron: true },
-  { href: '/deals', label: 'Deals' },
-  { href: '/browse', label: "What's New" },
-  { href: '/browse', label: 'Delivery' },
+  { href: '/aid', label: 'Aid' },
+  { href: '/analytics', label: 'Analytics' },
+  { href: '/alerts', label: 'Alerts' },
 ];
 
 function ConsumerHeader() {
@@ -50,9 +49,6 @@ function ConsumerHeader() {
                 )}
               >
                 {link.label}
-                {'chevron' in link && link.chevron ? (
-                  <ChevronDown className="size-[11px] text-slate-400" />
-                ) : null}
               </Link>
             ))}
           </nav>
@@ -74,24 +70,32 @@ function ConsumerHeader() {
         <div className="hidden items-center gap-1 lg:flex">
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             asChild
-            className="h-9 gap-1.5 rounded-full px-3 text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            className="h-9 w-9 rounded-full text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           >
-            <Link href="/login">
-              <UserRound className="size-[15px]" />
-              <span>Account</span>
+            <Link href="/carts">
+              <ShoppingCart className="size-[15px]" />
             </Link>
           </Button>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             asChild
-            className="h-9 gap-1.5 rounded-full px-3 text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            className="h-9 w-9 rounded-full text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           >
-            <Link href="/carts">
-              <ShoppingCart className="size-[15px]" />
-              <span>Cart</span>
+            <Link href="/notifications">
+              <Bell className="size-[15px]" />
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            asChild
+            className="h-9 w-9 rounded-full text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <Link href="/profile">
+              <UserRound className="size-[15px]" />
             </Link>
           </Button>
         </div>
@@ -134,24 +138,28 @@ function ConsumerHeader() {
                 )}
               >
                 {link.label}
-                {'chevron' in link && link.chevron ? (
-                  <ChevronDown className="size-3.5 text-slate-500" />
-                ) : null}
               </Link>
             ))}
-            <Link
-              href="/login"
-              onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-            >
-              Account
-            </Link>
             <Link
               href="/carts"
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
             >
               Cart
+            </Link>
+            <Link
+              href="/notifications"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            >
+              Notifications
+            </Link>
+            <Link
+              href="/profile"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            >
+              Profile
             </Link>
           </nav>
         </div>
