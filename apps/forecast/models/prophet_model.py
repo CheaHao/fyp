@@ -5,11 +5,11 @@ Facebook Prophet is a Bayesian additive regression model that decomposes
 a time series into trend + seasonality + holidays. Under the hood it compiles
 a Stan model and runs MCMC sampling via CmdStanPy.
 
-This module is the "primary" forecasting model — it produces the best-quality
-predictions but requires at least 20 daily data points (moderate tier) to be
-reliable. For products with fewer observations, only the ETS baseline is used.
+This module is the forecasting model - it produces the best-quality
+predictions and is used for products with at least 5 daily data points.
+For products with fewer observations, no prediction is returned.
 
-Pipeline position:  data.py  →  worker.py  →  [prophet_model.py]  →  writer.py
+Pipeline position:  data.py  ->  worker.py  ->  [prophet_model.py]  ->  writer.py
 
 Output: one PredictionRow per (product, horizon) with point forecast (yhat),
         80% confidence interval (yhat_lower, yhat_upper), and % change from
@@ -35,21 +35,20 @@ class PredictionRow:
     A single prediction row ready for DB insertion into price_predictions.
 
     This dataclass is the shared contract between the model layer and writer.py.
-    Both prophet_model.py and ets_model.py produce lists of PredictionRow.
 
     Attributes:
         product_id:       UUID of the product being predicted.
         horizon_days:     How many days into the future (7, 14, or 30).
         predicted_at:     ISO timestamp of when the forecast was generated.
         target_date:      The specific future date being predicted (YYYY-MM-DD).
-        yhat:             Point forecast — predicted price in MYR.
+        yhat:             Point forecast - predicted price in MYR.
         yhat_lower:       Lower bound of the 80% confidence interval.
         yhat_upper:       Upper bound of the 80% confidence interval.
         base_price:       Most recent observed price (denominator for % change).
         pct_change:       Predicted % change from base_price to yhat.
         pct_change_lower: % change for yhat_lower (None if base_price is 0).
         pct_change_upper: % change for yhat_upper (None if base_price is 0).
-        model_name:       "prophet" or "ets-baseline".
+        model_name:       "prophet".
         model_version:    Semantic version from config.MODEL_VERSION.
         dataset_version:  Tag identifying the data snapshot (e.g. "ds-2026-03-17").
     """
@@ -76,8 +75,8 @@ def _compute_pct(value: float, base: float) -> float | None:
     Formula: ((value - base) / base) * 100
 
     Returns None if base is zero to avoid division-by-zero errors.
-    Used by both Prophet and ETS models to populate pct_change fields.
-    Clamped to ±999.9999 to fit the NUMERIC(7,4) column constraint.
+    Used by Prophet to populate pct_change fields.
+    Clamped to +/-999.9999 to fit the NUMERIC(7,4) column constraint.
     """
     if base == 0:
         return None
@@ -91,8 +90,8 @@ def train_prophet(product: ProductData, predicted_at: str) -> List[PredictionRow
 
     Steps:
       1. Configure Prophet based on product tier:
-         - Rich  (>= 90 pts): yearly seasonality ON  (enough data for annual patterns)
-         - Moderate (>= 20):   yearly seasonality OFF (not enough for a full year)
+         - Rich (>= 90 pts): yearly seasonality ON (enough data for annual patterns)
+         - Moderate / Sparse (>= 5): yearly seasonality OFF (not enough for a full year)
          - Weekly/daily seasonality always OFF (grocery prices don't have strong
            day-of-week or hour-of-day patterns in our data)
       2. Add Malaysian public holidays as regressors (holidays affect grocery prices).
@@ -107,14 +106,14 @@ def train_prophet(product: ProductData, predicted_at: str) -> List[PredictionRow
         predicted_at: ISO timestamp shared across all predictions in the batch.
 
     Returns:
-        List of PredictionRow — one per horizon (typically 3: 7d, 14d, 30d).
+        List of PredictionRow - one per horizon (typically 3: 7d, 14d, 30d).
         Empty list if base_price is 0 (can't compute meaningful % changes).
     """
     if product.base_price == 0:
         logger.warning("Product %s has base_price=0, skipping Prophet", product.product_id)
         return []
 
-    # Configure Prophet based on tier — only rich-tier products get yearly
+    # Configure Prophet based on tier - only rich-tier products get yearly
     # seasonality because they have enough history to estimate annual patterns.
     is_rich = product.tier == TIER_RICH_LABEL
     model = Prophet(
@@ -122,13 +121,15 @@ def train_prophet(product: ProductData, predicted_at: str) -> List[PredictionRow
         weekly_seasonality=False,         # Grocery prices don't vary by weekday
         daily_seasonality=False,          # No intra-day data
         interval_width=0.80,              # 80% confidence interval (industry standard)
+        uncertainty_samples=200,          # Reduced from default 1000 — 80% faster CI estimation
+        n_changepoints=15,                # Reduced from default 25 — fewer is sufficient for grocery prices
     )
 
     # Malaysian holidays (Hari Raya, Chinese New Year, etc.) significantly
     # impact grocery prices and shopping patterns.
     model.add_country_holidays(country_name="MY")
 
-    # Fit the model — this triggers CmdStanPy MCMC sampling behind the scenes.
+    # Fit the model - this triggers CmdStanPy MCMC sampling behind the scenes.
     # Each chain takes ~0.5-1s per product.
     model.fit(product.df)
 

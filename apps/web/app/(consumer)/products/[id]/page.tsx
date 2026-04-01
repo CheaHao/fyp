@@ -178,7 +178,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       {/* Charts grid */}
       <div className="grid gap-6 lg:grid-cols-2">
         <PriceHistoryChart data={histories} />
-        <PricePredictionCard predictions={predictions} />
+        <PricePredictionCard predictions={predictions} historyCount={histories.length} />
       </div>
     </div>
   );

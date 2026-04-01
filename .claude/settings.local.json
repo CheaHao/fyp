@@ -8,7 +8,11 @@
       "Bash(grep -n \"getOptionIcon\\\\|getOptionColor\" /d/dev/valuetrack/apps/mobile/app/cart/compare/[id].tsx)",
       "Bash(find /d/dev/valuetrack/packages -type f -name *.ts)",
       "Bash(grep -E \"\\\\.\\(ts|tsx|js|jsx\\)$\")",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(find /d/dev/valuetrack -name Dockerfile* -type f)",
+      "Bash(find /d/dev/valuetrack -path *migrations* -name *.sql)",
+      "Bash(grep -l \"price_predictions\" /d/dev/valuetrack/infrastructure/migrations/*.sql)",
+      "Bash(docker exec:*)"
     ]
   }
 }

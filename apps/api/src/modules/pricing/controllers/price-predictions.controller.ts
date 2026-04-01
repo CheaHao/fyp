@@ -102,7 +102,7 @@ export class PricePredictionsController {
   /**
    * GET /price-predictions/product/:productId/horizon/:horizonDays
    * Get predictions for a specific product and horizon (e.g. 7-day forecast).
-   * Returns both Prophet and ETS predictions if available.
+   * Returns Prophet predictions if available.
    */
   @Get('product/:productId/horizon/:horizonDays')
   async findByProductAndHorizon(

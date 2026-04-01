@@ -21,12 +21,12 @@ class TestClassifyTier:
 
     def test_insufficient_tier(self):
         assert classify_tier(0) == TIER_INSUFFICIENT_LABEL
-        assert classify_tier(9) == TIER_INSUFFICIENT_LABEL
+        assert classify_tier(4) == TIER_INSUFFICIENT_LABEL
 
     def test_boundary_values(self):
         """Test exact boundary values between tiers."""
-        assert classify_tier(9) == TIER_INSUFFICIENT_LABEL
-        assert classify_tier(10) == TIER_SPARSE_LABEL
+        assert classify_tier(4) == TIER_INSUFFICIENT_LABEL
+        assert classify_tier(5) == TIER_SPARSE_LABEL
         assert classify_tier(19) == TIER_SPARSE_LABEL
         assert classify_tier(20) == TIER_MODERATE_LABEL
         assert classify_tier(89) == TIER_MODERATE_LABEL

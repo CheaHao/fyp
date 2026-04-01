@@ -6,3 +6,6 @@ dist
 .env
 *.log
 .turbo
+apps/forecast/.pytest_cache
+apps/forecast/**/.pytest_cache
+apps/forecast/pytest-cache-files-*

@@ -18,7 +18,7 @@
  * What happens after triggering:
  *   - The NestJS API enqueues a job to the BullMQ "forecast" queue in Redis
  *   - The Python forecast worker (apps/forecast/) picks up the job
- *   - Prophet + ETS models are trained for all eligible products
+ *   - Prophet is trained for all eligible products
  *   - Predictions are written to the price_predictions table
  *   - The entire pipeline takes ~60-90 seconds for ~72 eligible products
  */

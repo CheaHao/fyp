@@ -7,17 +7,24 @@ import type { PricePrediction } from '@/types';
 
 interface PricePredictionCardProps {
   predictions: PricePrediction[];
+  historyCount?: number;
 }
 
-export function PricePredictionCard({ predictions }: PricePredictionCardProps) {
+export function PricePredictionCard({ predictions, historyCount = 0 }: PricePredictionCardProps) {
   if (predictions.length === 0) {
+    const hasEnoughHistory = historyCount >= 5;
+
     return (
       <Card className="rounded-2xl shadow-sm">
         <CardHeader>
           <CardTitle className="text-base">Price Predictions</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">No predictions available</p>
+          <p className="text-sm text-muted-foreground">
+            {hasEnoughHistory
+              ? 'No predictions available'
+              : 'Not enough data for prediction.'}
+          </p>
         </CardContent>
       </Card>
     );
@@ -74,6 +81,9 @@ export function PricePredictionCard({ predictions }: PricePredictionCardProps) {
             </div>
           );
         })}
+        <p className="text-xs text-muted-foreground">
+          Benchmark: RM{Number(predictions[0].basePrice).toFixed(2)}
+        </p>
         <p className="text-[10px] text-muted-foreground pt-1">
           Model: {predictions[0].modelName} v{predictions[0].modelVersion}
         </p>

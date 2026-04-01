@@ -13,7 +13,7 @@ There are 4 workers:
 | OpenDOSM Parquet Import | Node.js (BullMQ + hyparquet)      | `import`    | Admin parquet upload           | 11b   |
 | Ingestion (Scraper)     | Node.js (BullMQ + Playwright)     | `ingestion` | Scheduled (cron)               | 11c   |
 | Alert & Notification    | Node.js (BullMQ + Firebase Admin) | `alert`     | Scheduled / price update event | 11d   |
-| Forecast                | Python 3.12 (Prophet + ETS)       | `forecast`  | Scheduled (cron)               | 11e   |
+| Forecast                | Python 3.12 (Prophet)             | `forecast`  | Scheduled (cron)               | 11e   |
 
 ## Infrastructure (Phase 11a)
 
@@ -226,21 +226,20 @@ All workers share a base retry configuration:
 
 **Architecture**: Split-worker pattern — NestJS records `job_runs` via `BaseWorkerProcessor` hooks, Python container consumes from the same BullMQ queue and does the actual forecasting.
 
-**Pipeline**: Extract daily median prices (SQL: `PERCENTILE_CONT(0.5)` across retailers) → classify tier by data point count → train models (Prophet + ETS) → generate predictions for 7/14/30 day horizons → batch-write to `price_predictions` table
+**Pipeline**: Extract daily median prices (SQL: `PERCENTILE_CONT(0.5)` across retailers) → classify tier by data point count → train Prophet → generate predictions for 7/14/30 day horizons → batch-write to `price_predictions` table
 
 **Model selection by data tier**:
 
 | Tier         | Threshold | Models        | Rows per Product |
 | ------------ | --------- | ------------- | ---------------- |
-| Rich         | ≥ 90 pts  | Prophet + ETS | 6                |
-| Moderate     | ≥ 20 pts  | Prophet + ETS | 6                |
-| Sparse       | ≥ 10 pts  | ETS only      | 3                |
-| Insufficient | < 10 pts  | Skipped       | 0                |
+| Rich         | ≥ 90 pts  | Prophet       | 3                |
+| Moderate     | ≥ 20 pts  | Prophet       | 3                |
+| Sparse       | ≥ 5 pts   | Prophet       | 3                |
+| Insufficient | < 5 pts   | Skipped       | 0                |
 
 **Models**:
 
-- **Prophet** (primary): Bayesian additive regression with Malaysian holidays, tier-aware seasonality (rich = yearly ON, moderate = yearly OFF). 80% confidence interval
-- **ETS** (baseline): Holt-Winters Exponential Smoothing scaled by data (≥14 pts = trend + weekly seasonal, ≥5 pts = trend only, <5 = simple). Fallback if Prophet fails
+- **Prophet**: Bayesian additive regression with Malaysian holidays, tier-aware seasonality (rich = yearly ON, moderate/sparse = yearly OFF). 80% confidence interval
 
 **Output**: Each prediction includes `yhat`, `yhat_lower`, `yhat_upper`, `base_price`, `pct_change`, `pct_change_lower`, `pct_change_upper`
 

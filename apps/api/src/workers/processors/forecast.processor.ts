@@ -5,29 +5,27 @@ import { QueueName } from '@valuetrack/shared-types';
 import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { BaseWorkerProcessor } from '../base-worker.processor';
 
-// ─── FORECAST FLOW — Worker Processor Stub ──────────────────────────────────
+// FORECAST FLOW - Worker Processor Stub
 //
 // Architecture: The forecast feature uses a split-worker pattern:
 //
 //   NestJS API (this codebase)         Python Forecast Worker (apps/forecast/)
-//   ┌─────────────────────┐            ┌─────────────────────────────────┐
-//   │ Controller enqueues  │  BullMQ   │ worker.py consumes job          │
-//   │ job to Redis queue  ─┼──────────►│ → data.py extracts prices       │
-//   │                      │  "forecast"│ → prophet_model.py trains       │
-//   │ This processor       │   queue   │ → ets_model.py trains           │
-//   │ tracks job lifecycle │           │ → writer.py writes to DB        │
-//   └─────────────────────┘            └─────────────────────────────────┘
+//   ┌──────────────────────┐            ┌─────────────────────────────────────┐
+//   │ Controller enqueues  │  BullMQ    │ worker.py consumes job              │
+//   │ job to Redis queue   ├───────────▶│ → data.py extracts prices           │
+//   │                      │  "forecast"│ → Prophet model runs               │
+//   │ This processor       │   queue    │ → writer.py writes to DB           │
+//   │ tracks job lifecycle │            └─────────────────────────────────────┘
 //
 // Both the NestJS worker and the Python worker listen on the same BullMQ queue.
 // BullMQ dispatches a copy of each job to BOTH consumers:
-//   - Python worker: does the actual Prophet/ETS model training + DB writes
+//   - Python worker: does the actual Prophet model training + DB writes
 //   - NestJS worker (this file): only tracks job lifecycle in the job_runs table
 //     via BaseWorkerProcessor hooks (onActive, onCompleted, onFailed, etc.)
 //
 // Trigger sources:
 //   1. Manual: POST /api/v1/price-predictions/forecast/trigger (admin only)
 //   2. Cron:   FORECAST_CRON env var (default: "0 2 * * 0" = Sunday 2 AM)
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * Job data schema for forecast jobs.
@@ -66,12 +64,12 @@ export class ForecastProcessor extends BaseWorkerProcessor {
   async process(job: Job<ForecastJobData>): Promise<void> {
     const { productIds } = job.data ?? {};
     this.logger.log(
-      `Forecast job ${job.id} dispatched — ${productIds?.length ? `${productIds.length} products` : 'ALL products'}. ` +
+      `Forecast job ${job.id} dispatched - ${productIds?.length ? `${productIds.length} products` : 'ALL products'}. ` +
         `Actual processing handled by Python forecast container.`,
     );
 
     // The Python forecast worker (apps/forecast/) consumes the same BullMQ queue
-    // and performs the actual Prophet/ETS training. This NestJS processor exists
+    // and performs the actual Prophet model training. This NestJS processor exists
     // for job_runs lifecycle tracking via BaseWorkerProcessor hooks.
   }
 

@@ -9,7 +9,7 @@
 1. [Overview](#1-overview)
 2. [Model Stack](#2-model-stack)
    - [Facebook Prophet (Primary)](#facebook-prophet-primary)
-   - [Holt-Winters ETS (Baseline / Fallback)](#holt-winters-ets-baseline--fallback)
+   - [Holt-Winters ETS (Benchmark)](#holt-winters-ets-benchmark)
 3. [Data Sufficiency Tiers & Thresholds](#3-data-sufficiency-tiers--thresholds)
 4. [Why This Strategy](#4-why-this-strategy)
 5. [Alternative Models Considered](#5-alternative-models-considered)
@@ -67,7 +67,7 @@ $$y(t) = g(t) + s(t) + h(t) + \epsilon_t$$
 
 Prophet produces native upper/lower bounds (`yhat_upper`, `yhat_lower`) directly from posterior sampling, making the confidence intervals statistically grounded.
 
-### Holt-Winters ETS (Baseline / Fallback)
+### Holt-Winters ETS (Benchmark)
 
 | Property                | Value                                                                            |
 | ----------------------- | -------------------------------------------------------------------------------- |
@@ -88,7 +88,7 @@ $$\hat{y}_{t+h} = l_t + h \cdot b_t + s_{t+h-m}$$
 | $b_t$     | **Trend** — smoothed estimate of growth rate       |
 | $s_t$     | **Seasonal** — periodic adjustment (period $m$)    |
 
-ETS serves as both a **baseline comparator** and a **fallback** when Prophet fails (e.g., convergence issues, insufficient data for Bayesian sampling).
+ETS serves as a **baseline comparator** for supported tiers.
 
 ---
 
@@ -100,15 +100,15 @@ Not all products have the same amount of historical price data. The engine class
 | ---------------- | --------- | ---------------- | ------------------------- |
 | **Rich**         | ≥ 90 days | Prophet + ETS    | 6 (3 horizons × 2 models) |
 | **Moderate**     | ≥ 20 days | Prophet + ETS    | 6                         |
-| **Sparse**       | ≥ 2 days  | ETS only         | 3                         |
-| **Insufficient** | < 2 days  | Skipped entirely | 0                         |
+| **Sparse**       | ≥ 5 days  | ETS only         | 3                         |
+| **Insufficient** | < 5 days  | Skipped entirely | 0                         |
 
 **Why these thresholds:**
 
 - **90 days (rich):** Prophet's yearly seasonality (Fourier terms) needs at least ~3 months of data to detect meaningful periodic patterns. Below this, yearly seasonality is disabled and only the trend + holiday components are fitted.
 - **20 days (moderate):** Prophet's piecewise-linear trend fitting requires a minimum amount of history to place changepoints. Below ~20 points, the Bayesian sampler often fails to converge or produces degenerate posteriors.
-- **2 days (sparse):** ETS can mathematically fit with as few as 2 observations (a level and one update), so it acts as the last resort.
-- **< 2 days (insufficient):** No meaningful forecast is possible — the product is skipped.
+- **5 days (sparse):** ETS needs a small but non-trivial amount of history to form a stable benchmark.
+- **< 5 days (insufficient):** No meaningful forecast is possible — the product is skipped.
 
 On **rich** and **moderate** tiers, both models run so that the frontend can display **Prophet vs. ETS side-by-side**, letting users see if the models agree (high confidence) or diverge (uncertainty). If Prophet fails for any reason (convergence, numerical error), ETS results are still written — so the system is never left without a prediction for a product that meets the sparse threshold.
 
@@ -132,7 +132,7 @@ On **rich** and **moderate** tiers, both models run so that the frontend can dis
 
 1. **Lightweight and fast.** ETS trains in milliseconds versus Prophet's seconds-per-product. This makes it viable even for the sparse tier where data is limited.
 
-2. **No external dependencies.** Prophet requires CmdStan (a C++ MCMC sampler). ETS lives entirely in `statsmodels` — pure Python with NumPy. This reduces deployment complexity and provides a fallback if Stan has issues.
+2. **No external dependencies.** Prophet requires CmdStan (a C++ MCMC sampler). ETS lives entirely in `statsmodels` — pure Python with NumPy. This reduces deployment complexity and gives us a lightweight benchmark.
 
 3. **Classical benchmark.** ETS (Holt-Winters) is the most established baseline in time-series forecasting. Including it lets us validate that Prophet is actually adding value — if ETS consistently matches Prophet, it signals that the data may not have enough complexity to justify the heavier model.
 
@@ -210,7 +210,7 @@ The engineering challenge in ValueTrack's prediction engine is not the forecasti
 
 - **Data aggregation** — joining multi-retailer price histories into a clean daily median series.
 - **Tier classification** — dynamically selecting the right model combination based on data sufficiency.
-- **Fault tolerance** — graceful fallback from Prophet → ETS → skip, with structured logging at every stage.
+- **Fault tolerance** — structured logging and explicit skip handling for products with too little history.
 - **Pipeline orchestration** — BullMQ job management, Redis-based stop signals, progress tracking, and atomic database writes.
 
 This is where our custom engineering lives. The statistical models are commodity building blocks — powerful, proven, and best consumed as libraries.

@@ -2,8 +2,8 @@
 Batch writer for prediction results into the price_predictions table.
 
 This is the final stage of the forecast pipeline. It takes the flat list of
-PredictionRow objects produced by Prophet and ETS, and writes them to PostgreSQL
-in a single transaction.
+PredictionRow objects produced by Prophet, and writes them to PostgreSQL in a
+single transaction.
 
 Pipeline position:  data.py  →  worker.py  →  models/  →  [writer.py]
 
@@ -46,8 +46,7 @@ INSERT INTO price_predictions (
 """
 
 # DELETE_OLD_QUERY removes all previous predictions for a given product+model
-# combination before inserting the new ones. The WHERE clause uses both columns
-# to avoid deleting ETS rows when writing Prophet and vice versa.
+# combination before inserting the new ones.
 DELETE_OLD_QUERY = """
 DELETE FROM price_predictions
 WHERE product_id = %s AND model_name = %s
@@ -69,8 +68,8 @@ def write_predictions(predictions: List[PredictionRow]) -> int:
       3. COMMIT on success, ROLLBACK on any exception.
 
     Args:
-        predictions: Flat list of PredictionRow from both Prophet and ETS.
-                     Typically 432 rows for ~72 products × 3 horizons × 2 models.
+        predictions: Flat list of PredictionRow from Prophet.
+                     Typically 216 rows for ~72 products × 3 horizons.
 
     Returns:
         Number of rows inserted (len(predictions)).

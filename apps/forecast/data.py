@@ -13,7 +13,7 @@ Key concepts:
   - We aggregate across all retailers by taking the **daily median** price
     (PERCENTILE_CONT 0.5) so each product has one canonical price per day.
   - Products are classified into data-sufficiency **tiers** (rich / moderate /
-    sparse / insufficient) which determine which forecasting model(s) to apply.
+    sparse / insufficient) which determine whether forecasting can run.
 """
 
 import logging
@@ -91,10 +91,10 @@ def classify_tier(n: int) -> str:
     unique daily price observations it has.
 
     Mapping (thresholds defined in config.py):
-        >= 90 days  → "rich"         (Prophet + ETS)
-        >= 20 days  → "moderate"     (Prophet + ETS)
-        >= 2 days   → "sparse"       (ETS only)
-        <  2 days   → "insufficient" (skipped)
+        >= 90 days  → "rich"         (Prophet)
+        >= 20 days  → "moderate"     (Prophet)
+        >= 5 days   → "sparse"       (Prophet)
+        <  5 days   → "insufficient" (skipped)
     """
     if n >= TIER_RICH:
         return TIER_RICH_LABEL

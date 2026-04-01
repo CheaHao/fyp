@@ -44,8 +44,8 @@ REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 
 # ─── Forecast settings ───────────────────────────────────────────────────────
 # HORIZONS: the number of days into the future to predict.
-# For each product, both Prophet and ETS generate one prediction row per
-# horizon value, so 3 horizons × 2 models = 6 rows per product.
+# For each product, Prophet generates one prediction row per horizon value,
+# so 3 horizons = 3 rows per product.
 HORIZONS = [7, 14, 30]
 
 # Semantic version stamped onto every prediction row so downstream consumers
@@ -56,10 +56,10 @@ MODEL_VERSION = "1.0.0"
 # Products are classified into tiers based on how many daily price data points
 # they have. This determines which forecasting model(s) are applied:
 #
-#   rich     (>= 90 days)  → Prophet + ETS (both models)
-#   moderate (>= 20 days)  → Prophet + ETS (both models)
-#   sparse   (>= 2 days)   → ETS only (Prophet needs more data to be reliable)
-#   insufficient (< 2)     → skipped entirely (not enough data)
+#   rich     (>= 90 days)  → Prophet
+#   moderate (>= 20 days)  → Prophet
+#   sparse   (>= 5 days)   → Prophet
+#   insufficient (< 5)     → skipped entirely (not enough data)
 TIER_RICH = 90
 TIER_MODERATE = 20
-TIER_SPARSE = 2
+TIER_SPARSE = 5

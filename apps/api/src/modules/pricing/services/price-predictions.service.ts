@@ -76,7 +76,7 @@ export class PricePredictionsService {
 
   /**
    * List all predictions for a product (paginated).
-   * Returns both Prophet and ETS predictions, ordered by predicted_at DESC.
+   * Returns Prophet predictions, ordered by predicted_at DESC.
    */
   async findByProductId(productId: string, page: number = 1, limit: number = 20) {
     // Validate product exists (throws NotFoundException if not)
@@ -109,7 +109,7 @@ export class PricePredictionsService {
 
   /**
    * Get predictions for a specific product and horizon (e.g. 7-day forecasts).
-   * Useful for comparing Prophet vs ETS predictions at the same horizon.
+   * Useful for inspecting a product's forecast at the same horizon.
    */
   async findByProductIdAndHorizon(
     productId: string,

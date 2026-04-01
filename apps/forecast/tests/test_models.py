@@ -1,9 +1,7 @@
-"""Tests for Prophet and ETS model pipelines."""
+"""Tests for Prophet model pipeline."""
 
-import pandas as pd
 import pytest
 
-from data import ProductData, TIER_RICH_LABEL, TIER_MODERATE_LABEL, TIER_SPARSE_LABEL
 from models.prophet_model import _compute_pct, PredictionRow
 
 
@@ -73,7 +71,7 @@ class TestPredictionRowFields:
             pct_change=0.0,
             pct_change_lower=None,
             pct_change_upper=None,
-            model_name="ets-baseline",
+            model_name="prophet",
             model_version="1.0.0",
             dataset_version="ds-2026-03-01",
         )
