@@ -29,6 +29,7 @@ export interface Product {
   unitLabel: string | null;
   unitSize: string | null;
   barcode: string | null;
+  imageUrl: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -336,6 +337,7 @@ export interface AidProgram {
   aidProgramId: string;
   name: string;
   description: string | null;
+  balance?: string | number | null;
   createdAt: string;
 }
 
@@ -372,6 +374,17 @@ export interface UpdateAidProgramInput {
   description?: string;
 }
 
+// --- User Preferences ---
+
+export interface UserPreference {
+  userPreferenceId: string;
+  userId: string;
+  searchRadiusKm: string;
+  dietaryPreferences: string[] | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // --- Users ---
 
 export interface User {
@@ -405,8 +418,7 @@ export interface Cart {
   cartId: string;
   userId: string;
   name: string;
-  status: string;
-  itemCount: number;
+  status: 'active' | 'archived';
   createdAt: string;
   updatedAt: string;
 }
@@ -415,39 +427,60 @@ export interface CartItem {
   cartItemId: string;
   cartId: string;
   productId: string;
-  productName: string | null;
   quantity: number;
   createdAt: string;
   updatedAt: string;
+  product?: Product;
 }
 
 export interface CartDetail extends Cart {
   items: CartItem[];
 }
 
-export interface CartComparisonStore {
+export interface ComparisonStore {
   supermarketId: string;
   supermarketName: string;
-  totalPrice: number;
-  itemCount: number;
-  missingItems: string[];
-  items: {
-    productId: string;
-    productName: string;
-    quantity: number;
-    unitPrice: number | null;
-    subtotal: number | null;
-    available: boolean;
-  }[];
+  nearestStoreId: string;
+  storeName: string;
+  distanceKm: number;
+}
+
+export interface ComparisonAssignment {
+  productId: string;
+  productName: string;
+  brand: string | null;
+  assignedSupermarketId: string;
+  assignedSupermarketName: string;
+  price: string;
+  unitPrice: string | null;
+  quantity: number;
+  lineTotal: number;
+}
+
+export interface ComparisonOption {
+  label: 'cheapest' | 'nearest' | 'fewest_stops';
+  tags: ('cheapest' | 'nearest' | 'fewest_stops')[];
+  stores: ComparisonStore[];
+  assignments: ComparisonAssignment[];
+  totalCost: number;
+  maxDistanceKm: number;
+  totalDistanceKm: number;
+  storeCount: number;
+  extraCostVsCheapest: number | null;
+  extraDistanceKm: number | null;
+  extraStopsVsFewest: number | null;
 }
 
 export interface CartComparisonResponse {
   cartId: string;
-  stores: CartComparisonStore[];
+  cartName: string;
+  cheapest: ComparisonOption | null;
+  nearest: ComparisonOption | null;
+  fewestStops: ComparisonOption | null;
 }
 
 export interface CreateCartInput {
-  name: string;
+  name?: string;
 }
 
 export interface UpdateCartInput {
@@ -457,11 +490,35 @@ export interface UpdateCartInput {
 
 export interface AddCartItemInput {
   productId: string;
-  quantity: number;
+  quantity?: number;
 }
 
 export interface UpdateCartItemInput {
   quantity: number;
+}
+
+export interface AvailableItem {
+  productId: string;
+  productName: string;
+  brand: string | null;
+  quantity: number;
+}
+
+export interface UnavailableItem {
+  productId: string;
+  productName: string;
+  brand: string | null;
+  quantity: number;
+  cartItemId: string;
+}
+
+export interface AvailabilityResponse {
+  cartId: string;
+  radiusKm: number;
+  availableCount: number;
+  unavailableCount: number;
+  available: AvailableItem[];
+  unavailable: UnavailableItem[];
 }
 
 // --- Spending ---
@@ -497,6 +554,7 @@ export interface CreateSpendingInput {
   storeId?: string;
   occurredAt: string;
   totalAmount: number;
+  currency?: string;
   source: string;
   items: { productId?: string; quantity: number; unitPrice: number; lineTotal: number }[];
 }
@@ -554,11 +612,12 @@ export interface AlertRule {
   alertRuleId: string;
   userId: string;
   productId: string;
-  productName: string | null;
-  targetPrice: string;
-  direction: string;
+  productName?: string | null;
+  product?: Product;
+  targetPrice: number;
+  direction: 'above' | 'below';
   isActive: boolean;
-  cooldownMinutes: number | null;
+  cooldownMinutes: number;
   lastTriggeredAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -575,42 +634,55 @@ export interface AlertEvent {
 export interface CreateAlertRuleInput {
   productId: string;
   targetPrice: number;
-  direction: 'ABOVE' | 'BELOW';
+  direction: 'above' | 'below';
   cooldownMinutes?: number;
 }
 
 export interface UpdateAlertRuleInput {
   targetPrice?: number;
-  direction?: 'ABOVE' | 'BELOW';
+  direction?: 'above' | 'below';
   isActive?: boolean;
   cooldownMinutes?: number;
 }
 
 // --- SARA Recommendations ---
 
-export interface SaraBasketFilters {
-  budget: number;
-  supermarketId?: string;
-  dietaryTags?: string[];
-  priority?: string;
-  categoryIds?: string[];
-}
+export type DietaryTag = 'vegetarian' | 'pescatarian' | 'no_pork' | 'no_beef' | 'halal';
+
+export type RecommendationPriority = 'cheapest' | 'best_value' | 'my_habits';
 
 export interface SaraBasketProduct {
   productId: string;
-  productName: string;
+  name: string;
+  productName?: string;
   brand: string | null;
+  imageUrl: string | null;
+  categoryId: string | null;
   categoryName: string | null;
   price: number;
+  supermarketName: string;
+  priceTrend: {
+    direction: 'up' | 'down' | 'stable';
+    pctChange: number;
+  } | null;
   score: number;
   reasons: string[];
+}
+
+export interface SaraBasketFilters {
+  budget: number;
+  supermarketId: string;
+  dietaryTags: DietaryTag[];
+  priority: RecommendationPriority;
+  categoryIds?: string[];
 }
 
 export interface SaraBasketResponse {
   products: SaraBasketProduct[];
   totalCost: number;
   remainingBudget: number;
-  supermarkets: { supermarketId: string; supermarketName: string }[];
+  budget: number;
+  supermarkets: { supermarketId: string; name: string }[];
 }
 
 // --- Search ---

@@ -1,13 +1,47 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import type { AuditLog } from '@/types';
+import { API_BASE_URL } from '@/lib/constants';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatPrice(price: number, currency = 'MYR'): string {
+export function formatPrice(price: number): string {
   return `RM ${price.toFixed(2)}`;
+}
+
+export function resolveImageUri(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const base = API_BASE_URL.replace(/\/$/, '');
+  const path = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${base}${path}`;
+}
+
+export function calculateDistanceKm(
+  origin: { latitude: number; longitude: number },
+  destination: { latitude: number; longitude: number },
+): number {
+  const earthRadiusKm = 6371;
+  const dLat = toRadians(destination.latitude - origin.latitude);
+  const dLon = toRadians(destination.longitude - origin.longitude);
+  const startLat = toRadians(origin.latitude);
+  const endLat = toRadians(destination.latitude);
+
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(startLat) * Math.cos(endLat) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return earthRadiusKm * c * 1.3;
+}
+
+export function formatDistanceKm(distanceKm: number): string {
+  if (!Number.isFinite(distanceKm)) return 'Distance unavailable';
+  if (distanceKm < 1) return `${Math.round(distanceKm * 1000)} m away`;
+  return `${distanceKm.toFixed(1)} km away`;
 }
 
 export function formatDuration(ms: number): string {
@@ -95,4 +129,8 @@ export function describeAuditLog(log: AuditLog): string {
   const name = extractNameFromValue(newValue) ?? extractNameFromValue(oldValue);
   const entityLabel = formatLabel(entityType);
   return name ? `${entityLabel}: ${name}` : entityLabel;
+}
+
+function toRadians(value: number): number {
+  return (value * Math.PI) / 180;
 }

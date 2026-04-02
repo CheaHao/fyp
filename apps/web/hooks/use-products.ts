@@ -1,4 +1,5 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useQuery, useMutation, useQueryClient, useQueries } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { STALE_TIME_LIST, STALE_TIME_DETAIL, DEFAULT_PAGE_SIZE } from '@/lib/constants';
 import type {
@@ -37,10 +38,52 @@ export function useProducts(params: PaginatedParams & { categoryId?: string } = 
 export function useProduct(id: string) {
   return useQuery({
     queryKey: keys.detail(id),
-    queryFn: () => apiClient.get<ApiResponse<Product>>(`/products/${id}`),
+    queryFn: async () => {
+      const response = await apiClient.get<Product | ApiResponse<Product>>(`/products/${id}`);
+      if (response && typeof response === 'object' && 'data' in response) {
+        return (response as ApiResponse<Product>).data;
+      }
+      return response as Product;
+    },
     staleTime: STALE_TIME_DETAIL,
     enabled: !!id,
   });
+}
+
+export function useProductsByIds(ids: string[]) {
+  const uniqueIds = useMemo(() => [...new Set(ids.filter(Boolean))], [ids]);
+
+  const queries = useQueries({
+    queries: uniqueIds.map((id) => ({
+      queryKey: keys.detail(id),
+      queryFn: async () => {
+        const response = await apiClient.get<Product | ApiResponse<Product>>(`/products/${id}`);
+        if (response && typeof response === 'object' && 'data' in response) {
+          return (response as ApiResponse<Product>).data;
+        }
+        return response as Product;
+      },
+      staleTime: STALE_TIME_DETAIL,
+      enabled: !!id,
+    })),
+  });
+
+  const data = useMemo(() => {
+    const map = new Map<string, Product>();
+    queries.forEach((query, index) => {
+      if (query.data) {
+        map.set(uniqueIds[index], query.data);
+      }
+    });
+    return map;
+  }, [queries, uniqueIds]);
+
+  return {
+    data,
+    isLoading: queries.some((query) => query.isLoading),
+    isFetching: queries.some((query) => query.isFetching),
+    isError: queries.some((query) => query.isError),
+  };
 }
 
 export function useCreateProduct() {

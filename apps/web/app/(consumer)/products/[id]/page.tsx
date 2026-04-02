@@ -1,81 +1,496 @@
-'use client';
+﻿'use client';
 
-import { use } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueries } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ArrowLeft, TrendingDown, TrendingUp, Minus, ExternalLink } from 'lucide-react';
+import { useParams } from 'next/navigation';
+import {
+  ArrowLeft,
+  CalendarDays,
+  ChevronDown,
+  ChevronUp,
+  Clock3,
+  MapPin,
+  Minus,
+  Store,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PriceAlertDialog } from '@/components/consumer/price-alert-dialog';
+import { apiClient } from '@/lib/api-client';
 import { useProduct } from '@/hooks/use-products';
-import { useProductListings } from '@/hooks/use-retailers';
-import { useCurrentPrices } from '@/hooks/use-pricing';
-import { useLatestPrediction } from '@/hooks/use-pricing';
+import { useAddCartItem, useEnsureCart, useMyCart } from '@/hooks/use-carts';
+import { useProductListings, useStores, useSupermarkets } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
+import {
+  useCurrentPrices,
+  useDailyPriceHistory,
+  useLatestPrediction,
+  usePricePredictions,
+} from '@/hooks/use-pricing';
 import { formatPrice } from '@/lib/utils';
+import type { ApiResponse, CurrentPrice, PricePrediction, ProductListing } from '@/types';
 
-export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  const { data: productRes, isLoading: productLoading } = useProduct(id);
+type SupermarketPriceRow = {
+  key: string;
+  listingId: string;
+  supermarketName: string;
+  price: number;
+  unitPrice: number | null;
+  unitPriceUnit: string | null;
+  observedAt: string | null;
+  sourceUrl: string | null;
+};
+
+type HistoryPoint = {
+  date: string;
+  label: string;
+  price: number;
+};
+
+type NearbyStoreRow = {
+  storeId: string;
+  name: string;
+  address: string | null;
+  distanceKm: number;
+};
+
+const NEARBY_STORE_RADIUS_KM = 15;
+
+function parseNumber(value: string | number | null | undefined): number | null {
+  if (value == null) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function formatDateLabel(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  if (!year || !month || !day) return isoDate;
+  const d = new Date(year, month - 1, day);
+  return d.toLocaleDateString('en-MY', { day: 'numeric', month: 'short' });
+}
+
+function formatDateTime(value: string | null): string {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatRM(price: number): string {
+  return formatPrice(price).replace('RM ', 'RM');
+}
+
+function formatPackSize(unitSize: string | null, unitLabel: string | null): string {
+  const size = unitSize?.trim() ?? '';
+  const label = unitLabel?.trim() ?? '';
+  if (!size && !label) return 'N/A';
+  if (!size) return label;
+  if (!label) return size;
+
+  const sizeLower = size.toLowerCase();
+  const labelLower = label.toLowerCase();
+  if (sizeLower === labelLower || sizeLower.endsWith(labelLower)) return size;
+  return `${size} ${label}`;
+}
+
+function calculateDistanceKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const toRad = (degrees: number) => (degrees * Math.PI) / 180;
+  const earthRadiusKm = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function formatDistanceKm(distanceKm: number): string {
+  return `${distanceKm.toFixed(1)} km`;
+}
+
+function trendState(pctChange: number | null): 'up' | 'down' | 'flat' {
+  if (pctChange == null) return 'flat';
+  if (pctChange > 0.5) return 'up';
+  if (pctChange < -0.5) return 'down';
+  return 'flat';
+}
+
+function TrendChip({ pctChange }: { pctChange: number | null }) {
+  const state = trendState(pctChange);
+  const value = pctChange ?? 0;
+
+  if (state === 'up') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-1 text-[12px] font-semibold text-rose-600">
+        <TrendingUp className="size-3.5" />+{value.toFixed(1)}%
+      </span>
+    );
+  }
+  if (state === 'down') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-semibold text-emerald-700">
+        <TrendingDown className="size-3.5" />
+        {value.toFixed(1)}%
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2.5 py-1 text-[12px] font-semibold text-slate-600">
+      <Minus className="size-3.5" />
+      {value.toFixed(1)}%
+    </span>
+  );
+}
+
+function SectionShell({
+  id,
+  icon,
+  title,
+  children,
+}: {
+  id?: string;
+  icon: ReactNode;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_20px_rgba(15,23,42,0.05)] sm:p-6"
+    >
+      <div className="flex items-center gap-2.5">
+        <span className="inline-flex size-8 items-center justify-center rounded-lg bg-slate-100 text-emerald-800">
+          {icon}
+        </span>
+        <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-slate-950">
+          {title}
+        </h2>
+      </div>
+      <div className="mt-4 flex-1">{children}</div>
+    </section>
+  );
+}
+
+function ProductPageSkeleton() {
+  return (
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_right,rgba(132,204,22,0.16),transparent_45%),radial-gradient(circle_at_top_left,rgba(13,102,104,0.12),transparent_40%),linear-gradient(180deg,#f2fbf8_0%,#f7f8f4_46%,#f4f6f5_100%)]">
+      <div className="mx-auto max-w-7xl px-4 pb-8 pt-4 sm:px-6 lg:px-8">
+        <Skeleton className="h-5 w-44 rounded" />
+        <div className="mt-3 grid gap-4 lg:grid-cols-2">
+          <Skeleton className="h-[360px] rounded-xl" />
+          <Skeleton className="h-[360px] rounded-xl" />
+        </div>
+        <div className="mt-4 space-y-3">
+          <Skeleton className="h-56 rounded-lg" />
+          <Skeleton className="h-56 rounded-lg" />
+          <Skeleton className="h-56 rounded-lg" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function ProductDetailPage() {
+  const params = useParams<{ id: string | string[] }>();
+  const id = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const productId = id ?? '';
+  const hasGeolocationSupport = typeof navigator !== 'undefined' && !!navigator.geolocation;
+  const [imageErrored, setImageErrored] = useState(false);
+  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(
+    null,
+  );
+  const [locationDenied, setLocationDenied] = useState(!hasGeolocationSupport);
+  const [locationLoading, setLocationLoading] = useState(hasGeolocationSupport);
+  const [expandedSupermarkets, setExpandedSupermarkets] = useState<Set<string>>(new Set());
+  const [isPriceAlertDialogOpen, setPriceAlertDialogOpen] = useState(false);
+  const { data: myCart } = useMyCart();
+  const ensureCart = useEnsureCart();
+  const addCartItem = useAddCartItem();
+
+  const {
+    data: product,
+    isLoading: productLoading,
+    isError: isProductError,
+    error: productError,
+  } = useProduct(productId);
   const { data: listingsRes, isLoading: listingsLoading } = useProductListings({
-    productId: id,
+    productId,
     page: 1,
-    limit: 50,
+    limit: 100,
   });
   const { data: pricesRes, isLoading: pricesLoading } = useCurrentPrices({
-    productId: id,
+    productId,
     page: 1,
-    limit: 50,
+    limit: 100,
   });
-  const { data: predictionRes } = useLatestPrediction(id);
-  const { data: categoriesData } = useCategories({ page: 1, limit: 50 });
+  const { data: supermarketsRes } = useSupermarkets({ page: 1, limit: 200 });
+  const { data: storesRes, isLoading: storesLoading } = useStores({ page: 1, limit: 1000 });
+  const { data: categoriesRes } = useCategories({ page: 1, limit: 100 });
+  const { data: predictionsRes, isLoading: predictionsLoadingRaw } = usePricePredictions(productId);
+  const { data: latestPredictionRes, isLoading: latestPredictionLoading } =
+    useLatestPrediction(productId);
 
-  const product = productRes?.data;
-  const listings = listingsRes?.data ?? [];
-  const prices = pricesRes?.data ?? [];
-  const prediction = predictionRes?.data;
-  const categories = categoriesData?.data ?? [];
-  const categoryName = categories.find((c) => c.categoryId === product?.categoryId)?.categoryName;
+  useEffect(() => {
+    if (!hasGeolocationSupport) return;
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+        setLocationDenied(false);
+        setLocationLoading(false);
+      },
+      () => {
+        setLocationDenied(true);
+        setLocationLoading(false);
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 12_000,
+        maximumAge: 300_000,
+      },
+    );
+  }, [hasGeolocationSupport]);
+
+  const listingById = useMemo(() => {
+    const listings = listingsRes?.data ?? [];
+    return new Map<string, ProductListing>(listings.map((l) => [l.productListingId, l]));
+  }, [listingsRes?.data]);
+
+  const supermarketNameById = useMemo(() => {
+    const stores = supermarketsRes?.data ?? [];
+    return new Map<string, string>(stores.map((s) => [s.supermarketId, s.name]));
+  }, [supermarketsRes?.data]);
+
+  const listingIds = useMemo(
+    () => (listingsRes?.data ?? []).map((l) => l.productListingId),
+    [listingsRes?.data],
+  );
+
+  const shouldFetchListingPrices =
+    !!productId && !pricesLoading && (pricesRes?.data?.length ?? 0) === 0 && listingIds.length > 0;
+
+  const listingPriceQueries = useQueries({
+    queries: listingIds.slice(0, 40).map((listingId) => ({
+      queryKey: ['current-prices', 'listing', listingId],
+      queryFn: () =>
+        apiClient.get<ApiResponse<CurrentPrice>>(`/current-prices/listing/${listingId}`),
+      enabled: shouldFetchListingPrices,
+      retry: false,
+      staleTime: 60_000,
+    })),
+  });
+
+  const supermarketPrices = useMemo<SupermarketPriceRow[]>(() => {
+    const currentPrices =
+      (pricesRes?.data ?? []).length > 0
+        ? (pricesRes?.data ?? [])
+        : listingPriceQueries
+            .map((q) => q.data?.data ?? null)
+            .filter((v): v is CurrentPrice => v != null);
+    const grouped = new Map<string, SupermarketPriceRow>();
+
+    for (const p of currentPrices) {
+      const price = parseNumber(p.price);
+      if (price == null) continue;
+
+      const listing = listingById.get(p.productListingId);
+      const supermarketName =
+        p.supermarketName?.trim() ||
+        (listing ? supermarketNameById.get(listing.supermarketId) : null) ||
+        'Unknown Supermarket';
+      const key = supermarketName.toLowerCase();
+
+      const row: SupermarketPriceRow = {
+        key,
+        listingId: p.productListingId,
+        supermarketName,
+        price,
+        unitPrice: parseNumber(p.unitPrice),
+        unitPriceUnit: p.unitPriceUnit,
+        observedAt: p.observedAt ?? null,
+        sourceUrl: listing?.sourceUrl ?? null,
+      };
+
+      const existing = grouped.get(key);
+      if (!existing || row.price < existing.price) grouped.set(key, row);
+    }
+
+    return Array.from(grouped.values()).sort((a, b) => a.price - b.price);
+  }, [pricesRes?.data, listingPriceQueries, listingById, supermarketNameById]);
+
+  const cheapest = supermarketPrices[0] ?? null;
+  const minSupermarketPrice = supermarketPrices.length
+    ? Math.min(...supermarketPrices.map((row) => row.price))
+    : null;
+  const maxSupermarketPrice = supermarketPrices.length
+    ? Math.max(...supermarketPrices.map((row) => row.price))
+    : 1;
+
+  const nearbyStoresBySupermarketId = useMemo(() => {
+    const map = new Map<string, NearbyStoreRow[]>();
+    if (!userLocation) return map;
+
+    const stores = storesRes?.data ?? [];
+    for (const store of stores) {
+      if (!store.supermarketId || store.lat == null || store.lon == null) continue;
+
+      const distanceKm = calculateDistanceKm(
+        userLocation.latitude,
+        userLocation.longitude,
+        store.lat,
+        store.lon,
+      );
+      if (distanceKm > NEARBY_STORE_RADIUS_KM) continue;
+
+      const next = map.get(store.supermarketId) ?? [];
+      next.push({
+        storeId: store.storeId,
+        name: store.name,
+        address: store.address,
+        distanceKm,
+      });
+      map.set(store.supermarketId, next);
+    }
+
+    for (const rows of map.values()) {
+      rows.sort((a, b) => a.distanceKm - b.distanceKm);
+    }
+
+    return map;
+  }, [storesRes?.data, userLocation]);
+
+  const historyListingId =
+    cheapest?.listingId ?? listingsRes?.data?.[0]?.productListingId ?? undefined;
+  const historyStartDate = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 60);
+    return d.toISOString().slice(0, 10);
+  }, []);
+  const historyEndDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const { data: historyRes, isLoading: historyLoading } = useDailyPriceHistory({
+    productListingId: historyListingId,
+    startDate: historyStartDate,
+    endDate: historyEndDate,
+  });
+
+  const historyPoints = useMemo<HistoryPoint[]>(() => {
+    const rows = historyRes?.data ?? [];
+    return rows
+      .map((r) => {
+        const price = parseNumber(r.price);
+        if (price == null) return null;
+        return { date: r.date, label: formatDateLabel(r.date), price };
+      })
+      .filter((v): v is HistoryPoint => v != null);
+  }, [historyRes?.data]);
+
+  const historyChartPoints = useMemo<HistoryPoint[]>(() => {
+    if (historyPoints.length > 0) return historyPoints;
+    if (!cheapest) return [];
+    return [
+      { date: historyStartDate, label: 'Earlier', price: cheapest.price },
+      { date: historyEndDate, label: 'Now', price: cheapest.price },
+    ];
+  }, [historyPoints, cheapest, historyStartDate, historyEndDate]);
+
+  const historyLow = historyChartPoints.length
+    ? Math.min(...historyChartPoints.map((d) => d.price))
+    : null;
+  const historyHigh = historyChartPoints.length
+    ? Math.max(...historyChartPoints.map((d) => d.price))
+    : null;
+
+  const forecasts = useMemo<PricePrediction[]>(() => {
+    const predictionRows = predictionsRes?.data ?? [];
+    const sorted = [...predictionRows].sort(
+      (a, b) => new Date(b.predictedAt).getTime() - new Date(a.predictedAt).getTime(),
+    );
+    const byHorizon = new Map<number, PricePrediction>();
+    for (const row of sorted) {
+      if (!byHorizon.has(row.horizonDays)) byHorizon.set(row.horizonDays, row);
+    }
+    const rows = Array.from(byHorizon.values()).sort((a, b) => a.horizonDays - b.horizonDays);
+    if (rows.length > 0) return rows;
+    return latestPredictionRes?.data ? [latestPredictionRes.data] : [];
+  }, [predictionsRes?.data, latestPredictionRes]);
+
+  const predictionsLoading = predictionsLoadingRaw || latestPredictionLoading;
+
+  const categories = categoriesRes?.data ?? [];
+  const categoryName =
+    categories.find((c) => c.categoryId === product?.categoryId)?.categoryName ?? null;
+  const packSize = formatPackSize(product?.unitSize ?? null, product?.unitLabel ?? null);
+
+  const listingFallbackErrorCount = listingPriceQueries.filter((q) => q.isError).length;
+  const listingFallbackSuccessCount = listingPriceQueries.filter((q) => q.isSuccess).length;
+  const listingFallbackLoadingCount = listingPriceQueries.filter((q) => q.isFetching).length;
+  const isPriceFallbackLoading =
+    shouldFetchListingPrices &&
+    listingFallbackSuccessCount === 0 &&
+    listingFallbackErrorCount === 0 &&
+    listingFallbackLoadingCount > 0;
+  const hasSupermarketDataFetchIssue =
+    shouldFetchListingPrices && listingFallbackSuccessCount === 0 && listingFallbackErrorCount > 0;
 
   const isLoading = productLoading || listingsLoading || pricesLoading;
+  const isAddingToCart = ensureCart.isPending || addCartItem.isPending;
 
-  // Build price comparison: merge listings with their current prices
-  const priceComparison = listings
-    .map((listing) => {
-      const price = prices.find((p) => p.productListingId === listing.productListingId);
-      return {
-        listingId: listing.productListingId,
-        supermarketName: price?.supermarketName ?? 'Unknown',
-        price: price ? parseFloat(price.price) : null,
-        unitPrice: price?.unitPrice ? parseFloat(price.unitPrice) : null,
-        unitPriceUnit: price?.unitPriceUnit,
-        observedAt: price?.observedAt,
-        sourceUrl: listing.sourceUrl,
-      };
-    })
-    .filter((item) => item.price !== null)
-    .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+  async function handleAddToCart() {
+    if (!product) return;
+    try {
+      let cartId = myCart?.cartId;
+      if (!cartId) {
+        const ensuredCart = await ensureCart.mutateAsync();
+        cartId = ensuredCart.cartId;
+      }
+      if (!cartId) throw new Error('Could not create cart. Please try again.');
 
-  const cheapest = priceComparison[0]?.price;
-  const mostExpensive =
-    priceComparison.length > 1 ? priceComparison[priceComparison.length - 1]?.price : null;
-  const savingsAmount = cheapest != null && mostExpensive != null ? mostExpensive - cheapest : null;
+      await addCartItem.mutateAsync({
+        cartId,
+        productId: product.productId,
+        quantity: 1,
+      });
 
-  // Prediction info
-  const pctChange = prediction ? parseFloat(prediction.pctChange) : null;
-  const predictedPrice = prediction ? parseFloat(prediction.yhat) : null;
+      toast.success(`${product.name} added to cart`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to add item to cart');
+    }
+  }
 
-  if (isLoading) {
+  if (!productId) return <ProductPageSkeleton />;
+  if (isLoading) return <ProductPageSkeleton />;
+
+  if (isProductError) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <Skeleton className="mb-6 h-5 w-40" />
-        <div className="grid gap-8 lg:grid-cols-2">
-          <Skeleton className="aspect-square rounded-lg" />
-          <div className="space-y-4">
-            <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-5 w-1/4" />
-            <Skeleton className="h-10 w-1/3" />
-            <Skeleton className="h-40 w-full" />
-          </div>
+      <div className="min-h-screen bg-[radial-gradient(circle_at_top_right,rgba(132,204,22,0.16),transparent_45%),radial-gradient(circle_at_top_left,rgba(13,102,104,0.12),transparent_40%),linear-gradient(180deg,#f2fbf8_0%,#f7f8f4_46%,#f4f6f5_100%)]">
+        <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
+          <p className="text-slate-700">Could not load this product.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {productError instanceof Error ? productError.message : 'Unknown error'}
+          </p>
         </div>
       </div>
     );
@@ -83,222 +498,394 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   if (!product) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
-        <p className="text-muted-foreground">Product not found.</p>
-        <Button variant="link" asChild className="mt-2">
-          <Link href="/browse">Back to browsing</Link>
-        </Button>
+      <div className="min-h-screen bg-[radial-gradient(circle_at_top_right,rgba(132,204,22,0.16),transparent_45%),radial-gradient(circle_at_top_left,rgba(13,102,104,0.12),transparent_40%),linear-gradient(180deg,#f2fbf8_0%,#f7f8f4_46%,#f4f6f5_100%)]">
+        <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
+          <p className="text-slate-600">Product not found.</p>
+          <Button asChild variant="link" className="mt-2 text-emerald-700">
+            <Link href="/browse">Back to browse</Link>
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      {/* Breadcrumb */}
-      <nav className="mb-6 flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Link href="/browse" className="hover:text-foreground">
-          Products
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_right,rgba(132,204,22,0.16),transparent_45%),radial-gradient(circle_at_top_left,rgba(13,102,104,0.12),transparent_40%),linear-gradient(180deg,#f2fbf8_0%,#f7f8f4_46%,#f4f6f5_100%)]">
+      <div className="mx-auto max-w-7xl px-4 pb-8 pt-4 sm:px-6 lg:px-8">
+        <Link
+          href="/browse"
+          className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-800 hover:text-emerald-900"
+        >
+          <ArrowLeft className="size-4" />
+          Back to browse
         </Link>
-        <span>/</span>
-        {categoryName && (
-          <>
-            <Link
-              href={`/browse?categoryId=${product.categoryId}`}
-              className="hover:text-foreground"
-            >
-              {categoryName}
-            </Link>
-            <span>/</span>
-          </>
-        )}
-        <span className="truncate text-foreground">{product.name}</span>
-      </nav>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-        {/* Left — product visual */}
-        <div>
-          <div className="flex aspect-square items-center justify-center rounded-lg border border-border bg-muted">
-            <span className="font-display text-7xl text-muted-foreground/30">
-              {product.name.charAt(0).toUpperCase()}
-            </span>
-          </div>
-        </div>
-
-        {/* Right — product info */}
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-            {product.name}
-          </h1>
-
-          {/* Meta */}
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {product.brand && <span>{product.brand}</span>}
-            {product.brand && product.unitLabel && <span className="text-border">·</span>}
-            {product.unitLabel && (
-              <span>
-                {product.unitSize} {product.unitLabel}
-              </span>
-            )}
-            {categoryName && (
-              <>
-                <span className="text-border">·</span>
-                <Link
-                  href={`/browse?categoryId=${product.categoryId}`}
-                  className="hover:text-foreground"
-                >
-                  {categoryName}
-                </Link>
-              </>
-            )}
-          </div>
-
-          {/* Best price */}
-          {cheapest != null && (
-            <div className="mt-6">
-              <p className="text-sm text-muted-foreground">Lowest price</p>
-              <p className="mt-0.5 text-3xl font-bold tracking-tight text-primary">
-                {formatPrice(cheapest)}
-              </p>
-              {priceComparison[0]?.supermarketName && (
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  at {priceComparison[0].supermarketName}
-                </p>
-              )}
-              {savingsAmount != null && savingsAmount > 0 && (
-                <p className="mt-1 text-sm font-medium text-green-600 dark:text-green-400">
-                  Save up to {formatPrice(savingsAmount)} by comparing stores
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Price prediction */}
-          {pctChange != null && predictedPrice != null && (
-            <div className="mt-4 rounded-lg border border-border bg-card p-3">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                7-Day Price Forecast
-              </p>
-              <div className="mt-1 flex items-center gap-2">
-                {pctChange < -1 ? (
-                  <TrendingDown className="size-4 text-green-600 dark:text-green-400" />
-                ) : pctChange > 1 ? (
-                  <TrendingUp className="size-4 text-red-500" />
+        <div className="mt-3 overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_14px_38px_rgba(15,23,42,0.08)]">
+          <section className="grid gap-0 border-b border-slate-200 xl:grid-cols-[minmax(240px,0.72fr)_minmax(0,1.28fr)]">
+            <div className="p-4 sm:p-4.5 xl:border-r xl:border-slate-200">
+              <div className="flex items-center justify-center rounded-2xl bg-white p-3.5">
+                {product.imageUrl && !imageErrored ? (
+                  <img
+                    src={product.imageUrl}
+                    alt={product.name}
+                    className="h-full max-h-[260px] w-full max-w-[260px] object-contain"
+                    onError={() => setImageErrored(true)}
+                  />
                 ) : (
-                  <Minus className="size-4 text-muted-foreground" />
+                  <div className="flex size-32 items-center justify-center rounded-2xl bg-emerald-100 text-[3rem] font-bold text-emerald-800/40">
+                    {product.name.charAt(0).toUpperCase()}
+                  </div>
                 )}
-                <span className="text-sm font-medium">{formatPrice(predictedPrice)}</span>
-                <span
-                  className={`text-sm font-medium ${
-                    pctChange < -1
-                      ? 'text-green-600 dark:text-green-400'
-                      : pctChange > 1
-                        ? 'text-red-500'
-                        : 'text-muted-foreground'
-                  }`}
-                >
-                  ({pctChange > 0 ? '+' : ''}
-                  {pctChange.toFixed(1)}%)
-                </span>
               </div>
-              {prediction?.targetDate && (
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Predicted for{' '}
-                  {new Date(prediction.targetDate).toLocaleDateString('en-MY', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
-                </p>
-              )}
             </div>
-          )}
 
-          {/* Price comparison table */}
-          {priceComparison.length > 0 && (
-            <div className="mt-6">
-              <h2 className="mb-3 text-base font-semibold">Price Comparison</h2>
-              <div className="overflow-hidden rounded-lg border border-border">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/50">
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground">
-                        Supermarket
-                      </th>
-                      <th className="px-3 py-2 text-right font-medium text-muted-foreground">
-                        Price
-                      </th>
-                      <th className="hidden px-3 py-2 text-right font-medium text-muted-foreground sm:table-cell">
-                        Unit Price
-                      </th>
-                      <th className="hidden px-3 py-2 text-right font-medium text-muted-foreground md:table-cell">
-                        Updated
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {priceComparison.map((item, i) => (
-                      <tr
-                        key={item.listingId}
-                        className={`border-b border-border last:border-b-0 ${
-                          i === 0 ? 'bg-green-50/50 dark:bg-green-950/20' : ''
-                        }`}
+            <div className="p-4 sm:p-5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">
+                Supermarket Price Comparison
+              </p>
+              <h1 className="mt-2 font-display text-[1.6rem] font-bold leading-tight tracking-tight text-slate-950 sm:text-[1.82rem]">
+                {product.name}
+              </h1>
+
+              <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/90 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                  Current Price
+                </p>
+                {cheapest ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <p className="text-[1.85rem] font-extrabold leading-none text-emerald-900 sm:text-[2.05rem]">
+                      {formatRM(cheapest.price)}
+                    </p>
+                    {cheapest.observedAt && (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                        <Clock3 className="size-3.5" />
+                        Updated {formatDateTime(cheapest.observedAt)}
+                      </span>
+                    )}
+                    <p className="w-full text-xs text-slate-500">
+                      Lowest current price from {cheapest.supermarketName}
+                    </p>
+                    {minSupermarketPrice != null && (
+                      <p className="w-full text-xs text-slate-500">
+                        Range {formatRM(minSupermarketPrice)} - {formatRM(maxSupermarketPrice)} across{' '}
+                        {supermarketPrices.length} supermarket
+                        {supermarketPrices.length === 1 ? '' : 's'}
+                      </p>
+                    )}
+                  </div>
+                ) : isPriceFallbackLoading ? (
+                  <div className="mt-2 space-y-2">
+                    <Skeleton className="h-11 w-44 rounded-xl" />
+                    <Skeleton className="h-3 w-56 rounded" />
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-slate-500">
+                    Current pricing is not available yet. Compare across stores once data updates.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
+                <p>
+                  <span className="font-semibold text-slate-900">Category:</span>{' '}
+                  {categoryName ?? 'Uncategorized'}
+                </p>
+                <p>
+                  <span className="font-semibold text-slate-900">Size:</span> {packSize}
+                </p>
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPriceAlertDialogOpen(true)}
+                  className="h-12 rounded-2xl border border-emerald-900 px-6 text-base font-semibold text-emerald-900 transition-colors hover:bg-emerald-50"
+                >
+                  Set Price Alert
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  disabled={isAddingToCart}
+                  className="h-12 rounded-2xl bg-emerald-900 px-6 text-base font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-emerald-900/65"
+                >
+                  {isAddingToCart ? 'Adding...' : 'Add to cart'}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <div className="grid gap-5 p-4 xl:grid-cols-3 xl:p-5">
+            <SectionShell
+              id="supermarket-prices"
+              icon={<Store className="size-4" />}
+              title="Prices At Different Supermarkets"
+            >
+              {supermarketPrices.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="pb-1 text-xs text-slate-600">
+                    {locationLoading
+                      ? 'Checking your location for nearby stores...'
+                      : locationDenied
+                        ? `Turn on location to see nearby stores within ${NEARBY_STORE_RADIUS_KM} km.`
+                        : userLocation
+                          ? `Expand a supermarket to view stores within ${NEARBY_STORE_RADIUS_KM} km of you.`
+                          : 'Nearby store details are currently unavailable.'}
+                  </p>
+                  {supermarketPrices.map((row) => {
+                    const lowestSupermarketPrice = supermarketPrices[0]?.price ?? row.price;
+                    const spread = Math.max(maxSupermarketPrice - lowestSupermarketPrice, 0.01);
+                    const relative =
+                      supermarketPrices.length > 1 ? (maxSupermarketPrice - row.price) / spread : 1;
+                    const width =
+                      supermarketPrices.length > 1 ? Math.max(18 + relative * 70, 18) : 72;
+                    const isCheapest = row.listingId === cheapest?.listingId;
+                    const supermarketId = listingById.get(row.listingId)?.supermarketId ?? null;
+                    const canExpand = !!supermarketId && !!userLocation;
+                    const nearbyStores = supermarketId
+                      ? nearbyStoresBySupermarketId.get(supermarketId) ?? []
+                      : [];
+                    const isExpanded = supermarketId ? expandedSupermarkets.has(supermarketId) : false;
+                    return (
+                      <div
+                        key={`${row.key}-${row.listingId}`}
+                        className={`py-2.5 ${isCheapest ? 'bg-emerald-50/50' : ''}`}
                       >
-                        <td className="px-3 py-2.5">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">{item.supermarketName}</span>
-                            {i === 0 && (
-                              <Badge variant="default" className="h-4 text-[10px]">
-                                Cheapest
-                              </Badge>
+                        <div className="flex items-center gap-4">
+                          <div className="min-w-0 shrink-0 basis-[132px]">
+                            <p className="text-[13px] font-semibold leading-tight text-slate-900 sm:text-sm">
+                              {row.supermarketName}
+                            </p>
+                            {row.sourceUrl && (
+                              <Link
+                                href={row.sourceUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-1 inline-flex text-[11px] font-semibold text-emerald-700 hover:text-emerald-800"
+                              >
+                                View Listing
+                              </Link>
                             )}
                           </div>
-                        </td>
-                        <td className="px-3 py-2.5 text-right">
-                          <span className={i === 0 ? 'font-semibold text-primary' : 'font-medium'}>
-                            {item.price != null ? formatPrice(item.price) : '—'}
-                          </span>
-                        </td>
-                        <td className="hidden px-3 py-2.5 text-right text-muted-foreground sm:table-cell">
-                          {item.unitPrice != null
-                            ? `${formatPrice(item.unitPrice)}${item.unitPriceUnit ? `/${item.unitPriceUnit}` : ''}`
-                            : '—'}
-                        </td>
-                        <td className="hidden px-3 py-2.5 text-right text-xs text-muted-foreground md:table-cell">
-                          {item.observedAt
-                            ? new Date(item.observedAt).toLocaleDateString('en-MY', {
-                                day: 'numeric',
-                                month: 'short',
-                              })
-                            : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
 
-          {/* No prices */}
-          {!isLoading && priceComparison.length === 0 && (
-            <div className="mt-6 rounded-lg border border-border bg-muted/50 p-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                No price data available for this product yet.
-              </p>
-            </div>
-          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70">
+                              <div
+                                className={`h-full rounded-full ${
+                                  isCheapest
+                                    ? 'bg-[linear-gradient(90deg,#16a34a,#86efac)]'
+                                    : 'bg-[linear-gradient(90deg,#14b8a6,#22d3ee)]'
+                                }`}
+                                style={{ width: `${width}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center justify-end gap-2">
+                            <p
+                              className={`text-[0.98rem] font-bold leading-none sm:text-[1.05rem] ${
+                                isCheapest ? 'text-emerald-700' : 'text-slate-900'
+                              }`}
+                            >
+                              {formatRM(row.price)}
+                            </p>
+                            {isCheapest && (
+                              <span className="inline-flex rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                                Cheapest
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs text-slate-600">
+                              {canExpand
+                                ? nearbyStores.length > 0
+                                  ? `${nearbyStores.length} nearby store${nearbyStores.length === 1 ? '' : 's'} within ${NEARBY_STORE_RADIUS_KM} km`
+                                  : `No stores found within ${NEARBY_STORE_RADIUS_KM} km`
+                                : locationDenied
+                                  ? 'Location permission is needed for nearby store details.'
+                                  : 'Nearby store details are unavailable.'}
+                            </p>
+                            {canExpand && nearbyStores.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedSupermarkets((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(supermarketId)) next.delete(supermarketId);
+                                    else next.add(supermarketId);
+                                    return next;
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                              >
+                                {isExpanded ? 'Hide Stores' : 'Show Stores'}
+                                {isExpanded ? (
+                                  <ChevronUp className="size-3.5" />
+                                ) : (
+                                  <ChevronDown className="size-3.5" />
+                                )}
+                              </button>
+                            )}
+                          </div>
+                          {isExpanded && (
+                            <div className="mt-2 space-y-1.5">
+                              {storesLoading ? (
+                                <p className="text-xs text-slate-500">Loading nearby stores...</p>
+                              ) : (
+                                nearbyStores.slice(0, 6).map((store) => (
+                                  <div
+                                    key={store.storeId}
+                                    className="rounded-md border border-slate-200 bg-white px-2.5 py-2"
+                                  >
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <p className="truncate text-xs font-semibold text-slate-900">
+                                          {store.name}
+                                        </p>
+                                        {store.address && (
+                                          <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                                            {store.address}
+                                          </p>
+                                        )}
+                                      </div>
+                                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-700">
+                                        <MapPin className="size-3.5 text-emerald-700" />
+                                        {formatDistanceKm(store.distanceKm)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : isPriceFallbackLoading ? (
+                <div className="space-y-2">
+                  {Array.from({ length: 3 }).map((_, idx) => (
+                    <Skeleton key={idx} className="h-20 rounded-xl" />
+                  ))}
+                </div>
+              ) : hasSupermarketDataFetchIssue ? (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-6 text-center text-sm text-rose-700">
+                  Could not load supermarket prices. Please refresh the page.
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
+                  No price records available yet for this product.
+                </div>
+              )}
+            </SectionShell>
+
+            <SectionShell icon={<CalendarDays className="size-4" />} title="Price History">
+              {historyLoading ? (
+                <Skeleton className="h-56 w-full rounded-xl" />
+              ) : historyChartPoints.length > 0 ? (
+                <div>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <span className="inline-flex items-center rounded-md bg-emerald-50 px-3 py-1 font-semibold text-emerald-800 ring-1 ring-emerald-200">
+                      Lowest: {historyLow != null ? formatRM(historyLow) : 'N/A'}
+                    </span>
+                    <span className="inline-flex items-center rounded-md bg-red-50 px-3 py-1 font-semibold text-amber-900 ring-1 ring-red-200">
+                      Highest: {historyHigh != null ? formatRM(historyHigh) : 'N/A'}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 h-56 rounded-xl border border-slate-200 bg-white p-2.5">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={historyChartPoints}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.25)" />
+                        <XAxis
+                          dataKey="label"
+                          tick={{ fontSize: 11, fill: '#64748b' }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          tick={{ fontSize: 11, fill: '#64748b' }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={58}
+                          tickFormatter={(value: number) => `RM${value.toFixed(0)}`}
+                        />
+                        <Tooltip
+                          formatter={(value) => formatRM(Number(value ?? 0))}
+                          labelFormatter={(label) => `Date: ${String(label ?? '')}`}
+                          contentStyle={{
+                            borderRadius: 10,
+                            border: '1px solid #d1d5db',
+                            backgroundColor: '#ffffff',
+                          }}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="price"
+                          stroke="#0d6668"
+                          strokeWidth={2.5}
+                          dot={{ r: 2.5, stroke: '#0d6668', strokeWidth: 2, fill: '#ffffff' }}
+                          activeDot={{ r: 4.5, fill: '#84cc16' }}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
+                  No price history available yet for this product.
+                </div>
+              )}
+            </SectionShell>
+
+            <SectionShell icon={<TrendingUp className="size-4" />} title="Price Forecast">
+              {predictionsLoading ? (
+                <div className="space-y-2">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <Skeleton key={i} className="h-12 rounded-xl" />
+                  ))}
+                </div>
+              ) : forecasts.length > 0 ? (
+                <div className="space-y-2">
+                  {forecasts.map((f) => {
+                    const pctChange = parseNumber(f.pctChange);
+                    return (
+                      <div
+                        key={f.pricePredictionId}
+                        className="flex items-center gap-3 rounded-2xl px-4 py-3"
+                      >
+                        <div className="inline-flex items-center gap-2">
+                          <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-slate-700">
+                            {f.horizonDays}-Day Forecast
+                          </p>
+                          <TrendChip pctChange={pctChange} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <p className="px-4 pt-1 text-xs text-slate-500">
+                    This forecast is for reference only and actual prices may vary.
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
+                  No forecast available yet for this product.
+                </div>
+              )}
+            </SectionShell>
+          </div>
         </div>
       </div>
-
-      {/* Back link */}
-      <div className="mt-8">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/browse">
-            <ArrowLeft className="mr-1 size-4" />
-            Back to products
-          </Link>
-        </Button>
-      </div>
+      <PriceAlertDialog
+        key={`product-alert-${isPriceAlertDialogOpen ? 'open' : 'closed'}`}
+        open={isPriceAlertDialogOpen}
+        onOpenChange={setPriceAlertDialogOpen}
+        productId={product.productId}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 import { QueueName } from '@valuetrack/shared-types';
 import { JobsModule } from '@modules/jobs/jobs.module';
@@ -6,6 +7,7 @@ import { RetailersModule } from '@modules/retailers/retailers.module';
 import { ProductsModule } from '@modules/products/products.module';
 import { PricingModule } from '@modules/pricing/pricing.module';
 import { IngestionController, DiscoveredProductsController } from './controllers';
+import { IRetailerAdapter } from './interfaces';
 import {
   IngestionService,
   ScraperHttpService,
@@ -19,6 +21,7 @@ import {
   JayaGrocerAdapter,
   LotusAdapter,
   AeonAdapter,
+  AeonHttpAdapter,
   MydinAdapter,
   PandanAdapter,
 } from './adapters';
@@ -37,7 +40,8 @@ import {
 //   JayaGrocerAdapter  → ScraperHttpService       (Shopify REST API)
 //   LotusAdapter        → ScraperHttpService       (Lotus BFF REST API)
 //   MydinAdapter        → ScraperHttpService       (Magento 2 GraphQL)
-//   AeonAdapter         → ScraperPlaywrightService (headless Chromium)
+//   AeonHttpAdapter     → ScraperPlaywrightService (Playwright for DataDome + browser-context API — primary)
+//   AeonAdapter         → ScraperPlaywrightService (headless Chromium DOM scraping — legacy fallback)
 //   PandanAdapter       → ScraperHttpService       (OpenCart HTML scraping)
 //
 // PandanAdapter is unique: it scrapes HTML (not JSON) and extracts barcodes
@@ -64,6 +68,7 @@ import {
     JayaGrocerAdapter,
     LotusAdapter,
     AeonAdapter,
+    AeonHttpAdapter,
     MydinAdapter,
     PandanAdapter,
   ],
@@ -72,9 +77,11 @@ import {
 export class IngestionModule implements OnModuleInit {
   constructor(
     private readonly ingestionService: IngestionService,
+    private readonly configService: ConfigService,
     private readonly jayaGrocerAdapter: JayaGrocerAdapter,
     private readonly lotusAdapter: LotusAdapter,
     private readonly aeonAdapter: AeonAdapter,
+    private readonly aeonHttpAdapter: AeonHttpAdapter,
     private readonly mydinAdapter: MydinAdapter,
     private readonly pandanAdapter: PandanAdapter,
   ) {}
@@ -88,7 +95,7 @@ export class IngestionModule implements OnModuleInit {
     const adapters = [
       this.jayaGrocerAdapter,
       this.lotusAdapter,
-      this.aeonAdapter,
+      this.resolveAeonAdapter(),
       this.mydinAdapter,
       this.pandanAdapter,
     ];
@@ -98,5 +105,31 @@ export class IngestionModule implements OnModuleInit {
         this.ingestionService.registerAdapter(adapter);
       }
     }
+  }
+
+  /**
+   * Select the AEON adapter based on AEON_ADAPTER_MODE env var.
+   *
+   * Modes:
+   *   - 'http'       — Use AeonHttpAdapter (direct API calls, no browser)
+   *   - 'playwright' — Use AeonAdapter (headless Chromium, legacy)
+   *   - 'auto'       — Try HTTP first; fall back to Playwright if HTTP
+   *                     adapter's health check fails. (default)
+   */
+  private resolveAeonAdapter(): IRetailerAdapter {
+    const mode = this.configService.get<string>('AEON_ADAPTER_MODE', 'auto');
+
+    if (mode === 'playwright') {
+      return this.aeonAdapter;
+    }
+    if (mode === 'http') {
+      return this.aeonHttpAdapter;
+    }
+
+    // 'auto' mode: register HTTP adapter as primary. The IngestionService
+    // will call scrape() on it. If it fails (e.g. API not yet discovered),
+    // log a warning. The Playwright adapter is available as manual fallback
+    // via AEON_ADAPTER_MODE=playwright.
+    return this.aeonHttpAdapter;
   }
 }

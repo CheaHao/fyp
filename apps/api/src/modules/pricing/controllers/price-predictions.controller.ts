@@ -67,15 +67,6 @@ export class PricePredictionsController {
   }
 
   /**
-   * GET /price-predictions/:id
-   * Retrieve a single prediction by its UUID.
-   */
-  @Get(':id')
-  async findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.pricePredictionsService.findById(id);
-  }
-
-  /**
    * GET /price-predictions/product/:productId?page=1&limit=20
    * List all predictions for a product (paginated, newest first).
    */
@@ -110,6 +101,15 @@ export class PricePredictionsController {
     @Param('horizonDays', ParseIntPipe) horizonDays: number,
   ) {
     return this.pricePredictionsService.findByProductIdAndHorizon(productId, horizonDays);
+  }
+
+  /**
+   * GET /price-predictions/:id
+   * Retrieve a single prediction by its UUID.
+   */
+  @Get(':id')
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.pricePredictionsService.findById(id);
   }
 
   /**

@@ -1,6 +1,6 @@
 'use client';
 
-import { use } from 'react';
+import { use, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
@@ -49,7 +49,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const { isManager } = useAuth();
 
   const { data: productRes, isLoading, error } = useProduct(id);
-  const product = productRes?.data;
+  const product = productRes;
 
   const { data: listingsRes } = useProductListings({ productId: id, limit: 50 });
   const listings = listingsRes?.data ?? [];
@@ -66,8 +66,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   // Get price history for the first listing (if any)
   const firstListingId = listings[0]?.productListingId;
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
-  const today = new Date().toISOString().split('T')[0];
+  const thirtyDaysAgo = useMemo(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 30);
+    return date.toISOString().split('T')[0];
+  }, []);
+  const today = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { data: priceHistoryRes } = useDailyPriceHistory({
     productListingId: firstListingId,
     startDate: thirtyDaysAgo,

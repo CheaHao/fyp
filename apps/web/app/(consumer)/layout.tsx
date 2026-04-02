@@ -3,8 +3,29 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Bell, Menu, Search, ShoppingCart, TrendingDown, UserRound, X } from 'lucide-react';
+import {
+  Bell,
+  KeyRound,
+  LogOut,
+  MapPin,
+  Menu,
+  Search,
+  Settings,
+  ShoppingCart,
+  TrendingDown,
+  UserRound,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useAuth } from '@/components/providers/auth-provider';
 import { cn } from '@/lib/utils';
 
 const navLinks = [
@@ -13,9 +34,20 @@ const navLinks = [
   { href: '/alerts', label: 'Alerts' },
 ];
 
+function isActivePath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+const profileActions = [
+  { href: '/preferences', label: 'Preferences', icon: Settings },
+  { href: '/store-locator', label: 'Store Locator', icon: MapPin },
+  { href: '/reset-password', label: 'Reset Password', icon: KeyRound },
+];
+
 function ConsumerHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -45,7 +77,7 @@ function ConsumerHeader() {
                 href={link.href}
                 className={cn(
                   'inline-flex items-center gap-0.5 rounded-full px-3 py-1.5 text-[13px] font-semibold tracking-tight transition-all',
-                  pathname === link.href
+                  isActivePath(pathname, link.href)
                     ? 'bg-white/16 text-white ring-1 ring-white/35'
                     : 'text-emerald-100/85 hover:bg-white/10 hover:text-white',
                 )}
@@ -90,16 +122,38 @@ function ConsumerHeader() {
               <Bell className="size-[15px]" />
             </Link>
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            asChild
-            className="h-9 w-9 rounded-full text-emerald-100/90 hover:bg-white/12 hover:text-white"
-          >
-            <Link href="/profile">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label="Open profile menu"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-emerald-100/90 transition-colors hover:bg-white/12 hover:text-white"
+            >
               <UserRound className="size-[15px]" />
-            </Link>
-          </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56" align="end">
+              <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col gap-1">
+                  <p className="text-sm font-medium leading-none">{user?.email ?? 'Signed in user'}</p>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+
+              {profileActions.map((action) => {
+                const ActionIcon = action.icon;
+                return (
+                  <DropdownMenuItem key={action.href} onClick={() => router.push(action.href)}>
+                    <ActionIcon className="mr-2 size-4" />
+                    {action.label}
+                  </DropdownMenuItem>
+                );
+              })}
+
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={logout} variant="destructive">
+                <LogOut className="mr-2 size-4" />
+                Sign Out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <Button
@@ -136,7 +190,7 @@ function ConsumerHeader() {
                 onClick={() => setMobileMenuOpen(false)}
                 className={cn(
                   'flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
-                  pathname === link.href
+                  isActivePath(pathname, link.href)
                     ? 'bg-white/16 text-white'
                     : 'text-emerald-100/85 hover:bg-white/10 hover:text-white',
                 )}
@@ -159,12 +213,33 @@ function ConsumerHeader() {
               Notifications
             </Link>
             <Link
-              href="/profile"
+              href="/preferences"
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
             >
-              Profile
+              Preferences
             </Link>
+            <Link
+              href="/store-locator"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              Store Locator
+            </Link>
+            <Link
+              href="/reset-password"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              Reset Password
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-red-200 transition-colors hover:bg-red-500/20 hover:text-red-100"
+            >
+              Sign Out
+            </button>
           </nav>
         </div>
       )}

@@ -54,14 +54,14 @@ export class CurrentPricesController {
     });
   }
 
-  @Get(':id')
-  async findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.currentPricesService.findById(id);
-  }
-
   @Get('listing/:listingId')
   async findByListing(@Param('listingId', ParseUUIDPipe) listingId: string) {
     return this.currentPricesService.findByListingId(listingId);
+  }
+
+  @Get(':id')
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.currentPricesService.findById(id);
   }
 
   @Patch(':id')

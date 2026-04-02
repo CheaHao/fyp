@@ -20,12 +20,23 @@ const keys = {
     [...keys.all, 'events', ruleId, params] as const,
 };
 
+function unwrap<T>(value: T | ApiResponse<T>): T {
+  if (value && typeof value === 'object' && 'data' in value && 'meta' in value) {
+    return (value as ApiResponse<T>).data;
+  }
+  return value as T;
+}
+
 export function useAlertRules(params: PaginatedParams = {}) {
   const { page = 1, limit = DEFAULT_PAGE_SIZE } = params;
   return useQuery({
     queryKey: keys.list({ page, limit }),
-    queryFn: () =>
-      apiClient.get<PaginatedResponse<AlertRule>>(`/alerts/rules?page=${page}&limit=${limit}`),
+    queryFn: async () => {
+      const response = await apiClient.get<
+        PaginatedResponse<AlertRule> | ApiResponse<PaginatedResponse<AlertRule>>
+      >(`/alerts/rules?page=${page}&limit=${limit}`);
+      return unwrap(response);
+    },
     staleTime: STALE_TIME_LIST,
   });
 }
@@ -33,7 +44,10 @@ export function useAlertRules(params: PaginatedParams = {}) {
 export function useAlertRule(id: string) {
   return useQuery({
     queryKey: keys.detail(id),
-    queryFn: () => apiClient.get<ApiResponse<AlertRule>>(`/alerts/rules/${id}`),
+    queryFn: async () => {
+      const response = await apiClient.get<AlertRule | ApiResponse<AlertRule>>(`/alerts/rules/${id}`);
+      return unwrap(response);
+    },
     staleTime: STALE_TIME_DETAIL,
     enabled: !!id,
   });
@@ -43,10 +57,12 @@ export function useAlertEvents(ruleId: string, params: PaginatedParams = {}) {
   const { page = 1, limit = DEFAULT_PAGE_SIZE } = params;
   return useQuery({
     queryKey: keys.events(ruleId, { page, limit }),
-    queryFn: () =>
-      apiClient.get<PaginatedResponse<AlertEvent>>(
-        `/alerts/rules/${ruleId}/events?page=${page}&limit=${limit}`,
-      ),
+    queryFn: async () => {
+      const response = await apiClient.get<
+        PaginatedResponse<AlertEvent> | ApiResponse<PaginatedResponse<AlertEvent>>
+      >(`/alerts/rules/${ruleId}/events?page=${page}&limit=${limit}`);
+      return unwrap(response);
+    },
     staleTime: STALE_TIME_LIST,
     enabled: !!ruleId,
   });
@@ -55,8 +71,10 @@ export function useAlertEvents(ruleId: string, params: PaginatedParams = {}) {
 export function useCreateAlertRule() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: CreateAlertRuleInput) =>
-      apiClient.post<ApiResponse<AlertRule>>('/alerts/rules', data),
+    mutationFn: async (data: CreateAlertRuleInput) => {
+      const response = await apiClient.post<AlertRule | ApiResponse<AlertRule>>('/alerts/rules', data);
+      return unwrap(response);
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.lists() }),
   });
 }
@@ -64,8 +82,13 @@ export function useCreateAlertRule() {
 export function useUpdateAlertRule() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateAlertRuleInput }) =>
-      apiClient.patch<ApiResponse<AlertRule>>(`/alerts/rules/${id}`, data),
+    mutationFn: async ({ id, data }: { id: string; data: UpdateAlertRuleInput }) => {
+      const response = await apiClient.patch<AlertRule | ApiResponse<AlertRule>>(
+        `/alerts/rules/${id}`,
+        data,
+      );
+      return unwrap(response);
+    },
     onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: keys.lists() });
       qc.invalidateQueries({ queryKey: keys.detail(id) });

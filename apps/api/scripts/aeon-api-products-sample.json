@@ -1,0 +1,14 @@
+{
+  "/api/product/ples?inStockOnly=true&limit=5&serviceType=1&sort=relevance": {
+    "error": "Failed to execute 'json' on 'Response': Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+  },
+  "/api/product/ples?inStockOnly=true&limit=5&serviceType=1&sort=relevance&soft_category_gid=1208101": {
+    "error": "Failed to execute 'json' on 'Response': Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+  },
+  "/api/product/ples?inStockOnly=true&limit=5&offset=10&serviceType=1&sort=relevance": {
+    "error": "Failed to execute 'json' on 'Response': Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+  },
+  "/api/product/ples?inStockOnly=true&limit=60&serviceType=1&sort=relevance&getSmartBrand=true": {
+    "error": "Failed to execute 'json' on 'Response': Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+  }
+}

@@ -136,6 +136,11 @@ export function useAidSupermarketEligibility(programId: string) {
   });
 }
 
+// Consumer compatibility alias.
+export function useAidEligibleSupermarkets(programId: string) {
+  return useAidSupermarketEligibility(programId);
+}
+
 export function useCreateAidSupermarketEligibility(programId: string) {
   const qc = useQueryClient();
   return useMutation({

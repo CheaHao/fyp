@@ -72,7 +72,7 @@ function HeroSection() {
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 <Button
                   asChild
-                  className="h-12 rounded-xl bg-lime-300 px-8 text-sm font-extrabold text-slate-900 shadow-[0_14px_28px_rgba(4,20,20,0.28)] ring-2 ring-lime-200/80 hover:bg-lime-200"
+                  className="h-12 rounded-xl bg-lime-300 px-8 text-sm font-extrabold text-slate-900 shadow-[0_14px_28px_rgba(4,20,20,0.28)] ring-2 ring-white hover:bg-lime-200"
                 >
                   <Link href="/browse">
                     Check Price Now
@@ -334,7 +334,7 @@ function FeaturedProducts() {
                           )}
                         </div>
                         <div className="mt-3 flex h-9 items-center justify-center rounded-xl bg-[#eef1e8] text-[13px] font-semibold text-emerald-900 transition-colors group-hover:bg-lime-300 group-hover:text-emerald-950">
-                          View Item
+                          Check Price
                         </div>
                       </div>
                     </div>
