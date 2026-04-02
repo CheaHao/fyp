@@ -28,12 +28,12 @@ function ConsumerHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/60 bg-white shadow-[0_1px_4px_rgba(15,23,42,0.06)]">
-      <div className="mx-auto flex h-[60px] w-full max-w-[1280px] items-center gap-6 px-5 sm:px-8">
+    <header className="sticky top-0 z-50 border-b border-emerald-200/20 bg-[linear-gradient(135deg,#0d6668_0%,#0b5a5d_53%,#094f53_100%)] shadow-[0_10px_24px_rgba(5,33,35,0.22)]">
+      <div className="mx-auto flex h-[64px] w-full max-w-[1280px] items-center gap-6 px-5 sm:px-8">
         <div className="flex shrink-0 items-center gap-5">
           <Link href="/home" className="flex shrink-0 items-center gap-2">
-            <TrendingDown className="size-[18px] text-primary" />
-            <span className="font-sans text-sm font-semibold tracking-tight text-slate-900">
+            <TrendingDown className="size-[18px] text-lime-300" />
+            <span className="font-sans text-sm font-semibold tracking-tight text-emerald-50">
               ValueTrack
             </span>
           </Link>
@@ -44,8 +44,10 @@ function ConsumerHeader() {
                 key={link.href + link.label}
                 href={link.href}
                 className={cn(
-                  'inline-flex items-center gap-0.5 text-[13px] font-medium tracking-tight transition-colors hover:text-slate-900',
-                  pathname === link.href ? 'text-slate-900' : 'text-slate-500',
+                  'inline-flex items-center gap-0.5 rounded-full px-3 py-1.5 text-[13px] font-semibold tracking-tight transition-all',
+                  pathname === link.href
+                    ? 'bg-white/16 text-white ring-1 ring-white/35'
+                    : 'text-emerald-100/85 hover:bg-white/10 hover:text-white',
                 )}
               >
                 {link.label}
@@ -61,7 +63,7 @@ function ConsumerHeader() {
               placeholder="Search Product"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9 w-full rounded-full border border-slate-200 bg-white px-4 pr-10 text-[13px] text-slate-700 outline-none transition-all placeholder:text-slate-400 focus:border-slate-300 focus:ring-1 focus:ring-slate-200"
+              className="h-9 w-full rounded-full border border-white/85 bg-white px-4 pr-10 text-[13px] text-slate-700 outline-none transition-all placeholder:text-slate-400 focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30"
             />
             <Search className="absolute right-3 top-1/2 size-[15px] -translate-y-1/2 text-slate-400" />
           </div>
@@ -72,7 +74,7 @@ function ConsumerHeader() {
             variant="ghost"
             size="icon"
             asChild
-            className="h-9 w-9 rounded-full text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            className="h-9 w-9 rounded-full text-emerald-100/90 hover:bg-white/12 hover:text-white"
           >
             <Link href="/carts">
               <ShoppingCart className="size-[15px]" />
@@ -82,7 +84,7 @@ function ConsumerHeader() {
             variant="ghost"
             size="icon"
             asChild
-            className="h-9 w-9 rounded-full text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            className="h-9 w-9 rounded-full text-emerald-100/90 hover:bg-white/12 hover:text-white"
           >
             <Link href="/notifications">
               <Bell className="size-[15px]" />
@@ -92,7 +94,7 @@ function ConsumerHeader() {
             variant="ghost"
             size="icon"
             asChild
-            className="h-9 w-9 rounded-full text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            className="h-9 w-9 rounded-full text-emerald-100/90 hover:bg-white/12 hover:text-white"
           >
             <Link href="/profile">
               <UserRound className="size-[15px]" />
@@ -103,7 +105,7 @@ function ConsumerHeader() {
         <Button
           variant="ghost"
           size="icon"
-          className="ml-auto h-9 w-9 rounded-full text-slate-700 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+          className="ml-auto h-9 w-9 rounded-full text-emerald-50 hover:bg-white/12 hover:text-white lg:hidden"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           aria-label="Toggle navigation menu"
           aria-expanded={mobileMenuOpen}
@@ -113,7 +115,7 @@ function ConsumerHeader() {
       </div>
 
       {mobileMenuOpen && (
-        <div className="border-t border-slate-200/80 bg-white px-4 pb-4 pt-3 lg:hidden">
+        <div className="border-t border-emerald-200/20 bg-emerald-950/45 px-4 pb-4 pt-3 backdrop-blur-sm lg:hidden">
           <form onSubmit={handleSearch} className="mb-3">
             <div className="relative">
               <input
@@ -121,7 +123,7 @@ function ConsumerHeader() {
                 placeholder="Search Product"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 w-full rounded-full border border-slate-200 bg-slate-50 px-4 pr-10 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-primary/30 focus:bg-white focus:ring-2 focus:ring-primary/10"
+                className="h-9 w-full rounded-full border border-white/85 bg-white px-4 pr-10 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-lime-400 focus:ring-2 focus:ring-lime-300/30"
               />
               <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             </div>
@@ -133,8 +135,10 @@ function ConsumerHeader() {
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
                 className={cn(
-                  'flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-slate-100',
-                  pathname === link.href ? 'bg-slate-100 text-slate-900' : 'text-slate-600',
+                  'flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
+                  pathname === link.href
+                    ? 'bg-white/16 text-white'
+                    : 'text-emerald-100/85 hover:bg-white/10 hover:text-white',
                 )}
               >
                 {link.label}
@@ -143,21 +147,21 @@ function ConsumerHeader() {
             <Link
               href="/carts"
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
             >
               Cart
             </Link>
             <Link
               href="/notifications"
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
             >
               Notifications
             </Link>
             <Link
               href="/profile"
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
             >
               Profile
             </Link>
@@ -170,62 +174,64 @@ function ConsumerHeader() {
 
 function ConsumerFooter() {
   return (
-    <footer className="border-t border-border bg-card">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <footer className="relative overflow-hidden border-t border-emerald-200/30 bg-[linear-gradient(135deg,#0d6668_0%,#0b5a5d_53%,#094f53_100%)]">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(163,230,53,0.15),transparent_48%)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/35" />
+      <div className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-4">
           <div className="col-span-2 sm:col-span-1">
             <Link href="/home" className="flex items-center gap-2">
-              <TrendingDown className="size-5 text-primary" />
-              <span className="font-display text-base font-semibold">ValueTrack</span>
+              <TrendingDown className="size-5 text-lime-300" />
+              <span className="font-display text-base font-semibold text-emerald-50">ValueTrack</span>
             </Link>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm text-emerald-100/85">
               Compare grocery prices across Malaysian supermarkets. Save more on every shop.
             </p>
           </div>
           <div>
-            <h4 className="mb-2 text-sm font-semibold">Explore</h4>
-            <ul className="space-y-1.5 text-sm text-muted-foreground">
+            <h4 className="mb-2 text-sm font-semibold text-emerald-50">Explore</h4>
+            <ul className="space-y-1.5 text-sm text-emerald-100/80">
               <li>
-                <Link href="/browse" className="hover:text-foreground">
+                <Link href="/browse" className="transition-colors hover:text-lime-200">
                   Browse Products
                 </Link>
               </li>
               <li>
-                <Link href="/categories" className="hover:text-foreground">
+                <Link href="/categories" className="transition-colors hover:text-lime-200">
                   Categories
                 </Link>
               </li>
               <li>
-                <Link href="/deals" className="hover:text-foreground">
+                <Link href="/deals" className="transition-colors hover:text-lime-200">
                   Best Deals
                 </Link>
               </li>
             </ul>
           </div>
           <div>
-            <h4 className="mb-2 text-sm font-semibold">Account</h4>
-            <ul className="space-y-1.5 text-sm text-muted-foreground">
+            <h4 className="mb-2 text-sm font-semibold text-emerald-50">Account</h4>
+            <ul className="space-y-1.5 text-sm text-emerald-100/80">
               <li>
-                <Link href="/carts" className="hover:text-foreground">
+                <Link href="/carts" className="transition-colors hover:text-lime-200">
                   My Cart
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="hover:text-foreground">
+                <Link href="/login" className="transition-colors hover:text-lime-200">
                   Sign In
                 </Link>
               </li>
             </ul>
           </div>
           <div>
-            <h4 className="mb-2 text-sm font-semibold">Data Sources</h4>
-            <ul className="space-y-1.5 text-sm text-muted-foreground">
-              <li className="hover:text-foreground">OpenDOSM</li>
-              <li className="hover:text-foreground">KPDN Malaysia</li>
+            <h4 className="mb-2 text-sm font-semibold text-emerald-50">Data Sources</h4>
+            <ul className="space-y-1.5 text-sm text-emerald-100/80">
+              <li className="transition-colors hover:text-lime-200">OpenDOSM</li>
+              <li className="transition-colors hover:text-lime-200">KPDN Malaysia</li>
             </ul>
           </div>
         </div>
-        <div className="mt-8 border-t border-border pt-4 text-center text-xs text-muted-foreground">
+        <div className="mt-8 border-t border-emerald-200/25 pt-4 text-center text-xs text-emerald-100/75">
           &copy; {new Date().getFullYear()} ValueTrack. Prices are indicative and may differ
           in-store.
         </div>

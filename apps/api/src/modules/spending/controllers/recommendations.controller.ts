@@ -16,8 +16,12 @@ export class RecommendationsController {
   async getRecommendations(
     @CurrentUser() user: { userId: string; role: string },
     @Query('userId') queryUserId?: string,
-  ): Promise<RecommendationsResult> {
+  ) {
     const userId = queryUserId && hasMinRole(user.role, UserRole.STAFF) ? queryUserId : user.userId;
-    return this.recommendationsService.getRecommendations(userId);
+    const result = await this.recommendationsService.getRecommendations(userId);
+    return {
+      data: result.recommendations,
+      generatedAt: result.generatedAt,
+    };
   }
 }

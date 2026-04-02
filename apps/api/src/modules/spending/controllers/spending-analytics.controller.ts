@@ -31,7 +31,12 @@ export class SpendingAnalyticsController {
     @Query() query: AnalyticsQueryDto,
   ) {
     const userId = this.resolveUserId(user, query.userId);
-    return this.analyticsService.getMonthlySummary(userId, query.startDate, query.endDate);
+    const data = await this.analyticsService.getMonthlySummary(
+      userId,
+      query.startDate,
+      query.endDate,
+    );
+    return { data };
   }
 
   @Get('by-category')
@@ -40,7 +45,12 @@ export class SpendingAnalyticsController {
     @Query() query: AnalyticsQueryDto,
   ) {
     const userId = this.resolveUserId(user, query.userId);
-    return this.analyticsService.getCategoryBreakdown(userId, query.startDate, query.endDate);
+    const data = await this.analyticsService.getCategoryBreakdown(
+      userId,
+      query.startDate,
+      query.endDate,
+    );
+    return { data };
   }
 
   @Get('by-store')
@@ -49,7 +59,12 @@ export class SpendingAnalyticsController {
     @Query() query: AnalyticsQueryDto,
   ) {
     const userId = this.resolveUserId(user, query.userId);
-    return this.analyticsService.getStoreBreakdown(userId, query.startDate, query.endDate);
+    const data = await this.analyticsService.getStoreBreakdown(
+      userId,
+      query.startDate,
+      query.endDate,
+    );
+    return { data };
   }
 
   @Get('trends')
@@ -58,11 +73,12 @@ export class SpendingAnalyticsController {
     @Query() query: AnalyticsQueryDto,
   ) {
     const userId = this.resolveUserId(user, query.userId);
-    return this.analyticsService.getTrends(
+    const data = await this.analyticsService.getTrends(
       userId,
       query.period ?? 'monthly',
       query.startDate,
       query.endDate,
     );
+    return { data };
   }
 }

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "uq_product_listings_sku_supermarket" ON "product_listings" USING btree ("retailer_sku","supermarket_id");

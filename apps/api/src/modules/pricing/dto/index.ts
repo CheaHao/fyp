@@ -6,6 +6,7 @@ export {
   CreatePriceHistoryBatchDto,
   PriceHistoryQueryDto,
   PriceHistoryResponseDto,
+  DailyPriceHistoryDto,
   CreatePricePredictionDto,
   PricePredictionResponseDto,
   TriggerForecastDto,

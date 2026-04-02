@@ -149,25 +149,32 @@ export class AssignmentDto {
 }
 
 export class ComparisonOptionDto {
-  label!: 'cheapest' | 'nearest' | 'best_of_both';
+  label!: 'cheapest' | 'nearest' | 'fewest_stops';
+  /** All criteria this option satisfies (e.g. ['cheapest', 'fewest_stops']). */
+  tags!: ('cheapest' | 'nearest' | 'fewest_stops')[];
   stores!: ComparisonStoreDto[];
   assignments!: AssignmentDto[];
   totalCost!: number;
   maxDistanceKm!: number;
+  totalDistanceKm!: number;
   storeCount!: number;
-  /** On the nearest option: how much more this costs vs cheapest (RM). Null if same combo. */
+  /** How much more this costs vs the cheapest option (RM). Null on cheapest itself. */
   extraCostVsCheapest!: number | null;
-  /** On the cheapest option: how much farther this is vs nearest (km). Null if same combo. */
+  /** How much farther this is vs the nearest option (km). Null on nearest itself. */
   extraDistanceKm!: number | null;
+  /** How many more stops this has vs the fewest-stops option. Null on fewest_stops itself. */
+  extraStopsVsFewest!: number | null;
 }
 
 export class CartComparisonResponseDto {
   cartId!: string;
   cartName!: string;
-  /** Lowest-totalCost combination. Label = 'cheapest' unless same as nearest. */
+  /** Lowest-totalCost combination. */
   cheapest!: ComparisonOptionDto | null;
-  /** Lowest-maxDistanceKm combination. Null if identical to cheapest. */
+  /** Lowest-maxDistanceKm combination. Null if same subset as cheapest. */
   nearest!: ComparisonOptionDto | null;
+  /** Fewest-stores combination. Null if same subset as cheapest or nearest. */
+  fewestStops!: ComparisonOptionDto | null;
 }
 
 // ─── Legacy DTOs kept for backward compatibility ─────────────────────────────

@@ -7,12 +7,14 @@ import { ProductListingsRepository } from '../../retailers/repositories/product-
 import { SupermarketsService } from '../../retailers/services/supermarkets.service';
 import { StoresService } from '../../retailers/services/stores.service';
 import { CurrentPricesService } from '../../pricing/services/current-prices.service';
+import { PreferencesService } from '../../preferences/services/preferences.service';
 
 describe('CartItemsService', () => {
   let service: CartItemsService;
   let cartItemsRepo: jest.Mocked<CartItemsRepository>;
   let productsService: jest.Mocked<ProductsService>;
   let productListingsRepo: jest.Mocked<ProductListingsRepository>;
+  let supermarketsService: jest.Mocked<SupermarketsService>;
   let storesService: jest.Mocked<StoresService>;
   let currentPricesService: jest.Mocked<CurrentPricesService>;
 
@@ -31,6 +33,7 @@ describe('CartItemsService', () => {
 
   const mockProduct = {
     productId,
+    name: 'Test Product',
     categoryId: null,
     brand: 'Cap Rambutan',
     unitLabel: 'kg',
@@ -117,6 +120,12 @@ describe('CartItemsService', () => {
             findByListingId: jest.fn(),
           },
         },
+        {
+          provide: PreferencesService,
+          useValue: {
+            getOrCreate: jest.fn().mockResolvedValue({ searchRadiusKm: '15' }),
+          },
+        },
       ],
     }).compile();
 
@@ -126,6 +135,7 @@ describe('CartItemsService', () => {
     productListingsRepo = module.get(
       ProductListingsRepository,
     ) as jest.Mocked<ProductListingsRepository>;
+    supermarketsService = module.get(SupermarketsService) as jest.Mocked<SupermarketsService>;
     storesService = module.get(StoresService) as jest.Mocked<StoresService>;
     currentPricesService = module.get(CurrentPricesService) as jest.Mocked<CurrentPricesService>;
   });
@@ -255,8 +265,13 @@ describe('CartItemsService', () => {
       expect(result.nearest).toBeNull();
     });
 
-    it('should return best_of_both when only one supermarket covers all items', async () => {
+    it('should tag cheapest with all criteria when only one supermarket covers all items', async () => {
       cartItemsRepo.findByCartId.mockResolvedValue([mockCartItem]);
+      productsService.findById.mockResolvedValue(mockProduct as any);
+      supermarketsService.findById.mockResolvedValue({
+        supermarketId: supermarketA,
+        name: 'Tesco',
+      } as any);
       // Only supermarketA has nearby stores
       storesService.findNearby.mockResolvedValue([mockNearbyStores[0]] as any);
       productListingsRepo.findByProductAndSupermarket.mockImplementation(
@@ -278,12 +293,21 @@ describe('CartItemsService', () => {
 
       const result = await service.compare(cartId, 'My Cart', lat, lon, radiusKm);
       expect(result.cheapest).not.toBeNull();
-      expect(result.cheapest!.label).toBe('best_of_both');
+      expect(result.cheapest!.label).toBe('cheapest');
+      expect(result.cheapest!.tags).toEqual(
+        expect.arrayContaining(['cheapest', 'nearest', 'fewest_stops']),
+      );
       expect(result.nearest).toBeNull();
+      expect(result.fewestStops).toBeNull();
     });
 
-    it('should return cheapest with lower totalCost and nearest with lower maxDistanceKm', async () => {
+    it('should return cheapest with lower totalCost and nearest with lower totalDistanceKm', async () => {
       cartItemsRepo.findByCartId.mockResolvedValue([mockCartItem]);
+      productsService.findById.mockResolvedValue(mockProduct as any);
+      supermarketsService.findById.mockImplementation(async (sid: string) => {
+        if (sid === supermarketA) return { supermarketId: supermarketA, name: 'Tesco' } as any;
+        return { supermarketId: supermarketB, name: 'Giant' } as any;
+      });
       storesService.findNearby.mockResolvedValue(mockNearbyStores as any);
       // Both supermarkets have the product
       productListingsRepo.findByProductAndSupermarket.mockImplementation(
@@ -325,11 +349,16 @@ describe('CartItemsService', () => {
       expect(result.cheapest!.label).toBe('cheapest');
       expect(result.cheapest!.totalCost).toBeLessThan(result.nearest!.totalCost);
       expect(result.nearest!.label).toBe('nearest');
-      expect(result.nearest!.maxDistanceKm).toBeLessThan(result.cheapest!.maxDistanceKm);
+      expect(result.nearest!.totalDistanceKm).toBeLessThan(result.cheapest!.totalDistanceKm);
     });
 
     it('should return null cheapest/nearest when no supermarket covers all items', async () => {
       cartItemsRepo.findByCartId.mockResolvedValue([mockCartItem]);
+      productsService.findById.mockResolvedValue(mockProduct as any);
+      supermarketsService.findById.mockResolvedValue({
+        supermarketId: supermarketA,
+        name: 'Tesco',
+      } as any);
       storesService.findNearby.mockResolvedValue(mockNearbyStores as any);
       // No listings found
       productListingsRepo.findByProductAndSupermarket.mockResolvedValue(undefined);

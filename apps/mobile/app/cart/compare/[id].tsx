@@ -20,7 +20,7 @@ import {
   Store,
   DollarSign,
   Navigation,
-  Trophy,
+  Route,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart, useCartComparison, useDeleteCart } from '@/hooks/use-carts';
@@ -115,10 +115,7 @@ function groupAssignmentsByStore(option: ComparisonOption): StoreGroup[] {
 const LABEL_DISPLAY: Record<string, { title: string; subtitle: string }> = {
   cheapest: { title: 'Cheapest', subtitle: 'Lowest total cost for your cart' },
   nearest: { title: 'Nearest', subtitle: 'Closest stores to your location' },
-  best_of_both: {
-    title: 'Cheapest & Nearest',
-    subtitle: 'Lowest price at the closest stores',
-  },
+  fewest_stops: { title: 'Fewest Stops', subtitle: 'Minimum stores to visit' },
 };
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
@@ -188,6 +185,7 @@ export default function CartCompareScreen() {
     const result: ComparisonOption[] = [];
     if (compareData.cheapest) result.push(compareData.cheapest);
     if (compareData.nearest) result.push(compareData.nearest);
+    if (compareData.fewestStops) result.push(compareData.fewestStops);
     return result;
   }, [compareData]);
 
@@ -288,8 +286,8 @@ export default function CartCompareScreen() {
         return <DollarSign size={15} color="#fff" />;
       case 'nearest':
         return <Navigation size={15} color="#fff" />;
-      case 'best_of_both':
-        return <Trophy size={15} color="#fff" />;
+      case 'fewest_stops':
+        return <Route size={15} color="#fff" />;
       default:
         return <Store size={15} color="#fff" />;
     }
@@ -301,11 +299,17 @@ export default function CartCompareScreen() {
         return theme.colors.primary;
       case 'nearest':
         return '#6366F1';
-      case 'best_of_both':
-        return '#D97706';
+      case 'fewest_stops':
+        return '#0EA5E9';
       default:
         return theme.colors.primary;
     }
+  };
+
+  const TAG_COLORS: Record<string, string> = {
+    cheapest: theme.colors.primary,
+    nearest: '#6366F1',
+    fewest_stops: '#0EA5E9',
   };
 
   const renderOptionCard = (option: ComparisonOption) => {
@@ -313,18 +317,16 @@ export default function CartCompareScreen() {
     const display = LABEL_DISPLAY[option.label] ?? { title: option.label, subtitle: '' };
     const color = getOptionColor(option.label);
     const storeGroups = groupAssignmentsByStore(option);
-    const distances = storeGroups.map((g) => g.distanceKm).filter((d): d is number => d != null);
-    const totalDistance = distances.length > 0 ? distances.reduce((a, b) => a + b, 0) : null;
-    const tradeoffText =
-      option.label === 'cheapest'
-        ? option.extraDistanceKm != null && option.extraDistanceKm > 0
-          ? `${formatDistanceKm(option.extraDistanceKm)} farther`
-          : 'No extra distance'
-        : option.label === 'nearest'
-          ? option.extraCostVsCheapest != null && option.extraCostVsCheapest > 0
-            ? `${formatMoney(option.extraCostVsCheapest)} more expensive`
-            : 'No extra cost'
-          : 'Cheapest and nearest store is the same';
+    const tradeoffParts: string[] = [];
+    if (option.extraCostVsCheapest != null && option.extraCostVsCheapest > 0)
+      tradeoffParts.push(`${formatMoney(option.extraCostVsCheapest)} more expensive`);
+    if (option.extraDistanceKm != null && option.extraDistanceKm > 0)
+      tradeoffParts.push(`${formatDistanceKm(option.extraDistanceKm)} farther`);
+    if (option.extraStopsVsFewest != null && option.extraStopsVsFewest > 0)
+      tradeoffParts.push(
+        `${option.extraStopsVsFewest} extra stop${option.extraStopsVsFewest === 1 ? '' : 's'}`,
+      );
+    const tradeoffText = tradeoffParts.length > 0 ? tradeoffParts.join(' · ') : 'No trade-offs';
 
     return (
       <TouchableOpacity
@@ -361,6 +363,25 @@ export default function CartCompareScreen() {
               >
                 {display.subtitle}
               </Text>
+              {option.tags && option.tags.length > 1 && (
+                <View style={styles.tagRow}>
+                  {option.tags
+                    .filter((t) => t !== option.label)
+                    .map((tag) => (
+                      <View
+                        key={tag}
+                        style={[
+                          styles.tagBadge,
+                          { backgroundColor: (TAG_COLORS[tag] ?? color) + '18' },
+                        ]}
+                      >
+                        <Text style={[styles.tagBadgeText, { color: TAG_COLORS[tag] ?? color }]}>
+                          {LABEL_DISPLAY[tag]?.title ?? tag}
+                        </Text>
+                      </View>
+                    ))}
+                </View>
+              )}
             </View>
           </View>
 
@@ -373,7 +394,9 @@ export default function CartCompareScreen() {
                 Total Distance
               </Text>
               <Text style={[styles.optionDistanceValue, { color }]}>
-                {totalDistance != null ? formatDistanceKm(totalDistance) : 'unknown'}
+                {option.totalDistanceKm != null
+                  ? formatDistanceKm(option.totalDistanceKm)
+                  : 'unknown'}
               </Text>
             </View>
           </View>
@@ -553,7 +576,7 @@ export default function CartCompareScreen() {
               {' · '}
               {options.length === 1
                 ? 'One optimal combination found'
-                : 'Choose the cheapest or nearest option'}
+                : `${options.length} options — compare price, distance & stops`}
             </Text>
           </View>
 
@@ -722,6 +745,21 @@ const styles = StyleSheet.create({
     gap: 4,
     minWidth: 0,
   },
+  tagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginTop: 4,
+  },
+  tagBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  tagBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
   optionPriceBlock: {
     alignItems: 'flex-end',
     flexShrink: 0,
@@ -879,7 +917,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
 
-  // Dual badge for best_of_both
+  // Dual badge row
   dualBadgeRow: {
     flexDirection: 'row',
     gap: spacing.xs,

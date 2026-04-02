@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getAccessToken } from '@/lib/api-client';
 import { STALE_TIME_LIST, STALE_TIME_DETAIL, DEFAULT_PAGE_SIZE } from '@/lib/constants';
 import type {
   PaginatedResponse,
@@ -30,18 +30,26 @@ const keys = {
 };
 
 export function useSpending(
-  params: PaginatedParams & { startDate?: string; endDate?: string } = {},
+  params: PaginatedParams & {
+    startDate?: string;
+    endDate?: string;
+    storeId?: string;
+    categoryId?: string;
+  } = {},
 ) {
-  const { page = 1, limit = DEFAULT_PAGE_SIZE, startDate, endDate } = params;
+  const { page = 1, limit = DEFAULT_PAGE_SIZE, startDate, endDate, storeId, categoryId } = params;
   return useQuery({
-    queryKey: keys.list({ page, limit, startDate, endDate }),
+    queryKey: keys.list({ page, limit, startDate, endDate, storeId, categoryId }),
     queryFn: () => {
       const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
       if (startDate) qs.set('startDate', startDate);
       if (endDate) qs.set('endDate', endDate);
+      if (storeId) qs.set('storeId', storeId);
+      if (categoryId) qs.set('categoryId', categoryId);
       return apiClient.get<PaginatedResponse<SpendingTransaction>>(`/spending?${qs}`);
     },
     staleTime: STALE_TIME_LIST,
+    enabled: !!getAccessToken(),
   });
 }
 
@@ -95,6 +103,7 @@ export function useMonthlyAnalytics() {
     queryKey: keys.monthly(),
     queryFn: () => apiClient.get<ApiResponse<MonthlyAnalytics[]>>('/spending/analytics/monthly'),
     staleTime: STALE_TIME_LIST,
+    enabled: !!getAccessToken(),
   });
 }
 
@@ -111,6 +120,7 @@ export function useCategoryBreakdown(params: { startDate?: string; endDate?: str
       );
     },
     staleTime: STALE_TIME_LIST,
+    enabled: !!getAccessToken(),
   });
 }
 
@@ -127,6 +137,7 @@ export function useStoreBreakdown(params: { startDate?: string; endDate?: string
       );
     },
     staleTime: STALE_TIME_LIST,
+    enabled: !!getAccessToken(),
   });
 }
 
@@ -146,6 +157,7 @@ export function useSpendingTrends(
       );
     },
     staleTime: STALE_TIME_LIST,
+    enabled: !!getAccessToken(),
   });
 }
 
@@ -154,5 +166,6 @@ export function useRecommendations() {
     queryKey: keys.recommendations(),
     queryFn: () => apiClient.get<ApiResponse<Recommendation[]>>('/spending/recommendations'),
     staleTime: STALE_TIME_DETAIL,
+    enabled: !!getAccessToken(),
   });
 }

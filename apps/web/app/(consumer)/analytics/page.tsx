@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useCallback } from 'react';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
 import {
   ArrowDownRight,
@@ -8,6 +8,7 @@ import {
   BarChart3,
   ChevronLeft,
   ChevronRight,
+  ChevronRightIcon,
   Lightbulb,
   MapPin,
   TrendingDown as TrendingDownIcon,
@@ -22,8 +23,6 @@ import {
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   Cell,
   Pie,
@@ -47,6 +46,10 @@ import {
   generateStoreInsights,
   generateTrendInsights,
 } from '@/lib/spending-insights';
+import {
+  SpendingDrilldownSheet,
+  type DrilldownFilter,
+} from '@/components/consumer/spending-drilldown-sheet';
 import type { Recommendation } from '@/types';
 
 /* ── Constants ───────────────────────────────────── */
@@ -180,9 +183,9 @@ function RecommendationCardWeb({ recommendation }: { recommendation: Recommendat
           >
             {config.label}
           </span>
-          {recommendation.impact != null && recommendation.impact > 0 && (
+          {recommendation.impactAmount != null && recommendation.impactAmount > 0 && (
             <span className="ml-auto text-[13px] font-bold text-primary">
-              Save {formatPrice(recommendation.impact)}
+              Save {formatPrice(recommendation.impactAmount)}
             </span>
           )}
         </div>
@@ -201,12 +204,20 @@ function EmptyPlaceholder({ message }: { message: string }) {
   );
 }
 
+function ErrorAlert({ message }: { message: string }) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
+      <AlertTriangle className="size-4 shrink-0 text-rose-500" />
+      <p className="text-[13px] text-rose-700">{message}</p>
+    </div>
+  );
+}
+
 /* ── Custom Tooltip ──────────────────────────────── */
 
 function ChartTooltip({
   active,
   payload,
-  labelFormatter,
   valueFormatter,
 }: {
   active?: boolean;
@@ -237,6 +248,7 @@ export default function AnalyticsPage() {
   }, [monthlyQuery.data]);
 
   const [selectedMonthIdx, setSelectedMonthIdx] = useState(0);
+  const [drilldown, setDrilldown] = useState<DrilldownFilter | null>(null);
 
   const selectedMonth = months[selectedMonthIdx] ?? null;
   const previousMonth = months[selectedMonthIdx + 1] ?? null;
@@ -293,19 +305,42 @@ export default function AnalyticsPage() {
         name: c.categoryName,
         value: c.totalAmount,
         percentage: c.percentage,
+        categoryId: c.categoryId,
         fill: PIE_COLORS[i % PIE_COLORS.length],
       })),
     [categories],
   );
 
-  const storeBarData = useMemo(
-    () =>
-      stores.slice(0, 8).map((s) => ({
-        name: s.supermarketName,
-        total: s.totalAmount,
-        percentage: s.percentage,
-      })),
-    [stores],
+  const openCategoryDrilldown = useCallback(
+    (cat: { categoryId: string | null; categoryName: string; totalAmount: number; percentage: number }) => {
+      if (!dateRange) return;
+      setDrilldown({
+        type: 'category',
+        id: cat.categoryId,
+        label: cat.categoryName,
+        totalAmount: cat.totalAmount,
+        percentage: cat.percentage,
+        startDate: dateRange.startDate,
+        endDate: dateRange.endDate,
+      });
+    },
+    [dateRange],
+  );
+
+  const openStoreDrilldown = useCallback(
+    (store: { storeId: string | null; supermarketName: string; totalAmount: number; percentage: number }) => {
+      if (!dateRange) return;
+      setDrilldown({
+        type: 'store',
+        id: store.storeId,
+        label: store.supermarketName,
+        totalAmount: store.totalAmount,
+        percentage: store.percentage,
+        startDate: dateRange.startDate,
+        endDate: dateRange.endDate,
+      });
+    },
+    [dateRange],
   );
 
   const isLoading = monthlyQuery.isLoading;
@@ -327,6 +362,12 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        {monthlyQuery.isError ? (
+          <div className="py-6">
+            <ErrorAlert message="Failed to load spending data. Please try again later." />
+          </div>
+        ) : (
+        <>
         {/* Month Selector */}
         <div className="flex items-center justify-between py-5 sm:py-6">
           <button
@@ -387,95 +428,18 @@ export default function AnalyticsPage() {
               />
             </div>
 
-            {/* Main Grid: 2 columns on lg */}
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-              {/* ── Category Breakdown ── */}
-              <SectionShell icon={Tag} title="Category Breakdown">
-                {categoryQuery.isLoading ? (
-                  <div className="space-y-3">
-                    {[1, 2, 3].map((k) => (
-                      <Skeleton key={k} className="h-4 w-full" />
-                    ))}
-                  </div>
-                ) : categories.length === 0 ? (
-                  <EmptyPlaceholder message="No category data this month" />
-                ) : (
-                  <div className="space-y-5">
-                    {/* Pie Chart */}
-                    <div className="flex flex-col items-center gap-6 sm:flex-row">
-                      <div className="w-45 shrink-0">
-                        <ResponsiveContainer width="100%" height={180}>
-                          <PieChart>
-                            <Pie
-                              data={pieData}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius={45}
-                              outerRadius={80}
-                              paddingAngle={2}
-                              dataKey="value"
-                              stroke="none"
-                            >
-                              {pieData.map((entry, i) => (
-                                <Cell key={i} fill={entry.fill} />
-                              ))}
-                            </Pie>
-                            <Tooltip
-                              content={({ active, payload }) => {
-                                if (!active || !payload?.length) return null;
-                                const d = payload[0].payload;
-                                return (
-                                  <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-lg">
-                                    <p className="text-[12px] font-medium text-slate-500">
-                                      {d.name}
-                                    </p>
-                                    <p className="text-[13px] font-bold text-slate-900">
-                                      {formatPrice(d.value)} ({d.percentage.toFixed(1)}%)
-                                    </p>
-                                  </div>
-                                );
-                              }}
-                            />
-                          </PieChart>
-                        </ResponsiveContainer>
-                      </div>
-
-                      {/* Legend */}
-                      <div className="flex-1 space-y-2">
-                        {categories.slice(0, 6).map((cat, i) => (
-                          <div key={cat.categoryId ?? i} className="flex items-center gap-2.5">
-                            <span
-                              className="size-2.5 shrink-0 rounded-full"
-                              style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }}
-                            />
-                            <span className="flex-1 truncate text-[13px] text-slate-700">
-                              {cat.categoryName}
-                            </span>
-                            <span className="text-[12px] font-medium tabular-nums text-slate-500">
-                              {cat.percentage.toFixed(1)}%
-                            </span>
-                            <span className="w-20 text-right text-[12px] font-semibold tabular-nums text-slate-900">
-                              {formatPrice(cat.totalAmount)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <InsightNote lines={categoryInsights} />
-                  </div>
-                )}
-              </SectionShell>
-
-              {/* ── Spending Trend ── */}
+            {/* ── Weekly Spending Trend (full width) ── */}
+            <div className="mt-6">
               <SectionShell icon={BarChart3} title="Weekly Spending Trend">
-                {trendQuery.isLoading ? (
+                {trendQuery.isError ? (
+                  <ErrorAlert message="Failed to load trend data" />
+                ) : trendQuery.isLoading ? (
                   <Skeleton className="h-55 w-full rounded-lg" />
                 ) : trends.length === 0 ? (
                   <EmptyPlaceholder message="No trend data this month" />
                 ) : (
                   <div className="space-y-5">
-                    <ResponsiveContainer width="100%" height={220}>
+                    <ResponsiveContainer width="100%" height={260}>
                       <AreaChart data={trendChartData}>
                         <defs>
                           <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
@@ -521,10 +485,103 @@ export default function AnalyticsPage() {
                   </div>
                 )}
               </SectionShell>
+            </div>
+
+            {/* ── Breakdowns row: Category + Store side by side ── */}
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {/* ── Category Breakdown ── */}
+              <SectionShell icon={Tag} title="Category Breakdown">
+                {categoryQuery.isError ? (
+                  <ErrorAlert message="Failed to load category data" />
+                ) : categoryQuery.isLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map((k) => (
+                      <Skeleton key={k} className="h-4 w-full" />
+                    ))}
+                  </div>
+                ) : categories.length === 0 ? (
+                  <EmptyPlaceholder message="No category data this month" />
+                ) : (
+                  <div className="space-y-5">
+                    {/* Pie Chart */}
+                    <div className="mx-auto w-48">
+                      <ResponsiveContainer width="100%" height={180}>
+                        <PieChart>
+                          <Pie
+                            data={pieData}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={45}
+                            outerRadius={80}
+                            paddingAngle={2}
+                            dataKey="value"
+                            stroke="none"
+                            className="cursor-pointer"
+                            onClick={(_, idx) => {
+                              const cat = categories[idx];
+                              if (cat) openCategoryDrilldown(cat);
+                            }}
+                          >
+                            {pieData.map((entry, i) => (
+                              <Cell key={i} fill={entry.fill} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            content={({ active, payload }) => {
+                              if (!active || !payload?.length) return null;
+                              const d = payload[0].payload;
+                              return (
+                                <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-lg">
+                                  <p className="text-[12px] font-medium text-slate-500">
+                                    {d.name}
+                                  </p>
+                                  <p className="text-[13px] font-bold text-slate-900">
+                                    {formatPrice(d.value)} ({d.percentage.toFixed(1)}%)
+                                  </p>
+                                </div>
+                              );
+                            }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    {/* Clickable category list */}
+                    <div className="-mx-2 space-y-0.5">
+                      {categories.slice(0, 6).map((cat, i) => (
+                        <button
+                          key={cat.categoryId ?? i}
+                          onClick={() => openCategoryDrilldown(cat)}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
+                        >
+                          <span
+                            className="size-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }}
+                          />
+                          <span className="flex-1 truncate text-[13px] text-slate-700">
+                            {cat.categoryName}
+                          </span>
+                          <span className="text-[12px] font-medium tabular-nums text-slate-500">
+                            {cat.percentage.toFixed(1)}%
+                          </span>
+                          <span className="w-20 text-right text-[12px] font-semibold tabular-nums text-slate-900">
+                            {formatPrice(cat.totalAmount)}
+                          </span>
+                          <ChevronRightIcon className="size-3.5 shrink-0 text-slate-300" />
+                        </button>
+                      ))}
+                    </div>
+
+                    <InsightNote lines={categoryInsights} />
+                  </div>
+                )}
+              </SectionShell>
 
               {/* ── Store Breakdown ── */}
               <SectionShell icon={Store} title="Supermarket Breakdown">
-                {storeQuery.isLoading ? (
+                {storeQuery.isError ? (
+                  <ErrorAlert message="Failed to load store data" />
+                ) : storeQuery.isLoading ? (
                   <div className="space-y-3">
                     {[1, 2, 3].map((k) => (
                       <Skeleton key={k} className="h-4 w-full" />
@@ -534,32 +591,42 @@ export default function AnalyticsPage() {
                   <EmptyPlaceholder message="No store data this month" />
                 ) : (
                   <div className="space-y-5">
-                    <div className="space-y-3">
+                    {/* Clickable store list */}
+                    <div className="-mx-2 space-y-1">
                       {stores.slice(0, 6).map((store, i) => {
                         const barWidth = Math.max(store.percentage, 2);
                         return (
-                          <div key={store.storeId ?? i}>
-                            <div className="mb-1 flex items-baseline justify-between">
+                          <button
+                            key={store.storeId ?? i}
+                            onClick={() => openStoreDrilldown(store)}
+                            className="group flex w-full flex-col rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-slate-50"
+                          >
+                            <div className="flex w-full items-center justify-between">
                               <span className="text-[13px] font-medium text-slate-700">
                                 {store.supermarketName}
                               </span>
-                              <span className="text-[12px] font-semibold tabular-nums text-slate-900">
-                                {formatPrice(store.totalAmount)}
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[12px] font-semibold tabular-nums text-slate-900">
+                                  {formatPrice(store.totalAmount)}
+                                </span>
+                                <ChevronRightIcon className="size-3.5 shrink-0 text-slate-300" />
+                              </div>
+                            </div>
+                            <div className="mt-1.5 flex w-full items-center gap-3">
+                              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                                <div
+                                  className="h-full rounded-full transition-all duration-500"
+                                  style={{
+                                    width: `${barWidth}%`,
+                                    backgroundColor: PIE_COLORS[i % PIE_COLORS.length],
+                                  }}
+                                />
+                              </div>
+                              <span className="w-12 text-right text-[11px] tabular-nums text-slate-400">
+                                {store.percentage.toFixed(1)}%
                               </span>
                             </div>
-                            <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                              <div
-                                className="h-full rounded-full transition-all duration-500"
-                                style={{
-                                  width: `${barWidth}%`,
-                                  backgroundColor: PIE_COLORS[i % PIE_COLORS.length],
-                                }}
-                              />
-                            </div>
-                            <p className="mt-0.5 text-[11px] tabular-nums text-slate-400">
-                              {store.percentage.toFixed(1)}% of total
-                            </p>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -568,11 +635,15 @@ export default function AnalyticsPage() {
                   </div>
                 )}
               </SectionShell>
+            </div>
 
-              {/* ── Savings Recommendations ── */}
+            {/* ── Savings Recommendations (full width) ── */}
+            <div className="mt-6">
               <SectionShell icon={Wallet} title="Savings Recommendations">
-                {recommendationsQuery.isLoading ? (
-                  <div className="space-y-3">
+                {recommendationsQuery.isError ? (
+                  <ErrorAlert message="Failed to load recommendations" />
+                ) : recommendationsQuery.isLoading ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {[1, 2, 3].map((k) => (
                       <Skeleton key={k} className="h-20 w-full rounded-xl" />
                     ))}
@@ -580,8 +651,8 @@ export default function AnalyticsPage() {
                 ) : recommendations.length === 0 ? (
                   <EmptyPlaceholder message="No recommendations yet — log more spending to unlock tips" />
                 ) : (
-                  <div className="space-y-3">
-                    {recommendations.slice(0, 5).map((rec, i) => (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {recommendations.slice(0, 6).map((rec, i) => (
                       <RecommendationCardWeb key={i} recommendation={rec} />
                     ))}
                   </div>
@@ -590,7 +661,12 @@ export default function AnalyticsPage() {
             </div>
           </>
         )}
+        </>
+        )}
       </div>
+
+      {/* Drilldown sheet */}
+      <SpendingDrilldownSheet filter={drilldown} onClose={() => setDrilldown(null)} />
     </div>
   );
 }

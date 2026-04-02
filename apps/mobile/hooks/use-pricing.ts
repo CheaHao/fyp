@@ -5,6 +5,7 @@ import type {
   PaginatedResponse,
   CurrentPrice,
   PriceHistory,
+  DailyPriceHistory,
   PricePrediction,
   PaginatedParams,
 } from '@/types';
@@ -63,6 +64,31 @@ export function usePriceHistories(
     },
     staleTime: STALE_TIME_LIST,
     enabled: !!productListingId,
+  });
+}
+
+// ── Daily Price History (aggregated, one row per day) ──
+
+const dailyHistoryKeys = {
+  all: ['daily-price-histories'] as const,
+  list: (params: Record<string, unknown>) => [...dailyHistoryKeys.all, 'list', params] as const,
+};
+
+export function useDailyPriceHistory(
+  params: { productListingId?: string; startDate?: string; endDate?: string } = {},
+) {
+  const { productListingId, startDate, endDate } = params;
+  return useQuery({
+    queryKey: dailyHistoryKeys.list({ productListingId, startDate, endDate }),
+    queryFn: () => {
+      const qs = new URLSearchParams();
+      if (productListingId) qs.set('productListingId', productListingId);
+      if (startDate) qs.set('startDate', startDate);
+      if (endDate) qs.set('endDate', endDate);
+      return apiClient.get<{ data: DailyPriceHistory[] }>(`/price-histories/daily?${qs}`);
+    },
+    staleTime: STALE_TIME_LIST,
+    enabled: !!productListingId && !!startDate && !!endDate,
   });
 }
 

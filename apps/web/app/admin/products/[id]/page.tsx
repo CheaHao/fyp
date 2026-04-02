@@ -40,7 +40,7 @@ import { useProduct, useDeleteProduct } from '@/hooks/use-products';
 import { useProductListings } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
 import { useSupermarkets } from '@/hooks/use-retailers';
-import { usePriceHistories, useLatestPrediction } from '@/hooks/use-pricing';
+import { useDailyPriceHistory, useLatestPrediction } from '@/hooks/use-pricing';
 import { formatPrice } from '@/lib/utils';
 
 export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -66,9 +66,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   // Get price history for the first listing (if any)
   const firstListingId = listings[0]?.productListingId;
-  const { data: priceHistoryRes } = usePriceHistories({
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
+  const today = new Date().toISOString().split('T')[0];
+  const { data: priceHistoryRes } = useDailyPriceHistory({
     productListingId: firstListingId,
-    limit: 100,
+    startDate: thirtyDaysAgo,
+    endDate: today,
   });
   const priceHistory = priceHistoryRes?.data ?? [];
 
@@ -91,14 +94,14 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     });
   }
 
-  // Chart data: price history sorted by date
+  // Chart data: daily price history (already sorted by date from API)
   const chartData = priceHistory
     .map((ph) => ({
-      date: format(new Date(ph.observedAt), 'MMM dd'),
+      date: format(new Date(ph.date), 'MMM dd'),
       price: parseFloat(ph.price),
-      rawDate: new Date(ph.observedAt).getTime(),
+      rawDate: new Date(ph.date).getTime(),
     }))
-    .sort((a, b) => a.rawDate - b.rawDate);
+    .filter((d) => !isNaN(d.price));
 
   if (isLoading) {
     return (

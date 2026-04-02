@@ -127,6 +127,20 @@
       "when": 1774717743284,
       "tag": "0017_heavy_shard",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1775095592253,
+      "tag": "0018_redundant_shinobi_shaw",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1775340000000,
+      "tag": "0019_dedup_price_histories",
+      "breakpoints": true
     }
   ]
 }

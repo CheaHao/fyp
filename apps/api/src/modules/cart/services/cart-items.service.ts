@@ -165,8 +165,8 @@ export class CartItemsService {
   }
 
   /**
-   * Comparison redesign: returns exactly 2 options (cheapest + nearest),
-   * or 1 option flagged 'best_of_both' if the same combination wins both.
+   * Comparison: returns up to 3 options (cheapest, nearest, fewest_stops).
+   * Duplicate subsets are merged via tags on the surviving option.
    */
   async compare(
     cartId: string,
@@ -184,14 +184,14 @@ export class CartItemsService {
     const items = await this.cartItemsRepository.findByCartId(cartId);
 
     if (items.length === 0) {
-      return { cartId, cartName, cheapest: null, nearest: null };
+      return { cartId, cartName, cheapest: null, nearest: null, fewestStops: null };
     }
 
     // ── Step 1: Find stores within radius, grouped by supermarket ──────────
     const nearbyStores = await this.storesService.findNearby(lat, lon, radiusKm);
 
     if (nearbyStores.length === 0) {
-      return { cartId, cartName, cheapest: null, nearest: null };
+      return { cartId, cartName, cheapest: null, nearest: null, fewestStops: null };
     }
 
     // Keep the nearest store per supermarket
@@ -273,7 +273,7 @@ export class CartItemsService {
     const eligibleSuperIds = [...priceMatrix.keys()];
 
     if (eligibleSuperIds.length === 0) {
-      return { cartId, cartName, cheapest: null, nearest: null };
+      return { cartId, cartName, cheapest: null, nearest: null, fewestStops: null };
     }
 
     const productIds = items.map((i) => i.productId);
@@ -285,7 +285,7 @@ export class CartItemsService {
     );
 
     if (subsets.length === 0) {
-      return { cartId, cartName, cheapest: null, nearest: null };
+      return { cartId, cartName, cheapest: null, nearest: null, fewestStops: null };
     }
 
     // ── Step 4: Score each valid subset ─────────────────────────────────────
@@ -293,6 +293,7 @@ export class CartItemsService {
       superIds: string[];
       totalCost: number;
       maxDistanceKm: number;
+      totalDistanceKm: number;
       assignments: Array<{
         productId: string;
         supermarketId: string;
@@ -339,19 +340,20 @@ export class CartItemsService {
         }
       }
 
-      const maxDistanceKm = Math.max(
-        ...subset.map((sid) => nearestStoreBySuper.get(sid)?.distanceKm ?? 0),
-      );
+      const distances = subset.map((sid) => nearestStoreBySuper.get(sid)?.distanceKm ?? 0);
+      const maxDistanceKm = Math.max(...distances);
+      const totalDistanceKm = distances.reduce((sum, d) => sum + d, 0);
 
       return {
         superIds: subset,
         totalCost: Math.round(totalCost * 100) / 100,
         maxDistanceKm: Math.round(maxDistanceKm * 100) / 100,
+        totalDistanceKm: Math.round(totalDistanceKm * 100) / 100,
         assignments,
       };
     });
 
-    // ── Step 5: Pick cheapest and nearest ───────────────────────────────────
+    // ── Step 5: Pick cheapest, nearest, and fewest-stops ──────────────────
     const cheapestSubset = scored.reduce((best, cur) => {
       if (cur.totalCost < best.totalCost) return cur;
       if (cur.totalCost === best.totalCost && cur.superIds.length < best.superIds.length)
@@ -360,20 +362,44 @@ export class CartItemsService {
     });
 
     const nearestSubset = scored.reduce((best, cur) => {
-      if (cur.maxDistanceKm < best.maxDistanceKm) return cur;
-      if (cur.maxDistanceKm === best.maxDistanceKm && cur.totalCost < best.totalCost) return cur;
+      if (cur.totalDistanceKm < best.totalDistanceKm) return cur;
+      if (
+        cur.totalDistanceKm === best.totalDistanceKm &&
+        cur.superIds.length < best.superIds.length
+      )
+        return cur;
+      if (
+        cur.totalDistanceKm === best.totalDistanceKm &&
+        cur.superIds.length === best.superIds.length &&
+        cur.totalCost < best.totalCost
+      )
+        return cur;
       return best;
     });
 
-    const isSameCombo =
-      cheapestSubset.superIds.length === nearestSubset.superIds.length &&
-      cheapestSubset.superIds.every((id) => nearestSubset.superIds.includes(id));
+    const fewestStopsSubset = scored.reduce((best, cur) => {
+      if (cur.superIds.length < best.superIds.length) return cur;
+      if (cur.superIds.length === best.superIds.length && cur.totalCost < best.totalCost)
+        return cur;
+      return best;
+    });
 
+    // ── Helper: check if two subsets use the same supermarkets ──────────────
+    const sameCombo = (a: ScoredSubset, b: ScoredSubset) =>
+      a.superIds.length === b.superIds.length && a.superIds.every((id) => b.superIds.includes(id));
+
+    const cheapestIsNearest = sameCombo(cheapestSubset, nearestSubset);
+    const cheapestIsFewest = cheapestSubset.superIds.length === fewestStopsSubset.superIds.length;
+    const nearestIsFewest = nearestSubset.superIds.length === fewestStopsSubset.superIds.length;
+
+    // ── Build option with tags ──────────────────────────────────────────────
     const buildOption = (
       scored: ScoredSubset,
-      label: 'cheapest' | 'nearest' | 'best_of_both',
+      label: 'cheapest' | 'nearest' | 'fewest_stops',
+      tags: ('cheapest' | 'nearest' | 'fewest_stops')[],
       extraCostVsCheapest: number | null,
       extraDistanceKm: number | null,
+      extraStopsVsFewest: number | null,
     ): ComparisonOptionDto => {
       const stores: ComparisonStoreDto[] = scored.superIds.map((sid) => {
         const storeInfo = nearestStoreBySuper.get(sid)!;
@@ -382,7 +408,7 @@ export class CartItemsService {
           supermarketName: supermarketNames.get(sid) ?? sid,
           nearestStoreId: storeInfo.storeId,
           storeName: storeInfo.storeName,
-          distanceKm: storeInfo.distanceKm,
+          distanceKm: Math.round(storeInfo.distanceKm * 10) / 10,
         };
       });
 
@@ -404,41 +430,84 @@ export class CartItemsService {
 
       return {
         label,
+        tags,
         stores,
         assignments,
         totalCost: scored.totalCost,
         maxDistanceKm: scored.maxDistanceKm,
+        totalDistanceKm: Math.round(stores.reduce((sum, s) => sum + s.distanceKm, 0) * 10) / 10,
         storeCount: scored.superIds.length,
         extraCostVsCheapest,
         extraDistanceKm,
+        extraStopsVsFewest,
       };
     };
 
-    if (isSameCombo) {
-      const option = buildOption(cheapestSubset, 'best_of_both', null, null);
-      return { cartId, cartName, cheapest: option, nearest: null };
+    // ── Compute cross-option deltas ─────────────────────────────────────────
+    const round1 = (n: number) => Math.round(n * 10) / 10;
+    const displayTotalDist = (sub: ScoredSubset) =>
+      round1(
+        sub.superIds.reduce(
+          (sum, sid) => sum + round1(nearestStoreBySuper.get(sid)?.distanceKm ?? 0),
+          0,
+        ),
+      );
+    const costDelta = (sub: ScoredSubset) =>
+      Math.round((sub.totalCost - cheapestSubset.totalCost) * 100) / 100;
+    const distDelta = (sub: ScoredSubset) =>
+      round1(displayTotalDist(sub) - displayTotalDist(nearestSubset));
+    const stopsDelta = (sub: ScoredSubset) =>
+      sub.superIds.length - fewestStopsSubset.superIds.length;
+
+    // ── Build cheapest option (always present) ──────────────────────────────
+    const cheapestTags: ('cheapest' | 'nearest' | 'fewest_stops')[] = ['cheapest'];
+    if (cheapestIsNearest) cheapestTags.push('nearest');
+    if (cheapestIsFewest) cheapestTags.push('fewest_stops');
+
+    const cheapestOption = buildOption(
+      cheapestSubset,
+      'cheapest',
+      cheapestTags,
+      null,
+      !cheapestIsNearest && distDelta(cheapestSubset) > 0 ? distDelta(cheapestSubset) : null,
+      !cheapestIsFewest && stopsDelta(cheapestSubset) > 0 ? stopsDelta(cheapestSubset) : null,
+    );
+
+    // ── Build nearest option (null if same as cheapest) ─────────────────────
+    let nearestOption: ComparisonOptionDto | null = null;
+    if (!cheapestIsNearest) {
+      const nearestTags: ('cheapest' | 'nearest' | 'fewest_stops')[] = ['nearest'];
+      if (nearestIsFewest) nearestTags.push('fewest_stops');
+
+      nearestOption = buildOption(
+        nearestSubset,
+        'nearest',
+        nearestTags,
+        costDelta(nearestSubset) > 0 ? costDelta(nearestSubset) : null,
+        null,
+        !nearestIsFewest && stopsDelta(nearestSubset) > 0 ? stopsDelta(nearestSubset) : null,
+      );
     }
 
-    const extraCostVsCheapest =
-      Math.round((nearestSubset.totalCost - cheapestSubset.totalCost) * 100) / 100;
-    const extraDistanceKm =
-      Math.round((cheapestSubset.maxDistanceKm - nearestSubset.maxDistanceKm) * 100) / 100;
+    // ── Build fewest-stops option (null if same as cheapest or nearest) ─────
+    let fewestStopsOption: ComparisonOptionDto | null = null;
+    if (!cheapestIsFewest && !nearestIsFewest) {
+      fewestStopsOption = buildOption(
+        fewestStopsSubset,
+        'fewest_stops',
+        ['fewest_stops'],
+        costDelta(fewestStopsSubset) > 0 ? costDelta(fewestStopsSubset) : null,
+        distDelta(fewestStopsSubset) > 0 ? distDelta(fewestStopsSubset) : null,
+        null,
+      );
+    }
 
     return {
       cartId,
       cartName,
-      cheapest: buildOption(
-        cheapestSubset,
-        'cheapest',
-        null,
-        extraDistanceKm > 0 ? extraDistanceKm : null,
-      ),
-      nearest: buildOption(
-        nearestSubset,
-        'nearest',
-        extraCostVsCheapest > 0 ? extraCostVsCheapest : null,
-        null,
-      ),
+      cheapest: cheapestOption,
+      nearest: nearestOption,
+      fewestStops: fewestStopsOption,
     };
   }
 

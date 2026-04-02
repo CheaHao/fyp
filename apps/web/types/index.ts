@@ -205,6 +205,12 @@ export interface PriceHistory {
   sourceBatchId: string | null;
 }
 
+export interface DailyPriceHistory {
+  date: string;
+  price: string;
+  currency: string;
+}
+
 // --- Price Predictions ---
 
 export interface PricePrediction {
@@ -462,37 +468,45 @@ export interface UpdateCartItemInput {
 
 export interface SpendingItem {
   spendingItemId: string;
+  spendingTransactionId: string;
   productId: string | null;
-  productName: string | null;
   quantity: number;
-  unitPrice: string;
-  subtotal: string;
+  unitPrice: number;
+  lineTotal: number;
+  product: {
+    name: string;
+    imageUrl: string | null;
+    categoryName: string | null;
+    isAidEligible: boolean;
+  } | null;
 }
 
 export interface SpendingTransaction {
   spendingTransactionId: string;
   userId: string;
   storeId: string | null;
-  storeName: string | null;
-  supermarketName: string | null;
-  transactionDate: string;
-  totalAmount: string;
+  occurredAt: string;
+  totalAmount: number;
+  currency: string;
   source: string;
   items: SpendingItem[];
   createdAt: string;
-  updatedAt: string;
 }
 
 export interface CreateSpendingInput {
   storeId?: string;
-  transactionDate: string;
-  items: { productId?: string; productName?: string; quantity: number; unitPrice: number }[];
+  occurredAt: string;
+  totalAmount: number;
+  source: string;
+  items: { productId?: string; quantity: number; unitPrice: number; lineTotal: number }[];
 }
 
 export interface UpdateSpendingInput {
   storeId?: string;
-  transactionDate?: string;
-  items?: { productId?: string; productName?: string; quantity: number; unitPrice: number }[];
+  occurredAt?: string;
+  totalAmount?: number;
+  source?: string;
+  items?: { productId?: string; quantity: number; unitPrice: number; lineTotal: number }[];
 }
 
 export interface MonthlyAnalytics {
@@ -529,7 +543,8 @@ export interface Recommendation {
   type: string;
   title: string;
   description: string;
-  impact: number | null;
+  impactAmount: number | null;
+  priority: number;
   metadata: Record<string, unknown>;
 }
 

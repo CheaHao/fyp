@@ -54,11 +54,12 @@ export class PriceHistoriesController {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 20;
 
-    if (productListingId && startDate && endDate) {
+    if (productListingId && startDate) {
+      const resolvedEndDate = endDate ?? new Date().toISOString();
       return this.priceHistoriesService.findByListingIdAndDateRange(
         productListingId,
         startDate,
-        endDate,
+        resolvedEndDate,
         pageNum,
         limitNum,
       );
@@ -69,6 +70,19 @@ export class PriceHistoriesController {
     }
 
     return this.priceHistoriesService.findAll(pageNum, limitNum);
+  }
+
+  @Get('daily')
+  async findDaily(
+    @Query('productListingId') productListingId: string,
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
+  ) {
+    return this.priceHistoriesService.findDailyByListingIdAndDateRange(
+      productListingId,
+      startDate,
+      endDate,
+    );
   }
 
   @Get(':id')

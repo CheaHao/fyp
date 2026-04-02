@@ -149,6 +149,12 @@ export class PriceHistoryResponseDto {
   sourceBatchId!: string | null;
 }
 
+export class DailyPriceHistoryDto {
+  date!: string;
+  price!: string;
+  currency!: string;
+}
+
 // ─── Price Prediction DTOs ──────────────────────────────────────────────────
 
 export class CreatePricePredictionDto {

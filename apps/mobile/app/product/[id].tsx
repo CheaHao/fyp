@@ -18,6 +18,7 @@ import {
   Package,
   TrendingDown,
   TrendingUp,
+  Minus,
   Store,
   BarChart3,
   ChevronDown,
@@ -28,7 +29,7 @@ import {
 import { subDays, format } from 'date-fns';
 import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import { useProduct } from '@/hooks/use-products';
-import { useCurrentPrices, usePriceHistories, usePricePredictions } from '@/hooks/use-pricing';
+import { useCurrentPrices, useDailyPriceHistory, usePricePredictions } from '@/hooks/use-pricing';
 import { useProductListings, useStores } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
 import { Card, PriceText, EmptyState, Button } from '@/components/ui';
@@ -90,7 +91,14 @@ function PriceLineChart({
 
   const polylinePoints = points.map((p) => `${p.x},${p.y}`).join(' ');
   const yLabels = [minY, (minY + maxY) / 2, maxY];
-  const xIndices = [...new Set([0, Math.floor(data.length / 2), data.length - 1])];
+  const tickCount = Math.min(5, data.length);
+  const xIndices = [
+    ...new Set(
+      Array.from({ length: tickCount }, (_, i) =>
+        Math.round((i / (tickCount - 1)) * (data.length - 1)),
+      ),
+    ),
+  ];
 
   return (
     <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
@@ -363,18 +371,18 @@ export default function ProductDetailScreen() {
 
   const firstListingId = listings[0]?.productListingId;
   const thirtyDaysAgo = useMemo(() => subDays(new Date(), 30).toISOString().split('T')[0], []);
-  const { data: historyRes } = usePriceHistories({
+  const today = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const { data: historyRes } = useDailyPriceHistory({
     productListingId: firstListingId,
     startDate: thirtyDaysAgo,
-    limit: 100,
+    endDate: today,
   });
 
   const chartData = useMemo(() => {
     const raw = historyRes?.data ?? [];
     return raw
-      .map((h) => ({ date: h.observedAt, price: parseFloat(h.price) }))
-      .filter((d) => !isNaN(d.price))
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      .map((h) => ({ date: h.date, price: parseFloat(h.price) }))
+      .filter((d) => !isNaN(d.price));
   }, [historyRes?.data]);
 
   const historyHigh = chartData.length > 0 ? Math.max(...chartData.map((d) => d.price)) : null;
@@ -563,7 +571,13 @@ export default function ProductDetailScreen() {
                   .sort((a, b) => a.horizonDays - b.horizonDays)
                   .map((p) => {
                     const pct = parseFloat(p.pctChange);
+                    const isStable = pct === 0;
                     const isDown = pct < 0;
+                    const trendColor = isStable
+                      ? theme.colors.priceStable
+                      : isDown
+                        ? theme.colors.priceDown
+                        : theme.colors.priceUp;
                     return (
                       <View
                         key={p.pricePredictionId}
@@ -584,19 +598,14 @@ export default function ProductDetailScreen() {
                         <View
                           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
                         >
-                          {isDown ? (
-                            <TrendingDown size={14} color={theme.colors.priceDown} />
+                          {isStable ? (
+                            <Minus size={14} color={trendColor} />
+                          ) : isDown ? (
+                            <TrendingDown size={14} color={trendColor} />
                           ) : (
-                            <TrendingUp size={14} color={theme.colors.priceUp} />
+                            <TrendingUp size={14} color={trendColor} />
                           )}
-                          <Text
-                            style={[
-                              typography.price,
-                              {
-                                color: isDown ? theme.colors.priceDown : theme.colors.priceUp,
-                              },
-                            ]}
-                          >
+                          <Text style={[typography.price, { color: trendColor }]}>
                             {pct > 0 ? '+' : ''}
                             {pct.toFixed(1)}%
                           </Text>

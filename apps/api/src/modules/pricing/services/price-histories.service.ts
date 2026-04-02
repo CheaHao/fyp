@@ -1,7 +1,12 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PriceHistoriesRepository } from '../repositories';
 import { ProductListingsService } from '@modules/retailers/services';
-import { CreatePriceHistoryDto, CreatePriceHistoryBatchDto, PriceHistoryResponseDto } from '../dto';
+import {
+  CreatePriceHistoryDto,
+  CreatePriceHistoryBatchDto,
+  PriceHistoryResponseDto,
+  DailyPriceHistoryDto,
+} from '../dto';
 import { PriceHistory } from '../interfaces';
 
 @Injectable()
@@ -13,10 +18,7 @@ export class PriceHistoriesService {
     private readonly productListingsService: ProductListingsService,
   ) {}
 
-  async existsForListingToday(
-    productListingId: string,
-    date: Date,
-  ): Promise<boolean> {
+  async existsForListingToday(productListingId: string, date: Date): Promise<boolean> {
     return this.priceHistoriesRepository.existsForListingToday(productListingId, date);
   }
 
@@ -101,6 +103,19 @@ export class PriceHistoriesService {
       page,
       limit,
     };
+  }
+
+  async findDailyByListingIdAndDateRange(
+    productListingId: string,
+    startDate: string,
+    endDate: string,
+  ): Promise<{ data: DailyPriceHistoryDto[] }> {
+    const rows = await this.priceHistoriesRepository.findDailyByListingIdAndDateRange(
+      productListingId,
+      new Date(startDate),
+      new Date(endDate),
+    );
+    return { data: rows };
   }
 
   async findAll(page: number = 1, limit: number = 20) {

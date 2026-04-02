@@ -65,7 +65,14 @@ export class SpendingService {
 
   async findByUserId(
     userId: string,
-    options?: { startDate?: string; endDate?: string; page?: number; limit?: number },
+    options?: {
+      startDate?: string;
+      endDate?: string;
+      page?: number;
+      limit?: number;
+      storeId?: string;
+      categoryId?: string;
+    },
   ) {
     const { data, total } = await this.transactionsRepo.findByUserId(userId, options);
 

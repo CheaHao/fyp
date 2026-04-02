@@ -41,12 +41,16 @@ export class SpendingController {
     @Query('endDate') endDate?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('storeId') storeId?: string,
+    @Query('categoryId') categoryId?: string,
   ) {
     return this.spendingService.findByUserId(userId, {
       startDate,
       endDate,
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 20,
+      storeId,
+      categoryId,
     });
   }
 

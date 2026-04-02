@@ -10,7 +10,13 @@ const keys = {
 export function useRecommendations() {
   return useQuery({
     queryKey: keys.all,
-    queryFn: () => apiClient.get<RecommendationsResponse>('/spending/recommendations'),
+    queryFn: () =>
+      apiClient
+        .get<{
+          data: RecommendationsResponse['recommendations'];
+          generatedAt: string;
+        }>('/spending/recommendations')
+        .then((res) => ({ recommendations: res.data, generatedAt: res.generatedAt })),
     staleTime: STALE_TIME_DETAIL,
   });
 }

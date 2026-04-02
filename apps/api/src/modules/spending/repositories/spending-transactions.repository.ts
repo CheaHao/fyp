@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq, and, gte, lte, desc, sql } from 'drizzle-orm';
+import { eq, and, gte, lte, desc, sql, exists } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { spendingTransactions } from '@database/schema';
+import { spendingItems } from '@database/schema/spending';
+import { products } from '@database/schema/products';
 import { SpendingTransaction, NewSpendingTransaction } from '../interfaces';
 
 @Injectable()
@@ -27,7 +29,14 @@ export class SpendingTransactionsRepository {
 
   async findByUserId(
     userId: string,
-    options?: { startDate?: string; endDate?: string; page?: number; limit?: number },
+    options?: {
+      startDate?: string;
+      endDate?: string;
+      page?: number;
+      limit?: number;
+      storeId?: string;
+      categoryId?: string;
+    },
   ): Promise<{ data: SpendingTransaction[]; total: number }> {
     const page = options?.page ?? 1;
     const limit = options?.limit ?? 20;
@@ -40,6 +49,25 @@ export class SpendingTransactionsRepository {
     }
     if (options?.endDate) {
       conditions.push(lte(spendingTransactions.occurredAt, new Date(options.endDate)));
+    }
+    if (options?.storeId) {
+      conditions.push(eq(spendingTransactions.storeId, options.storeId));
+    }
+    if (options?.categoryId) {
+      conditions.push(
+        exists(
+          this.db
+            .select({ one: sql`1` })
+            .from(spendingItems)
+            .innerJoin(products, eq(spendingItems.productId, products.productId))
+            .where(
+              and(
+                eq(spendingItems.spendingTransactionId, spendingTransactions.spendingTransactionId),
+                eq(products.categoryId, options.categoryId),
+              ),
+            ),
+        ),
+      );
     }
 
     const whereClause = and(...conditions);

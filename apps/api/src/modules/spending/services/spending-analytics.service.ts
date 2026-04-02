@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { sql } from 'drizzle-orm';
+import { sql, SQL } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB, REDIS } from '@database/database.providers';
 import Redis from 'ioredis';
 import { createHash } from 'crypto';
@@ -35,19 +35,18 @@ export class SpendingAnalyticsService {
 
     const dateFilters = this.buildDateFilters(startDate, endDate);
 
-    const result = await this.db.execute<MonthlySummary>(
-      sql.raw(`
+    const query = sql`
       SELECT
         to_char(occurred_at, 'YYYY-MM') AS "month",
         SUM(total_amount::numeric)::float AS "totalAmount",
         COUNT(*)::int AS "transactionCount"
       FROM spending_transactions
-      WHERE user_id = '${userId}'
+      WHERE user_id = ${userId}
       ${dateFilters}
       GROUP BY to_char(occurred_at, 'YYYY-MM')
       ORDER BY "month" DESC
-    `),
-    );
+    `;
+    const result = await this.db.execute<MonthlySummary>(query);
 
     const rows = result.rows ?? [];
     await this.redis.set(cacheKey, JSON.stringify(rows), 'EX', this.cacheTtl);
@@ -68,10 +67,9 @@ export class SpendingAnalyticsService {
       return JSON.parse(cached);
     }
 
-    const dateFilters = this.buildDateFilters(startDate, endDate);
+    const dateFilters = this.buildDateFilters(startDate, endDate, 'st.occurred_at');
 
-    const result = await this.db.execute<CategoryBreakdown>(
-      sql.raw(`
+    const query = sql`
       WITH item_totals AS (
         SELECT
           p.category_id AS "categoryId",
@@ -81,8 +79,8 @@ export class SpendingAnalyticsService {
         JOIN spending_transactions st ON si.spending_transaction_id = st.spending_transaction_id
         LEFT JOIN products p ON si.product_id = p.product_id
         LEFT JOIN categories c ON p.category_id = c.category_id
-        WHERE st.user_id = '${userId}'
-        ${dateFilters.replace(/occurred_at/g, 'st.occurred_at')}
+        WHERE st.user_id = ${userId}
+        ${dateFilters}
       ),
       grand_total AS (
         SELECT COALESCE(SUM(amount), 0) AS total FROM item_totals
@@ -99,8 +97,8 @@ export class SpendingAnalyticsService {
       FROM item_totals it, grand_total gt
       GROUP BY it."categoryId", it."categoryName", gt.total
       ORDER BY "totalAmount" DESC
-    `),
-    );
+    `;
+    const result = await this.db.execute<CategoryBreakdown>(query);
 
     const rows = result.rows ?? [];
     await this.redis.set(cacheKey, JSON.stringify(rows), 'EX', this.cacheTtl);
@@ -121,10 +119,9 @@ export class SpendingAnalyticsService {
       return JSON.parse(cached);
     }
 
-    const dateFilters = this.buildDateFilters(startDate, endDate);
+    const dateFilters = this.buildDateFilters(startDate, endDate, 'st.occurred_at');
 
-    const result = await this.db.execute<StoreBreakdown>(
-      sql.raw(`
+    const query = sql`
       WITH store_totals AS (
         SELECT
           st.store_id AS "storeId",
@@ -134,8 +131,8 @@ export class SpendingAnalyticsService {
         FROM spending_transactions st
         LEFT JOIN stores s ON st.store_id = s.store_id
         LEFT JOIN supermarkets sm ON s.supermarket_id = sm.supermarket_id
-        WHERE st.user_id = '${userId}'
-        ${dateFilters.replace(/occurred_at/g, 'st.occurred_at')}
+        WHERE st.user_id = ${userId}
+        ${dateFilters}
       ),
       grand_total AS (
         SELECT COALESCE(SUM(amount), 0) AS total FROM store_totals
@@ -153,8 +150,8 @@ export class SpendingAnalyticsService {
       FROM store_totals stl, grand_total gt
       GROUP BY stl."storeId", stl."storeName", stl."supermarketName", gt.total
       ORDER BY "totalAmount" DESC
-    `),
-    );
+    `;
+    const result = await this.db.execute<StoreBreakdown>(query);
 
     const rows = result.rows ?? [];
     await this.redis.set(cacheKey, JSON.stringify(rows), 'EX', this.cacheTtl);
@@ -177,23 +174,24 @@ export class SpendingAnalyticsService {
     }
 
     const dateFilters = this.buildDateFilters(startDate, endDate);
-    const periodFormat =
-      period === 'weekly' ? "to_char(occurred_at, 'IYYY-IW')" : "to_char(occurred_at, 'YYYY-MM')";
+    const periodExpr =
+      period === 'weekly'
+        ? sql.raw(`to_char(occurred_at, 'IYYY-IW')`)
+        : sql.raw(`to_char(occurred_at, 'YYYY-MM')`);
 
-    const result = await this.db.execute<SpendingTrend>(
-      sql.raw(`
+    const query = sql`
       SELECT
-        ${periodFormat} AS "period",
+        ${periodExpr} AS "period",
         SUM(total_amount::numeric)::float AS "totalAmount",
         COUNT(*)::int AS "transactionCount",
         ROUND(AVG(total_amount::numeric), 2)::float AS "averagePerTransaction"
       FROM spending_transactions
-      WHERE user_id = '${userId}'
+      WHERE user_id = ${userId}
       ${dateFilters}
-      GROUP BY ${periodFormat}
+      GROUP BY ${periodExpr}
       ORDER BY "period" DESC
-    `),
-    );
+    `;
+    const result = await this.db.execute<SpendingTrend>(query);
 
     const rows = result.rows ?? [];
     await this.redis.set(cacheKey, JSON.stringify(rows), 'EX', this.cacheTtl);
@@ -217,14 +215,15 @@ export class SpendingAnalyticsService {
     return `spending-analytics:${userId}:${type}:${hash}`;
   }
 
-  private buildDateFilters(startDate?: string, endDate?: string): string {
-    const conditions: string[] = [];
+  private buildDateFilters(startDate?: string, endDate?: string, column = 'occurred_at'): SQL {
+    const col = sql.raw(column);
+    const parts: SQL[] = [];
     if (startDate) {
-      conditions.push(`AND occurred_at >= '${startDate}'::timestamptz`);
+      parts.push(sql`AND ${col} >= ${startDate}::timestamptz`);
     }
     if (endDate) {
-      conditions.push(`AND occurred_at <= '${endDate}'::timestamptz`);
+      parts.push(sql`AND ${col} <= ${endDate}::timestamptz`);
     }
-    return conditions.join(' ');
+    return parts.length > 0 ? sql.join(parts, sql` `) : sql``;
   }
 }

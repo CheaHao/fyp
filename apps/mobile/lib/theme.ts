@@ -34,6 +34,7 @@ export const colors = {
   destructive: '#DC2626',
   priceDown: '#059669',
   priceUp: '#DC2626',
+  priceStable: '#F59E0B',
 } as const;
 
 export type ThemeMode = 'light' | 'dark';
@@ -59,6 +60,7 @@ export interface Theme {
     destructive: string;
     priceDown: string;
     priceUp: string;
+    priceStable: string;
     tabBarBackground: string;
     tabBarBorder: string;
     tabBarActive: string;
@@ -89,6 +91,7 @@ export const lightTheme: Theme = {
     destructive: colors.destructive,
     priceDown: colors.priceDown,
     priceUp: colors.priceUp,
+    priceStable: colors.priceStable,
     tabBarBackground: colors.neutral[0],
     tabBarBorder: colors.neutral[200],
     tabBarActive: colors.primary[500],
@@ -119,6 +122,7 @@ export const darkTheme: Theme = {
     destructive: '#F87171',
     priceDown: '#34D399',
     priceUp: '#F87171',
+    priceStable: '#FBBF24',
     tabBarBackground: colors.neutral[950],
     tabBarBorder: '#334155',
     tabBarActive: colors.primary[400],

@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, count, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';
 import { priceHistories } from '@database/schema';
 import { NewPriceHistory, PriceHistory } from '../interfaces';
@@ -32,22 +32,62 @@ export class PriceHistoriesRepository {
 
   constructor(@Inject(DRIZZLE) private readonly db: DrizzleDB) {}
 
-  /** Insert a single price observation. Used by real-time scraping workers. */
+  /**
+   * Insert or update a single price observation. Uses ON CONFLICT to prevent
+   * duplicate rows for the same listing+date+source combination.
+   * If a row already exists for today, it updates the price and observed_at.
+   */
   async create(data: NewPriceHistory): Promise<PriceHistory> {
-    const [history] = await this.db.insert(priceHistories).values(data).returning();
-    this.logger.log(`Price history created: ${history.priceHistoryId}`);
+    const [history] = await this.db
+      .insert(priceHistories)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [
+          priceHistories.productListingId,
+          sql`(DATE(observed_at AT TIME ZONE 'UTC'))`,
+          priceHistories.source,
+        ] as any,
+        set: {
+          price: data.price,
+          unitPrice: data.unitPrice,
+          unitPriceUnit: data.unitPriceUnit,
+          currency: data.currency,
+          observedAt: data.observedAt,
+          sourceBatchId: data.sourceBatchId,
+        },
+      })
+      .returning();
+    this.logger.log(`Price history upserted: ${history.priceHistoryId}`);
     return history;
   }
 
   /**
-   * Bulk-insert price observations. Used by Step 3 of the OpenDOSM pipeline
-   * to insert batches of ~1000 rows parsed from parquet files.
-   * Returns the inserted rows (with generated IDs and timestamps).
+   * Bulk-insert price observations. Used by the ingestion fast-path batch
+   * write and OpenDOSM pipeline. Uses ON CONFLICT to handle duplicates.
+   * Returns the upserted rows (with generated IDs and timestamps).
    */
   async createBatch(items: NewPriceHistory[]): Promise<PriceHistory[]> {
     if (items.length === 0) return [];
 
-    const result = await this.db.insert(priceHistories).values(items).returning();
+    const result = await this.db
+      .insert(priceHistories)
+      .values(items)
+      .onConflictDoUpdate({
+        target: [
+          priceHistories.productListingId,
+          sql`(DATE(observed_at AT TIME ZONE 'UTC'))`,
+          priceHistories.source,
+        ] as any,
+        set: {
+          price: sql`excluded.price`,
+          unitPrice: sql`excluded.unit_price`,
+          unitPriceUnit: sql`excluded.unit_price_unit`,
+          currency: sql`excluded.currency`,
+          observedAt: sql`excluded.observed_at`,
+          sourceBatchId: sql`excluded.source_batch_id`,
+        },
+      })
+      .returning();
     return result;
   }
 
@@ -220,6 +260,31 @@ export class PriceHistoriesRepository {
     ]);
 
     return { data, total: countResult.length };
+  }
+
+  /**
+   * Get daily-aggregated price history for a listing within a date range.
+   * Returns one row per day with the latest price observed that day.
+   * Used by chart APIs — max ~365 rows per year, no pagination needed.
+   */
+  async findDailyByListingIdAndDateRange(
+    productListingId: string,
+    startDate: Date,
+    endDate: Date,
+  ): Promise<{ date: string; price: string; currency: string }[]> {
+    const rows = await this.db.execute<{ date: string; price: string; currency: string }>(sql`
+      SELECT
+        DATE(observed_at AT TIME ZONE 'UTC') AS date,
+        (array_agg(price ORDER BY observed_at DESC))[1] AS price,
+        (array_agg(currency ORDER BY observed_at DESC))[1] AS currency
+      FROM price_histories
+      WHERE product_listing_id = ${productListingId}
+        AND observed_at >= ${startDate}
+        AND observed_at <= ${endDate}
+      GROUP BY DATE(observed_at AT TIME ZONE 'UTC')
+      ORDER BY date ASC
+    `);
+    return rows.rows;
   }
 
   async delete(priceHistoryId: string): Promise<boolean> {

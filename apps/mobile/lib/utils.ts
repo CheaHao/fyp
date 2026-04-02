@@ -69,8 +69,7 @@ export function formatDistanceKm(distanceKm: number): string {
   if (distanceKm < 1) {
     return `${Math.round(distanceKm * 1000)} m away`;
   }
-  const decimals = distanceKm < 10 ? 1 : 0;
-  return `${distanceKm.toFixed(decimals)} km away`;
+  return `${distanceKm.toFixed(1)} km away`;
 }
 
 export function truncate(str: string, maxLength: number): string {

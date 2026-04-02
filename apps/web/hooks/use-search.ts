@@ -10,10 +10,38 @@ const keys = {
   popular: (limit: number) => [...keys.all, 'popular', limit] as const,
 };
 
+type PopularProductApi = SearchProductResult & {
+  lowestPrice?: number | string | null;
+  supermarketName?: string | null;
+};
+
+function toNumberOrNull(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = Number.parseFloat(value.replace(',', '.'));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function normalizePopularProduct(product: PopularProductApi): SearchProductResult {
+  const normalizedPrice =
+    toNumberOrNull(product.cheapestPrice) ?? toNumberOrNull(product.lowestPrice) ?? null;
+
+  return {
+    ...product,
+    cheapestPrice: normalizedPrice,
+    cheapestRetailer: product.cheapestRetailer ?? product.supermarketName ?? null,
+  };
+}
+
 export function useFeaturedProducts(limit = 6) {
   return useQuery({
     queryKey: keys.popular(limit),
-    queryFn: () => apiClient.get<SearchProductResult[]>(`/products/popular?limit=${limit}`),
+    queryFn: async () => {
+      const rows = await apiClient.get<PopularProductApi[]>(`/products/popular?limit=${limit}`);
+      return rows.map(normalizePopularProduct);
+    },
     staleTime: STALE_TIME_LIST,
   });
 }

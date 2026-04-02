@@ -122,6 +122,12 @@ export interface PriceHistory {
   sourceBatchId: string | null;
 }
 
+export interface DailyPriceHistory {
+  date: string;
+  price: string;
+  currency: string;
+}
+
 // ─── Price Predictions ──────────────────────────────────────────────────────
 
 export interface PricePrediction {
@@ -206,14 +212,17 @@ export interface ComparisonAssignment {
 }
 
 export interface ComparisonOption {
-  label: 'cheapest' | 'nearest' | 'best_of_both';
+  label: 'cheapest' | 'nearest' | 'fewest_stops';
+  tags: ('cheapest' | 'nearest' | 'fewest_stops')[];
   stores: ComparisonStore[];
   assignments: ComparisonAssignment[];
   totalCost: number;
   maxDistanceKm: number;
+  totalDistanceKm: number;
   storeCount: number;
   extraCostVsCheapest: number | null;
   extraDistanceKm: number | null;
+  extraStopsVsFewest: number | null;
 }
 
 export interface CartComparisonResponse {
@@ -221,6 +230,7 @@ export interface CartComparisonResponse {
   cartName: string;
   cheapest: ComparisonOption | null;
   nearest: ComparisonOption | null;
+  fewestStops: ComparisonOption | null;
 }
 
 // ─── Availability Check ─────────────────────────────────────────────────────

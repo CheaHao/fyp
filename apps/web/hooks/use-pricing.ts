@@ -6,6 +6,7 @@ import type {
   ApiResponse,
   CurrentPrice,
   PriceHistory,
+  DailyPriceHistory,
   PricePrediction,
   CreateCurrentPriceInput,
   UpdateCurrentPriceInput,
@@ -113,6 +114,32 @@ export function usePriceHistories(
     },
     staleTime: STALE_TIME_LIST,
     enabled: !!productListingId,
+  });
+}
+
+// ── Daily Price History ──
+
+const dailyHistoryKeys = {
+  all: ['daily-price-histories'] as const,
+  list: (params: { productListingId?: string; startDate?: string; endDate?: string }) =>
+    [...dailyHistoryKeys.all, params] as const,
+};
+
+export function useDailyPriceHistory(
+  params: { productListingId?: string; startDate?: string; endDate?: string } = {},
+) {
+  const { productListingId, startDate, endDate } = params;
+  return useQuery({
+    queryKey: dailyHistoryKeys.list({ productListingId, startDate, endDate }),
+    queryFn: () => {
+      const sp = new URLSearchParams();
+      if (productListingId) sp.set('productListingId', productListingId);
+      if (startDate) sp.set('startDate', startDate);
+      if (endDate) sp.set('endDate', endDate);
+      return apiClient.get<{ data: DailyPriceHistory[] }>(`/price-histories/daily?${sp}`);
+    },
+    staleTime: STALE_TIME_LIST,
+    enabled: !!productListingId && !!startDate && !!endDate,
   });
 }
 

@@ -44,7 +44,10 @@ const keys = {
 export function useMonthlyAnalytics() {
   return useQuery({
     queryKey: keys.monthly(),
-    queryFn: () => apiClient.get<MonthlyAnalyticsResponse[]>('/spending/analytics/monthly'),
+    queryFn: () =>
+      apiClient
+        .get<{ data: MonthlyAnalyticsResponse[] }>('/spending/analytics/monthly')
+        .then((res) => res.data),
     select: (data): MonthlyAnalytics[] =>
       data.map((item) => ({
         month: item.month,
@@ -63,9 +66,11 @@ export function useCategoryBreakdown(params?: { startDate?: string; endDate?: st
       if (params?.startDate) qs.set('startDate', params.startDate);
       if (params?.endDate) qs.set('endDate', params.endDate);
       const q = qs.toString();
-      return apiClient.get<CategoryBreakdownResponse[]>(
-        `/spending/analytics/by-category${q ? `?${q}` : ''}`,
-      );
+      return apiClient
+        .get<{
+          data: CategoryBreakdownResponse[];
+        }>(`/spending/analytics/by-category${q ? `?${q}` : ''}`)
+        .then((res) => res.data);
     },
     select: (data): CategoryBreakdown[] =>
       data.map((item) => ({
@@ -87,7 +92,9 @@ export function useStoreBreakdown(params?: { startDate?: string; endDate?: strin
       if (params?.startDate) qs.set('startDate', params.startDate);
       if (params?.endDate) qs.set('endDate', params.endDate);
       const q = qs.toString();
-      return apiClient.get<StoreBreakdownResponse[]>(`/spending/analytics/by-store${q ? `?${q}` : ''}`);
+      return apiClient
+        .get<{ data: StoreBreakdownResponse[] }>(`/spending/analytics/by-store${q ? `?${q}` : ''}`)
+        .then((res) => res.data);
     },
     select: (data): StoreBreakdown[] =>
       data.map((item) => ({
@@ -113,7 +120,9 @@ export function useSpendingTrends(params: {
       const qs = new URLSearchParams({ period: params.period });
       if (params.startDate) qs.set('startDate', params.startDate);
       if (params.endDate) qs.set('endDate', params.endDate);
-      return apiClient.get<SpendingTrendResponse[]>(`/spending/analytics/trends?${qs}`);
+      return apiClient
+        .get<{ data: SpendingTrendResponse[] }>(`/spending/analytics/trends?${qs}`)
+        .then((res) => res.data);
     },
     select: (data): SpendingTrend[] =>
       data.map((item) => ({
