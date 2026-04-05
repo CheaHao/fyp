@@ -3,12 +3,18 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Check,
   Lightbulb,
   Loader2,
+  SlidersHorizontal,
+  Sparkles,
   ShoppingBag,
+  Store,
   TrendingDown,
   TrendingUp,
+  UtensilsCrossed,
+  Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAidEligibleSupermarkets, useSaraRecommendations } from '@/hooks/use-aid';
@@ -41,16 +47,16 @@ const PRIORITY_OPTIONS: Array<{
   label: string;
   description: string;
 }> = [
-  { value: 'cheapest', label: 'Cheapest', description: 'Focus on lowest prices first.' },
+  { value: 'cheapest', label: 'Cheapest', description: 'Lowest prices.' },
   {
     value: 'best_value',
     label: 'Best value',
-    description: 'Balance affordability, trend, and value signals.',
+    description: 'Best overall value.',
   },
   {
     value: 'my_habits',
     label: 'My habits',
-    description: 'Lean more on your purchase history and preferences.',
+    description: 'Based on your habits.',
   },
 ];
 
@@ -223,6 +229,7 @@ export function SaraRecommendationsPanel({ programId }: SaraRecommendationsPanel
           .join(', ');
 
   const categoryLabel = formatSelectedCategories(selectedCategoryIds, categories);
+  const selectedPriority = PRIORITY_OPTIONS.find((option) => option.value === filters.priority);
 
   const handleBudgetPreset = useCallback((budget: number) => {
     setFilters((current) => ({ ...current, budget }));
@@ -292,270 +299,341 @@ export function SaraRecommendationsPanel({ programId }: SaraRecommendationsPanel
   }, [addCartItem, ensureCart, products]);
 
   return (
-    <section className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-[0_10px_26px_rgba(15,23,42,0.06)] sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-700">
-            <ShoppingBag className="size-3.5" />
-            Basket planner
+    <section className="rounded-[28px] border border-slate-200 bg-white p-5 sm:p-7">
+      <div className="rounded-2xl border border-emerald-200 bg-[linear-gradient(110deg,rgba(16,185,129,0.12),rgba(236,253,245,0.9))] px-4 py-5 sm:px-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-800">
+              <ShoppingBag className="size-3.5" />
+              Smart basket
+            </div>
+            <h2 className="mt-2.5 font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-slate-950">
+              Get recommendations
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-700">Complete Step 1, then run.</p>
           </div>
-          <h2 className="mt-3 font-display text-[1.6rem] font-semibold leading-tight tracking-tight text-slate-950">
-            Smart basket builder
-          </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-            Pick your budget, supermarket, and basket priority. Then add dietary preferences and
-            categories if you want a tighter recommendation.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-4 py-4">
-        <p className="text-sm font-semibold text-slate-900">{requiredCount}/3 required filters ready</p>
-        <div className="mt-3 flex gap-2">
-          {[0, 1, 2].map((step) => (
-            <span
-              key={step}
-              className={classNames(
-                'h-2 flex-1 rounded-full',
-                step < requiredCount ? 'bg-emerald-600' : 'bg-emerald-200',
-              )}
-            />
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-5 grid gap-4 lg:grid-cols-3">
-        <div>
-          <label className="text-xs font-bold uppercase tracking-[0.08em] text-emerald-800">Budget</label>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {BUDGET_PRESETS.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => handleBudgetPreset(preset)}
-                className={classNames(
-                  'rounded-full px-3 py-1.5 text-sm font-semibold transition-colors',
-                  filters.budget === preset
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
-                )}
-              >
-                RM{preset}
-              </button>
-            ))}
-          </div>
-          <div className="mt-2 flex gap-2">
-            <input
-              value={customBudget}
-              onChange={(event) => setCustomBudget(event.target.value)}
-              placeholder="Custom"
-              inputMode="decimal"
-              className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none ring-emerald-300 transition focus:ring-2"
-            />
-            <button
-              type="button"
-              onClick={applyCustomBudget}
-              className="rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-            >
-              Apply
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-bold uppercase tracking-[0.08em] text-emerald-800">
-            Supermarket
-          </label>
-          <select
-            value={filters.supermarketId ?? ''}
-            onChange={(event) =>
-              setFilters((current) => ({ ...current, supermarketId: event.target.value }))
-            }
-            className="mt-2 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none ring-emerald-300 transition focus:ring-2"
-          >
-            <option value="" disabled>
-              Select a supermarket
-            </option>
-            <option value="all">All supermarkets</option>
-            {supermarkets.map((item) => (
-              <option key={item.supermarketId} value={item.supermarketId}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          {supermarkets.length === 0 ? (
-            <p className="mt-1 text-xs text-slate-500">No eligible supermarkets found yet.</p>
-          ) : null}
-        </div>
-
-        <div>
-          <label className="text-xs font-bold uppercase tracking-[0.08em] text-emerald-800">Priority</label>
-          <select
-            value={filters.priority ?? ''}
-            onChange={(event) =>
-              setFilters((current) => ({
-                ...current,
-                priority: event.target.value as RecommendationPriority,
-              }))
-            }
-            className="mt-2 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none ring-emerald-300 transition focus:ring-2"
-          >
-            <option value="" disabled>
-              Select a recommendation mode
-            </option>
-            {PRIORITY_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {filters.priority ? (
-            <p className="mt-1 text-xs text-slate-500">
-              {PRIORITY_OPTIONS.find((option) => option.value === filters.priority)?.description}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-4">
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-700">Dietary</p>
-          <p className="mt-1 text-sm text-slate-600">{dietaryLabel}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {DIETARY_OPTIONS.map((option) => {
-              const active = selectedDietaryTags.includes(option.value);
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => toggleDietaryTag(option.value)}
+          <div className="min-w-[220px] rounded-xl bg-white/85 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-600">Progress</p>
+            <p className="mt-1 text-sm font-semibold text-slate-900">{requiredCount}/3 ready</p>
+            <div className="mt-2.5 flex gap-1.5">
+              {[0, 1, 2].map((step) => (
+                <span
+                  key={step}
                   className={classNames(
-                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
-                    active
-                      ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700'
-                      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100',
+                    'h-1.5 flex-1 rounded-full transition-colors',
+                    step < requiredCount ? 'bg-emerald-600' : 'bg-slate-300',
                   )}
-                >
-                  {active ? <Check className="size-3" /> : null}
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-4">
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-700">Categories</p>
-          <p className="mt-1 text-sm text-slate-600">{categoryLabel}</p>
-          <div className="mt-3 flex max-h-36 flex-wrap gap-2 overflow-auto pr-1">
-            {categories.map((category) => {
-              const active = selectedCategoryIds.includes(category.categoryId);
-              return (
-                <button
-                  key={category.categoryId}
-                  type="button"
-                  onClick={() => toggleCategory(category.categoryId)}
-                  className={classNames(
-                    'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
-                    active
-                      ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700'
-                      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100',
-                  )}
-                >
-                  {category.categoryName}
-                </button>
-              );
-            })}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={runRecommendations}
-          disabled={!allRequiredFilled || recommendation.isPending}
-          className="inline-flex h-11 items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-emerald-700/60"
-        >
-          {recommendation.isPending ? (
-            <span className="inline-flex items-center gap-2">
-              <Loader2 className="size-4 animate-spin" />
-              Finding best basket...
-            </span>
-          ) : (
-            'Get recommendations'
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={clearFilters}
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-        >
-          Clear filters
-        </button>
-      </div>
-
-      {recommendation.isError ? (
-        <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-4 text-sm text-rose-700">
-          {recommendation.error instanceof Error
-            ? recommendation.error.message
-            : 'Unable to fetch recommendations. Please try again.'}
-        </div>
-      ) : null}
-
-      {result ? (
-        products.length === 0 ? (
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 px-5 py-8 text-center">
-            <p className="text-base font-semibold text-slate-900">No matching products</p>
-            <p className="mt-1 text-sm text-slate-600">
-              Try broadening your supermarket, category, or dietary filters.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-5">
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
+                  1
+                </span>
                 <div>
-                  <p className="text-[13px] font-semibold text-emerald-800">
-                    Suggested basket ({products.length} items)
+                  <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                    <SlidersHorizontal className="size-3.5 text-emerald-700" />
+                    Required
                   </p>
-                  <p className="mt-1 text-xs text-emerald-700">
-                    Remaining budget: {formatPrice(result.remainingBudget)} from{' '}
-                    {formatPrice(result.budget)}
-                  </p>
+                  <p className="text-xs text-slate-500">Start here</p>
                 </div>
-                <p className="text-xl font-bold text-emerald-900">{formatPrice(result.totalCost)}</p>
+              </div>
+              <span className="text-xs font-semibold text-slate-600">{requiredCount}/3</span>
+            </div>
+
+            <div className="mt-4 grid gap-4 xl:grid-cols-3">
+              <div>
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-600">
+                  <Wallet className="size-3.5 text-slate-500" />
+                  Budget
+                </label>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {BUDGET_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => handleBudgetPreset(preset)}
+                      className={classNames(
+                        'rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors',
+                        filters.budget === preset
+                          ? 'border-emerald-700 bg-emerald-700 text-white'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+                      )}
+                    >
+                      RM{preset}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2.5 flex gap-2">
+                  <input
+                    value={customBudget}
+                    onChange={(event) => setCustomBudget(event.target.value)}
+                    placeholder="Custom amount"
+                    inputMode="decimal"
+                    className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none ring-emerald-300 transition focus:ring-2"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyCustomBudget}
+                    className="rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-600">
+                  <Store className="size-3.5 text-slate-500" />
+                  Supermarket
+                </label>
+                <select
+                  value={filters.supermarketId ?? ''}
+                  onChange={(event) =>
+                    setFilters((current) => ({ ...current, supermarketId: event.target.value }))
+                  }
+                  className="mt-2.5 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none ring-emerald-300 transition focus:ring-2"
+                >
+                  <option value="" disabled>
+                    Select a supermarket
+                  </option>
+                  <option value="all">All supermarkets</option>
+                  {supermarkets.map((item) => (
+                    <option key={item.supermarketId} value={item.supermarketId}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                {supermarkets.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-slate-500">No eligible supermarkets found yet.</p>
+                ) : null}
+              </div>
+
+              <div>
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-600">
+                  <Sparkles className="size-3.5 text-slate-500" />
+                  Priority
+                </label>
+                <select
+                  value={filters.priority ?? ''}
+                  onChange={(event) =>
+                    setFilters((current) => ({
+                      ...current,
+                      priority: event.target.value as RecommendationPriority,
+                    }))
+                  }
+                  className="mt-2.5 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none ring-emerald-300 transition focus:ring-2"
+                >
+                  <option value="" disabled>
+                    Select a recommendation mode
+                  </option>
+                  {PRIORITY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1.5 text-xs text-slate-500">{selectedPriority?.description ?? 'Pick one.'}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-4 sm:px-5">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-700 text-xs font-bold text-white">
+                2
+              </span>
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                  <UtensilsCrossed className="size-3.5 text-slate-600" />
+                  Optional
+                </p>
+                <p className="text-xs text-slate-500">Skip if not needed</p>
               </div>
             </div>
 
-            <div className="mt-3 space-y-3">
-              {products.map((product) => (
-                <ProductRow key={product.productId} product={product} />
-              ))}
+            <div className="mt-4 space-y-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-600">Dietary</p>
+                <p className="mt-1 text-sm text-slate-600">{dietaryLabel}</p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {DIETARY_OPTIONS.map((option) => {
+                    const active = selectedDietaryTags.includes(option.value);
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => toggleDietaryTag(option.value)}
+                        className={classNames(
+                          'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                          active
+                            ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700'
+                            : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100',
+                        )}
+                      >
+                        {active ? <Check className="size-3" /> : null}
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-600">Categories</p>
+                <p className="mt-1 text-sm text-slate-600">{categoryLabel}</p>
+                <div className="mt-2.5 flex max-h-36 flex-wrap gap-2 overflow-auto pr-1">
+                  {categories.map((category) => {
+                    const active = selectedCategoryIds.includes(category.categoryId);
+                    return (
+                      <button
+                        key={category.categoryId}
+                        type="button"
+                        onClick={() => toggleCategory(category.categoryId)}
+                        className={classNames(
+                          'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                          active
+                            ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700'
+                            : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100',
+                        )}
+                      >
+                        {category.categoryName}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-4 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
+                  3
+                </span>
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                    <Sparkles className="size-3.5 text-emerald-700" />
+                    Run
+                  </p>
+                  <p className="text-xs text-slate-600">Get your basket</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={runRecommendations}
+                disabled={!allRequiredFilled || recommendation.isPending}
+                className="inline-flex h-11 min-w-[220px] items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-emerald-700/60"
+              >
+                {recommendation.isPending ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="size-4 animate-spin" />
+                    Finding...
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-2">
+                    Get recommendations
+                    <ArrowRight className="size-4" />
+                  </span>
+                )}
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={addAllToCart}
-              disabled={addingAllToCart}
-              className="mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-emerald-700/60"
-            >
-              {addingAllToCart ? (
-                <span className="inline-flex items-center gap-2">
-                  <Loader2 className="size-4 animate-spin" />
-                  Adding to cart...
-                </span>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                Clear all
+              </button>
+              {!allRequiredFilled ? (
+                <p className="text-xs font-medium text-slate-600">Complete Step 1.</p>
               ) : (
-                'Add all to cart'
+                <p className="text-xs font-medium text-emerald-700">Ready.</p>
               )}
-            </button>
+            </div>
           </div>
-        )
-      ) : (
-        <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-7 text-center">
-          <p className="text-sm text-slate-600">Your recommended basket will appear here after you run the planner.</p>
+
+          {recommendation.isError ? (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {recommendation.error instanceof Error
+                ? recommendation.error.message
+                : 'Unable to fetch recommendations. Please try again.'}
+            </div>
+          ) : null}
         </div>
-      )}
+
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+          <div className="border-b border-slate-200 pb-3.5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-600">
+              <ShoppingBag className="size-3.5 text-slate-500" />
+              Results
+            </p>
+            <p className="mt-1 text-sm text-slate-500">Recommendation appears here.</p>
+          </div>
+
+          {result ? (
+            products.length === 0 ? (
+              <div className="py-10 text-center">
+                <p className="text-base font-semibold text-slate-900">No matching products</p>
+                <p className="mt-1 text-sm text-slate-600">Try fewer filters.</p>
+              </div>
+            ) : (
+              <div className="mt-3">
+                <div className="rounded-xl border border-emerald-200 bg-white px-4 py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[13px] font-semibold text-emerald-800">
+                        Suggested basket ({products.length} items)
+                      </p>
+                      <p className="mt-1 text-xs text-emerald-700">
+                        Remaining budget: {formatPrice(result.remainingBudget)} from {formatPrice(result.budget)}
+                      </p>
+                    </div>
+                    <p className="text-xl font-bold text-emerald-900">{formatPrice(result.totalCost)}</p>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-3">
+                  {products.map((product) => (
+                    <ProductRow key={product.productId} product={product} />
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={addAllToCart}
+                  disabled={addingAllToCart}
+                  className="mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-emerald-700/60"
+                >
+                  {addingAllToCart ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="size-4 animate-spin" />
+                      Adding to cart...
+                    </span>
+                  ) : (
+                    'Add all to cart'
+                  )}
+                </button>
+              </div>
+            )
+          ) : (
+            <div className="py-10 text-center">
+              <p className="text-sm font-medium text-slate-700">Run Step 3 to see results.</p>
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

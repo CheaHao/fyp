@@ -221,7 +221,12 @@ export default function CartsPage() {
     [items, unavailableProductIds],
   );
   const productIdsForFetch = useMemo(
-    () => [...new Set([...items.map((item) => item.productId), ...unavailableItems.map((u) => u.productId)])],
+    () => [
+      ...new Set([
+        ...items.map((item) => item.productId),
+        ...unavailableItems.map((u) => u.productId),
+      ]),
+    ],
     [items, unavailableItems],
   );
   const { data: productMap } = useProductsByIds(productIdsForFetch);
@@ -398,10 +403,6 @@ export default function CartsPage() {
                 Adjust quantities, then compare prices across retailers.
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
-              <ShoppingCart className="size-4" />
-              {items.length} unique product{items.length === 1 ? '' : 's'}
-            </div>
           </div>
         </section>
 
@@ -461,8 +462,8 @@ export default function CartsPage() {
                       <div>
                         <p className="text-sm font-semibold text-rose-800">Unavailable Items</p>
                         <p className="text-xs text-slate-600">
-                          {unavailableItems.length} item{unavailableItems.length === 1 ? '' : 's'} not
-                          found nearby
+                          {unavailableItems.length} item{unavailableItems.length === 1 ? '' : 's'}{' '}
+                          not found nearby
                         </p>
                       </div>
                     </div>

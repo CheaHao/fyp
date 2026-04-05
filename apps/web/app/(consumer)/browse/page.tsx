@@ -546,7 +546,7 @@ function BrowseContent() {
                                 </span>
                               )}
                             </div>
-                            <div className="mt-3 flex h-9 items-center justify-center rounded-xl bg-[#eef1e8] text-[13px] font-semibold text-emerald-900 transition-colors group-hover:bg-lime-300 group-hover:text-emerald-950">
+                            <div className="mt-3 flex h-9 items-center justify-center rounded-xl bg-emerald-50 text-[13px] font-semibold text-emerald-800 transition-colors group-hover:bg-emerald-700 group-hover:text-white">
                               View Item
                             </div>
                           </div>

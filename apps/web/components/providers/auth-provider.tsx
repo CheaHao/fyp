@@ -21,7 +21,7 @@ interface AuthContextValue {
   isStaff: boolean;
   hasMinRole: (minRole: UserRole) => boolean;
   login: (email: string, password: string) => Promise<User>;
-  register: (email: string, password: string) => Promise<User>;
+  register: (email: string, password: string, verificationCode: string) => Promise<User>;
   logout: () => void;
 }
 
@@ -44,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         })
         .finally(() => setIsLoading(false));
     } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsLoading(false);
     }
   }, []);
@@ -60,8 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const register = useCallback(
-    async (email: string, password: string): Promise<User> => {
-      await apiClient.post('/auth/register', { email, password });
+    async (email: string, password: string, verificationCode: string): Promise<User> => {
+      await apiClient.post('/auth/register', { email, password, verificationCode });
       return login(email, password);
     },
     [login],

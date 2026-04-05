@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BellOff, Package, Pencil, Trash2 } from 'lucide-react';
+import { BellOff, Package, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PriceAlertDialog, normalizeAlertDirection } from '@/components/consumer/price-alert-dialog';
 import {
@@ -15,11 +15,10 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAlertRules, useDeleteAlertRule, useUpdateAlertRule } from '@/hooks/use-alerts';
 import { useProductsByIds } from '@/hooks/use-products';
-import { formatPrice } from '@/lib/utils';
+import { cn, formatPrice } from '@/lib/utils';
 import type { AlertRule } from '@/types';
 
 function formatCooldown(minutes: number) {
@@ -53,7 +52,6 @@ export default function AlertsPage() {
   const { data, isLoading } = useAlertRules({ page: 1, limit: 100 });
   const updateRule = useUpdateAlertRule();
   const deleteRule = useDeleteAlertRule();
-  const [isCreateDialogOpen, setCreateDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<AlertRule | null>(null);
   const [deletingRule, setDeletingRule] = useState<AlertRule | null>(null);
 
@@ -97,9 +95,6 @@ export default function AlertsPage() {
                 Get notified when prices drop on products you care about.
               </p>
             </div>
-            <Button type="button" onClick={() => setCreateDialogOpen(true)}>
-              Create Alert
-            </Button>
           </div>
 
           {isLoading ? (
@@ -115,9 +110,6 @@ export default function AlertsPage() {
               <p className="mt-1 text-sm text-slate-600">
                 Get notified when prices drop on products you care about
               </p>
-              <Button type="button" className="mt-4" onClick={() => setCreateDialogOpen(true)}>
-                Create Alert
-              </Button>
             </div>
           ) : (
             <div className="mt-6 space-y-3">
@@ -137,7 +129,7 @@ export default function AlertsPage() {
                     key={rule.alertRuleId}
                     className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.05)] sm:p-5"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start justify-between gap-3">
                       <div className="flex min-w-0 flex-1 items-start gap-3">
                         <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                           {productImage ? (
@@ -173,36 +165,47 @@ export default function AlertsPage() {
                           </div>
                         </div>
                       </div>
-
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        <Button
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
                           type="button"
-                          variant="outline"
-                          size="sm"
+                          role="switch"
+                          aria-checked={rule.isActive}
+                          aria-label={rule.isActive ? 'Pause alert' : 'Resume alert'}
+                          className={cn(
+                            'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors',
+                            rule.isActive
+                              ? 'border-emerald-200 bg-emerald-100'
+                              : 'border-slate-300 bg-slate-200',
+                          )}
                           onClick={() => handleToggle(rule)}
                           disabled={updateRule.isPending}
                         >
-                          {rule.isActive ? 'Pause' : 'Resume'}
-                        </Button>
-                        <Button
+                          <span
+                            className={cn(
+                              'inline-block size-5 rounded-full shadow-[0_1px_2px_rgba(15,23,42,0.2)] transition-transform',
+                              rule.isActive
+                                ? 'translate-x-[1.35rem] bg-emerald-600'
+                                : 'translate-x-1 bg-slate-500',
+                            )}
+                          />
+                        </button>
+                        <button
                           type="button"
-                          variant="outline"
-                          size="sm"
                           onClick={() => setEditingRule(rule)}
+                          className="inline-flex min-h-[34px] items-center justify-center rounded-full bg-slate-100 px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200 disabled:pointer-events-none disabled:opacity-50"
+                          disabled={updateRule.isPending || deleteRule.isPending}
                         >
-                          <Pencil className="size-3.5" />
                           Edit
-                        </Button>
-                        <Button
+                        </button>
+                        <button
                           type="button"
-                          variant="destructive"
-                          size="sm"
                           onClick={() => setDeletingRule(rule)}
+                          className="inline-flex size-[34px] items-center justify-center rounded-full bg-rose-100 text-rose-600 transition-colors hover:bg-rose-200 disabled:pointer-events-none disabled:opacity-50"
                           disabled={deleteRule.isPending}
+                          aria-label="Delete alert"
                         >
-                          <Trash2 className="size-3.5" />
-                          Delete
-                        </Button>
+                          <Trash2 className="size-4" />
+                        </button>
                       </div>
                     </div>
                   </article>
@@ -213,11 +216,6 @@ export default function AlertsPage() {
         </div>
       </div>
 
-      <PriceAlertDialog
-        key={`create-alert-${isCreateDialogOpen ? 'open' : 'closed'}`}
-        open={isCreateDialogOpen}
-        onOpenChange={setCreateDialogOpen}
-      />
       <PriceAlertDialog
         key={`edit-alert-${editingRule?.alertRuleId ?? 'none'}-${editingRule ? 'open' : 'closed'}`}
         open={!!editingRule}

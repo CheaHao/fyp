@@ -402,6 +402,13 @@ export default function ProductDetailScreen() {
 
   const minPrice = prices.length > 0 ? Math.min(...prices.map((p) => parseFloat(p.price))) : null;
   const maxPrice = prices.length > 0 ? Math.max(...prices.map((p) => parseFloat(p.price))) : null;
+  const priceUpdatedAt =
+    prices.length > 0
+      ? prices.reduce(
+          (latest, p) => (p.updatedAt > latest ? p.updatedAt : latest),
+          prices[0].updatedAt,
+        )
+      : null;
 
   return (
     <>
@@ -451,9 +458,22 @@ export default function ProductDetailScreen() {
                   },
                 ]}
               >
-                <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                  Current Price Range
-                </Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                    Current Price Range
+                  </Text>
+                  {priceUpdatedAt != null && (
+                    <Text style={[typography.small, { color: theme.colors.textTertiary }]}>
+                      Updated {formatDate(priceUpdatedAt)}
+                    </Text>
+                  )}
+                </View>
                 <View style={styles.priceRange}>
                   <PriceText amount={minPrice} size="lg" />
                   {maxPrice != null && maxPrice !== minPrice && (
@@ -475,6 +495,261 @@ export default function ProductDetailScreen() {
                   {supermarketCount === 1 ? 'supermarket' : 'supermarkets'}
                 </Text>
               </View>
+            )}
+          </Card>
+
+          <Card style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View
+                style={[styles.sectionIconWrap, { backgroundColor: theme.colors.primary + '12' }]}
+              >
+                <Store size={18} color={theme.colors.primary} />
+              </View>
+              <View style={styles.sectionHeaderText}>
+                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                  Sorted by lowest current price
+                </Text>
+                <Text style={[typography.h3, { color: theme.colors.text }]}>
+                  Prices Across Supermarkets
+                </Text>
+              </View>
+            </View>
+
+            {pricesLoading ? (
+              <ActivityIndicator
+                color={theme.colors.primary}
+                style={{ marginVertical: spacing.lg }}
+              />
+            ) : supermarketPriceGroups.length === 0 ? (
+              <Text
+                style={[
+                  typography.body,
+                  {
+                    color: theme.colors.textTertiary,
+                    textAlign: 'center',
+                    marginVertical: spacing.lg,
+                  },
+                ]}
+              >
+                No current prices available
+              </Text>
+            ) : (
+              <>
+                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                  {userLocation
+                    ? `Expand a supermarket to see stores within ${NEARBY_STORE_RADIUS_KM} km of you.`
+                    : locationReady
+                      ? locationDenied
+                        ? 'Turn on location to see nearby stores within 15 km.'
+                        : 'Nearby stores are unavailable right now.'
+                      : 'Checking your location for nearby stores...'}
+                </Text>
+
+                <View style={styles.supermarketList}>
+                  {supermarketPriceGroups.map((group, groupIndex) => {
+                    const isExpanded = expandedSupermarkets.includes(group.groupId);
+                    const nearbySummary = userLocation
+                      ? group.nearbyStores.length > 0
+                        ? `${group.nearbyStores.length} nearby store${
+                            group.nearbyStores.length === 1 ? '' : 's'
+                          }`
+                        : `No stores within ${NEARBY_STORE_RADIUS_KM} km`
+                      : 'Nearby stores require location';
+                    const isBest = groupIndex === 0;
+                    const globalMin = supermarketPriceGroups[0].lowestPrice ?? 1;
+                    const globalMax =
+                      supermarketPriceGroups[supermarketPriceGroups.length - 1].lowestPrice ??
+                      globalMin;
+                    const BAR_MIN = 0.55;
+                    const barFill =
+                      group.lowestPrice != null && globalMax > globalMin
+                        ? BAR_MIN +
+                          (1 - BAR_MIN) *
+                            ((group.lowestPrice - globalMin) / (globalMax - globalMin))
+                        : group.lowestPrice != null
+                          ? BAR_MIN
+                          : BAR_MIN;
+                    // Interpolate bar color: green (best) → neutral (worst)
+                    const t = groupIndex / Math.max(supermarketPriceGroups.length - 1, 1);
+                    const barColor = isBest
+                      ? theme.colors.priceDown
+                      : theme.mode === 'dark'
+                        ? `rgba(52,211,153,${0.6 - t * 0.45})`
+                        : `rgba(5,150,105,${0.7 - t * 0.55})`;
+
+                    return (
+                      <View
+                        key={group.groupId}
+                        style={[
+                          styles.supermarketGroup,
+                          {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => toggleSupermarketExpanded(group.groupId)}
+                          style={styles.supermarketHeaderRow}
+                        >
+                          <Text
+                            style={[styles.supermarketName, { color: theme.colors.text }]}
+                            numberOfLines={1}
+                          >
+                            {group.supermarketName}
+                          </Text>
+
+                          <View style={styles.priceBarTrack}>
+                            <View
+                              style={[
+                                styles.priceBarFill,
+                                {
+                                  width: `${Math.round(barFill * 100)}%`,
+                                  backgroundColor: barColor,
+                                },
+                              ]}
+                            />
+                          </View>
+
+                          <View style={styles.supermarketPriceCol}>
+                            {group.lowestPrice != null ? (
+                              <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
+                                RM {group.lowestPrice.toFixed(2)}
+                              </Text>
+                            ) : (
+                              <Text style={[typography.body, { color: theme.colors.textTertiary }]}>
+                                RM -
+                              </Text>
+                            )}
+                            {isBest && (
+                              <View
+                                style={[
+                                  styles.bestBadge,
+                                  { backgroundColor: theme.colors.priceDown },
+                                ]}
+                              >
+                                <Text style={styles.bestBadgeText}>BEST</Text>
+                              </View>
+                            )}
+                          </View>
+
+                          <View
+                            style={[
+                              styles.chevronBadge,
+                              { backgroundColor: theme.colors.background },
+                            ]}
+                          >
+                            {isExpanded ? (
+                              <ChevronUp size={16} color={theme.colors.textTertiary} />
+                            ) : (
+                              <ChevronDown size={16} color={theme.colors.textTertiary} />
+                            )}
+                          </View>
+                        </TouchableOpacity>
+
+                        {isExpanded && (
+                          <Text
+                            style={[
+                              typography.caption,
+                              styles.nearbySummaryText,
+                              {
+                                color: theme.colors.textSecondary,
+                                borderTopColor: theme.colors.borderLight,
+                              },
+                            ]}
+                          >
+                            {nearbySummary}
+                          </Text>
+                        )}
+
+                        {isExpanded && (
+                          <View
+                            style={[
+                              styles.nearbyStoresPanel,
+                              { borderTopColor: theme.colors.borderLight },
+                            ]}
+                          >
+                            <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
+                              Nearby stores
+                            </Text>
+                            {storesLoading ? (
+                              <ActivityIndicator color={theme.colors.primary} />
+                            ) : !userLocation ? (
+                              <Text
+                                style={[typography.caption, { color: theme.colors.textSecondary }]}
+                              >
+                                {locationDenied
+                                  ? 'Location permission is needed to list nearby stores.'
+                                  : 'Waiting for your location to load nearby stores.'}
+                              </Text>
+                            ) : group.nearbyStores.length === 0 ? (
+                              <Text
+                                style={[typography.caption, { color: theme.colors.textSecondary }]}
+                              >
+                                No {group.supermarketName} stores found within{' '}
+                                {NEARBY_STORE_RADIUS_KM} km.
+                              </Text>
+                            ) : (
+                              group.nearbyStores.map((store, index) => (
+                                <TouchableOpacity
+                                  key={store.storeId}
+                                  activeOpacity={0.8}
+                                  onPress={() =>
+                                    router.push({
+                                      pathname: '/stores/[id]',
+                                      params: { id: store.storeId },
+                                    })
+                                  }
+                                  style={[
+                                    styles.nearbyStoreRow,
+                                    index === group.nearbyStores.length - 1 &&
+                                      styles.nearbyStoreRowLast,
+                                    { borderBottomColor: theme.colors.borderLight },
+                                  ]}
+                                >
+                                  <View style={styles.nearbyStoreInfo}>
+                                    <Text
+                                      style={[
+                                        typography.captionMedium,
+                                        { color: theme.colors.text },
+                                      ]}
+                                    >
+                                      {store.name}
+                                    </Text>
+                                    {store.address ? (
+                                      <Text
+                                        style={[
+                                          typography.small,
+                                          { color: theme.colors.textSecondary },
+                                        ]}
+                                        numberOfLines={2}
+                                      >
+                                        {store.address}
+                                      </Text>
+                                    ) : null}
+                                  </View>
+                                  <View style={styles.distanceWrap}>
+                                    <MapPin size={14} color={theme.colors.primary} />
+                                    <Text
+                                      style={[
+                                        typography.small,
+                                        { color: theme.colors.textSecondary },
+                                      ]}
+                                    >
+                                      {formatDistanceKm(store.distanceKm)}
+                                    </Text>
+                                  </View>
+                                </TouchableOpacity>
+                              ))
+                            )}
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
             )}
           </Card>
 
@@ -640,219 +915,6 @@ export default function ProductDetailScreen() {
               </Text>
             )}
           </Card>
-
-          <Card style={styles.sectionCard}>
-            <View style={styles.sectionHeader}>
-              <View
-                style={[styles.sectionIconWrap, { backgroundColor: theme.colors.primary + '12' }]}
-              >
-                <Store size={18} color={theme.colors.primary} />
-              </View>
-              <View style={styles.sectionHeaderText}>
-                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  Sorted by lowest current price
-                </Text>
-                <Text style={[typography.h3, { color: theme.colors.text }]}>
-                  Supermarket Prices
-                </Text>
-              </View>
-            </View>
-
-            {pricesLoading ? (
-              <ActivityIndicator
-                color={theme.colors.primary}
-                style={{ marginVertical: spacing.lg }}
-              />
-            ) : supermarketPriceGroups.length === 0 ? (
-              <Text
-                style={[
-                  typography.body,
-                  {
-                    color: theme.colors.textTertiary,
-                    textAlign: 'center',
-                    marginVertical: spacing.lg,
-                  },
-                ]}
-              >
-                No current prices available
-              </Text>
-            ) : (
-              <>
-                <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                  {userLocation
-                    ? `Expand a supermarket to see stores within ${NEARBY_STORE_RADIUS_KM} km of you.`
-                    : locationReady
-                      ? locationDenied
-                        ? 'Turn on location to see nearby stores within 15 km.'
-                        : 'Nearby stores are unavailable right now.'
-                      : 'Checking your location for nearby stores...'}
-                </Text>
-
-                <View style={styles.supermarketList}>
-                  {supermarketPriceGroups.map((group) => {
-                    const isExpanded = expandedSupermarkets.includes(group.groupId);
-                    const nearbySummary = userLocation
-                      ? group.nearbyStores.length > 0
-                        ? `${group.nearbyStores.length} nearby store${
-                            group.nearbyStores.length === 1 ? '' : 's'
-                          }`
-                        : `No stores within ${NEARBY_STORE_RADIUS_KM} km`
-                      : 'Nearby stores require location';
-
-                    return (
-                      <View
-                        key={group.groupId}
-                        style={[
-                          styles.supermarketGroup,
-                          {
-                            backgroundColor: theme.colors.surface,
-                            borderColor: theme.colors.borderLight,
-                          },
-                        ]}
-                      >
-                        <TouchableOpacity
-                          activeOpacity={0.85}
-                          onPress={() => toggleSupermarketExpanded(group.groupId)}
-                          style={styles.supermarketHeaderRow}
-                        >
-                          <View style={styles.supermarketInfo}>
-                            <Text style={[typography.bodySemibold, { color: theme.colors.text }]}>
-                              {group.supermarketName}
-                            </Text>
-                            <Text
-                              style={[typography.caption, { color: theme.colors.textSecondary }]}
-                              numberOfLines={2}
-                            >
-                              {nearbySummary}
-                            </Text>
-                          </View>
-
-                          <View style={styles.supermarketHeaderMeta}>
-                            <View style={styles.supermarketPriceWrap}>
-                              <Text
-                                style={[typography.small, { color: theme.colors.textSecondary }]}
-                              >
-                                From
-                              </Text>
-                              <View style={styles.supermarketPriceInline}>
-                                {group.lowestPrice != null ? (
-                                  <PriceText amount={group.lowestPrice} size="sm" />
-                                ) : (
-                                  <Text
-                                    style={[
-                                      typography.bodyMedium,
-                                      { color: theme.colors.textTertiary },
-                                    ]}
-                                  >
-                                    RM -
-                                  </Text>
-                                )}
-                                <View
-                                  style={[
-                                    styles.chevronBadge,
-                                    { backgroundColor: theme.colors.background },
-                                  ]}
-                                >
-                                  {isExpanded ? (
-                                    <ChevronUp size={18} color={theme.colors.textSecondary} />
-                                  ) : (
-                                    <ChevronDown size={18} color={theme.colors.textSecondary} />
-                                  )}
-                                </View>
-                              </View>
-                            </View>
-                          </View>
-                        </TouchableOpacity>
-
-                        {isExpanded && (
-                          <View
-                            style={[
-                              styles.nearbyStoresPanel,
-                              { borderTopColor: theme.colors.borderLight },
-                            ]}
-                          >
-                            <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-                              Nearby stores
-                            </Text>
-                            {storesLoading ? (
-                              <ActivityIndicator color={theme.colors.primary} />
-                            ) : !userLocation ? (
-                              <Text
-                                style={[typography.caption, { color: theme.colors.textSecondary }]}
-                              >
-                                {locationDenied
-                                  ? 'Location permission is needed to list nearby stores.'
-                                  : 'Waiting for your location to load nearby stores.'}
-                              </Text>
-                            ) : group.nearbyStores.length === 0 ? (
-                              <Text
-                                style={[typography.caption, { color: theme.colors.textSecondary }]}
-                              >
-                                No {group.supermarketName} stores found within{' '}
-                                {NEARBY_STORE_RADIUS_KM} km.
-                              </Text>
-                            ) : (
-                              group.nearbyStores.map((store, index) => (
-                                <TouchableOpacity
-                                  key={store.storeId}
-                                  activeOpacity={0.8}
-                                  onPress={() =>
-                                    router.push({
-                                      pathname: '/stores/[id]',
-                                      params: { id: store.storeId },
-                                    })
-                                  }
-                                  style={[
-                                    styles.nearbyStoreRow,
-                                    index === group.nearbyStores.length - 1 &&
-                                      styles.nearbyStoreRowLast,
-                                    { borderBottomColor: theme.colors.borderLight },
-                                  ]}
-                                >
-                                  <View style={styles.nearbyStoreInfo}>
-                                    <Text
-                                      style={[
-                                        typography.captionMedium,
-                                        { color: theme.colors.text },
-                                      ]}
-                                    >
-                                      {store.name}
-                                    </Text>
-                                    {store.address ? (
-                                      <Text
-                                        style={[
-                                          typography.small,
-                                          { color: theme.colors.textSecondary },
-                                        ]}
-                                        numberOfLines={2}
-                                      >
-                                        {store.address}
-                                      </Text>
-                                    ) : null}
-                                  </View>
-                                  <View style={styles.distanceWrap}>
-                                    <MapPin size={14} color={theme.colors.primary} />
-                                    <Text
-                                      style={[
-                                        typography.small,
-                                        { color: theme.colors.textSecondary },
-                                      ]}
-                                    >
-                                      {formatDistanceKm(store.distanceKm)}
-                                    </Text>
-                                  </View>
-                                </TouchableOpacity>
-                              ))
-                            )}
-                          </View>
-                        )}
-                      </View>
-                    );
-                  })}
-                </View>
-              </>
-            )}
-          </Card>
         </ScrollView>
 
         <View
@@ -995,28 +1057,48 @@ const styles = StyleSheet.create({
   },
   supermarketHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
+    alignItems: 'center',
+    gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
   },
-  supermarketInfo: {
+  supermarketName: {
+    width: 96,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  priceBarTrack: {
     flex: 1,
-    gap: spacing.xs,
+    height: 10,
+    borderRadius: radius.full,
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
   },
-  supermarketHeaderMeta: {
+  priceBarFill: {
+    height: '100%',
+    borderRadius: radius.full,
+  },
+  supermarketPriceCol: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     gap: spacing.xs,
+    minWidth: 72,
+    justifyContent: 'flex-end',
   },
-  supermarketPriceWrap: {
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 2,
+  bestBadge: {
+    borderRadius: radius.sm,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+  },
+  bestBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#fff',
+    letterSpacing: 0.5,
   },
   chevronBadge: {
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1025,6 +1107,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  nearbySummaryText: {
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.sm,
   },
   nearbyStoresPanel: {
     borderTopWidth: 1,

@@ -4,18 +4,15 @@ import { use, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
-import { ArrowLeft, Pencil, Trash2, TrendingUp, Package, BarChart3 } from 'lucide-react';
+import { ArrowLeft, Trash2, TrendingUp, Package, BarChart3 } from 'lucide-react';
 import {
-  LineChart,
   Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Area,
   ComposedChart,
-  Legend,
 } from 'recharts';
 import { toast } from 'sonner';
 
@@ -40,7 +37,7 @@ import { useProduct, useDeleteProduct } from '@/hooks/use-products';
 import { useProductListings } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
 import { useSupermarkets } from '@/hooks/use-retailers';
-import { useDailyPriceHistory, useLatestPrediction } from '@/hooks/use-pricing';
+import { useDailyPriceHistory, useLatestPrediction, usePricePredictions } from '@/hooks/use-pricing';
 import { formatPrice } from '@/lib/utils';
 
 export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -81,6 +78,23 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   const { data: predictionRes } = useLatestPrediction(id);
   const prediction = predictionRes?.data;
+  const { data: predictionsRes, isLoading: predictionsLoading } = usePricePredictions(id);
+
+  const forecasts = useMemo(() => {
+    const rows = predictionsRes?.data ?? [];
+    if (rows.length > 0) {
+      const byHorizon = new Map<number, (typeof rows)[number]>();
+      const sorted = [...rows].sort(
+        (a, b) => new Date(b.predictedAt).getTime() - new Date(a.predictedAt).getTime(),
+      );
+      for (const row of sorted) {
+        if (!byHorizon.has(row.horizonDays)) byHorizon.set(row.horizonDays, row);
+      }
+      return Array.from(byHorizon.values()).sort((a, b) => a.horizonDays - b.horizonDays);
+    }
+
+    return prediction ? [prediction] : [];
+  }, [predictionsRes?.data, prediction]);
 
   const deleteMutation = useDeleteProduct();
 
@@ -264,52 +278,75 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           </CardContent>
         </Card>
       </div>
-
-      {/* Latest Prediction */}
-      {prediction && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <TrendingUp className="size-4" />
-              Latest Price Prediction
-            </CardTitle>
-            <CardDescription>
-              {prediction.modelName} v{prediction.modelVersion} · {prediction.horizonDays}-day
-              horizon
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div>
-                <p className="text-muted-foreground text-xs">Base Price</p>
-                <p className="text-lg font-semibold">
-                  {formatPrice(parseFloat(prediction.basePrice))}
-                </p>
-              </div>
-              <div>
-                <p className="text-muted-foreground text-xs">Predicted</p>
-                <p className="text-lg font-semibold">{formatPrice(parseFloat(prediction.yhat))}</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground text-xs">Change</p>
-                <p
-                  className={`text-lg font-semibold ${parseFloat(prediction.pctChange) > 0 ? 'text-red-600' : 'text-green-600'}`}
-                >
-                  {parseFloat(prediction.pctChange) > 0 ? '+' : ''}
-                  {parseFloat(prediction.pctChange).toFixed(2)}%
-                </p>
-              </div>
-              <div>
-                <p className="text-muted-foreground text-xs">Target Date</p>
-                <p className="text-lg font-semibold">
-                  {format(new Date(prediction.targetDate), 'MMM dd, yyyy')}
-                </p>
-              </div>
+      {/* Price Forecast */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <TrendingUp className="size-4" />
+            Price Forecast
+          </CardTitle>
+          <CardDescription>Latest available forecast by prediction horizon</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {predictionsLoading ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <Skeleton key={idx} className="h-36" />
+              ))}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          ) : forecasts.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {forecasts.map((row) => {
+                const pctChange = parseFloat(row.pctChange);
+                const hasRange = row.yhatLower && row.yhatUpper;
+                return (
+                  <div key={row.pricePredictionId} className="rounded-lg border p-4 text-sm">
+                    <div className="mb-3 flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold">{row.horizonDays}-day Forecast</p>
+                        <p className="text-muted-foreground text-xs">
+                          {row.modelName} v{row.modelVersion}
+                        </p>
+                      </div>
+                      <Badge variant="outline">{format(new Date(row.targetDate), 'MMM dd')}</Badge>
+                    </div>
 
+                    <div className="space-y-2">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Base</span>
+                        <span>{formatPrice(parseFloat(row.basePrice))}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Predicted</span>
+                        <span className="font-semibold">{formatPrice(parseFloat(row.yhat))}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Range</span>
+                        <span>
+                          {hasRange
+                            ? `${formatPrice(parseFloat(row.yhatLower!))} - ${formatPrice(parseFloat(row.yhatUpper!))}`
+                            : '-'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Change</span>
+                        <span
+                          className={`font-semibold ${pctChange > 0 ? 'text-red-600' : pctChange < 0 ? 'text-green-600' : ''}`}
+                        >
+                          {pctChange > 0 ? '+' : ''}
+                          {pctChange.toFixed(2)}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-sm">No forecast data available yet.</p>
+          )}
+        </CardContent>
+      </Card>
       {/* Linked Product Listings */}
       <Card>
         <CardHeader>
@@ -358,3 +395,4 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     </div>
   );
 }
+

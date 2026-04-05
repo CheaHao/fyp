@@ -56,7 +56,16 @@ async function doRefresh(): Promise<void> {
   }
 
   const json = await res.json();
-  setTokens(json.data.accessToken, json.data.refreshToken);
+  const tokenPayload = json?.data ?? json;
+  const nextAccessToken = tokenPayload?.accessToken;
+  const nextRefreshToken = tokenPayload?.refreshToken;
+
+  if (typeof nextAccessToken !== 'string' || typeof nextRefreshToken !== 'string') {
+    clearTokens();
+    throw new ApiError(401, 'Invalid refresh response', 'Unauthorized', '/auth/refresh');
+  }
+
+  setTokens(nextAccessToken, nextRefreshToken);
 }
 
 export class ApiError extends Error {

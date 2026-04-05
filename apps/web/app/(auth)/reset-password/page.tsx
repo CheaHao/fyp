@@ -1,9 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -19,8 +18,8 @@ const resetPasswordSchema = z
       .string()
       .min(8, 'Password must be at least 8 characters')
       .regex(
-        /^(?=.*[A-Z])(?=.*\d)/,
-        'Password must contain at least one uppercase letter and one number',
+        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
+        'Must contain a lowercase letter, an uppercase letter and a number',
       ),
     confirmPassword: z.string().min(1, 'Please confirm your password'),
   })
@@ -49,7 +48,10 @@ function ResetPasswordForm() {
   });
 
   async function onSubmit(values: ResetPasswordFormValues) {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
+
     setServerError('');
     setIsLoading(true);
     try {
@@ -63,7 +65,7 @@ function ResetPasswordForm() {
       if (err instanceof ApiError) {
         setServerError(err.message);
       } else {
-        setServerError('Network error — please check your connection');
+        setServerError('Network error - please check your connection');
       }
     } finally {
       setIsLoading(false);
@@ -76,9 +78,7 @@ function ResetPasswordForm() {
         <Card className="w-full max-w-100">
           <CardHeader className="space-y-1 text-center">
             <CardTitle className="text-2xl font-bold tracking-tight">Invalid Link</CardTitle>
-            <CardDescription>
-              This password reset link is invalid or has expired.
-            </CardDescription>
+            <CardDescription>This password reset link is invalid or has expired.</CardDescription>
           </CardHeader>
           <CardContent className="text-center">
             <Link href="/forgot-password">
@@ -107,7 +107,7 @@ function ResetPasswordForm() {
               </p>
               <Link href="/login">
                 <Button variant="outline" className="w-full">
-                  Go to Sign in
+                  Go to Sign In
                 </Button>
               </Link>
             </div>
@@ -125,7 +125,7 @@ function ResetPasswordForm() {
                   <p className="text-sm text-destructive">{errors.newPassword.message}</p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  At least 8 characters, one uppercase letter, and one number
+                  At least 8 characters, one lowercase letter, one uppercase letter, and one number
                 </p>
               </div>
               <div className="space-y-2">

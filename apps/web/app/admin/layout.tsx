@@ -19,7 +19,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (!isLoading && !isAuthenticated) {
       router.replace('/login');
     } else if (!isLoading && isAuthenticated && !hasMinRole(UserRole.STAFF)) {
-      router.replace('/dashboard');
+      router.replace('/home');
     }
   }, [isLoading, isAuthenticated, hasMinRole, router]);
 

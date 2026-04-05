@@ -130,15 +130,15 @@ export function DataTable<TData, TValue>({
 
       {/* Pagination */}
       {onPageChange && (
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-h-5 items-center gap-2 text-sm text-muted-foreground">
             {rowSelection && Object.keys(rowSelection).length > 0 && (
               <span>
                 {Object.keys(rowSelection).length} of {data.length} row(s) selected.
               </span>
             )}
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-3 sm:justify-end sm:gap-6">
             {onPageSizeChange && (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">Rows per page</span>
@@ -159,7 +159,7 @@ export function DataTable<TData, TValue>({
             <div className="text-sm text-muted-foreground">
               Page {pageIndex + 1} of {pageCount}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="ml-auto flex items-center gap-1 sm:ml-0">
               <Button
                 variant="outline"
                 size="icon"

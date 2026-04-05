@@ -1,28 +1,60 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Resend } from 'resend';
+import * as nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private readonly resend: Resend | null;
+  private readonly transporter: Transporter | null;
   private readonly fromAddress: string;
   private readonly devMode: boolean;
 
   constructor(private readonly configService: ConfigService) {
-    this.fromAddress = this.configService.get<string>(
-      'EMAIL_FROM',
-      'ValueTrack <onboarding@resend.dev>',
-    );
-
-    const apiKey = this.configService.get<string>('RESEND_API_KEY', '');
-    this.devMode = !apiKey;
+    const smtpUser = this.configService.get<string>('SMTP_USER', '');
+    const smtpPass = this.configService.get<string>('SMTP_PASS', '');
+    this.fromAddress = this.configService.get<string>('EMAIL_FROM', smtpUser);
+    this.devMode = !smtpUser || !smtpPass;
 
     if (this.devMode) {
-      this.resend = null;
-      this.logger.warn('RESEND_API_KEY not configured — emails will be logged to console only');
+      this.transporter = null;
+      this.logger.warn(
+        'SMTP_USER/SMTP_PASS not configured - emails will be logged to console only',
+      );
     } else {
-      this.resend = new Resend(apiKey);
+      this.transporter = nodemailer.createTransport({
+        host: this.configService.get<string>('SMTP_HOST', 'smtp.gmail.com'),
+        port: this.configService.get<number>('SMTP_PORT', 587),
+        secure: false,
+        auth: { user: smtpUser, pass: smtpPass },
+      });
+    }
+  }
+
+  private async sendEmail(
+    to: string | string[],
+    subject: string,
+    htmlContent: string,
+  ): Promise<void> {
+    const recipients = Array.isArray(to) ? to : [to];
+
+    if (this.devMode) {
+      this.logger.warn(`[DEV] Email to ${recipients.join(', ')} | ${subject}`);
+      return;
+    }
+
+    try {
+      await this.transporter!.sendMail({
+        from: this.fromAddress,
+        to: recipients.join(', '),
+        subject,
+        html: htmlContent,
+      });
+
+      this.logger.log(`Email sent via SMTP to ${recipients.join(', ')}`);
+    } catch (err) {
+      this.logger.error('Failed to send email via SMTP', err);
+      throw new Error('Failed to send email via SMTP');
     }
   }
 
@@ -44,19 +76,7 @@ export class EmailService {
       return;
     }
 
-    const { error } = await this.resend!.emails.send({
-      from: this.fromAddress,
-      to,
-      subject: 'ValueTrack — Email Verification Code',
-      html,
-    });
-
-    if (error) {
-      this.logger.error(`Failed to send verification code email to ${to}`, error);
-      throw new Error(error.message);
-    }
-
-    this.logger.log(`Verification code email sent to ${to}`);
+    await this.sendEmail(to, 'ValueTrack - Email Verification Code', html);
   }
 
   async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
@@ -87,28 +107,14 @@ export class EmailService {
       return;
     }
 
-    const { error } = await this.resend!.emails.send({
-      from: this.fromAddress,
-      to,
-      subject: 'ValueTrack — Password Reset',
-      html,
-    });
-
-    if (error) {
-      this.logger.error(`Failed to send password reset email to ${to}`, error);
-      throw new Error(error.message);
-    }
-
-    this.logger.log(`Password reset email sent to ${to}`);
+    await this.sendEmail(to, 'ValueTrack - Password Reset', html);
   }
 
   /**
    * Notify manager(s) that a new approval request has been created.
    */
   private formatLabel(value: string): string {
-    return value
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase());
+    return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
   async sendApprovalRequestEmail(
@@ -147,19 +153,7 @@ export class EmailService {
       return;
     }
 
-    const { error } = await this.resend!.emails.send({
-      from: this.fromAddress,
-      to: recipients,
-      subject: `ValueTrack — Approval Required: ${actionLabel}`,
-      html,
-    });
-
-    if (error) {
-      this.logger.error(`Failed to send approval request email`, error);
-      throw new Error(error.message);
-    }
-
-    this.logger.log(`Approval request email sent to ${recipients.join(', ')}`);
+    await this.sendEmail(recipients, `ValueTrack - Approval Required: ${actionLabel}`, html);
   }
 
   /**
@@ -180,9 +174,7 @@ export class EmailService {
     const statusLabel = data.status === 'approved' ? 'Approved' : 'Rejected';
     const actionLabel = this.formatLabel(data.requestType);
     const entityLabel = this.formatLabel(data.entityType);
-    const entityDisplay = data.entityName
-      ? `${entityLabel}: "${data.entityName}"`
-      : entityLabel;
+    const entityDisplay = data.entityName ? `${entityLabel}: "${data.entityName}"` : entityLabel;
     const outcomeMessage =
       data.status === 'approved'
         ? `The requested action (<strong>${actionLabel}</strong>) will be executed.`
@@ -203,23 +195,11 @@ export class EmailService {
 
     if (this.devMode) {
       this.logger.warn(
-        `[DEV] Approval reviewed email for ${to}: ${data.requestType} → ${data.status}`,
+        `[DEV] Approval reviewed email for ${to}: ${data.requestType} -> ${data.status}`,
       );
       return;
     }
 
-    const { error } = await this.resend!.emails.send({
-      from: this.fromAddress,
-      to,
-      subject: `ValueTrack — Request ${statusLabel}: ${actionLabel}`,
-      html,
-    });
-
-    if (error) {
-      this.logger.error(`Failed to send approval reviewed email to ${to}`, error);
-      throw new Error(error.message);
-    }
-
-    this.logger.log(`Approval reviewed email sent to ${to}`);
+    await this.sendEmail(to, `ValueTrack - Request ${statusLabel}: ${actionLabel}`, html);
   }
 }

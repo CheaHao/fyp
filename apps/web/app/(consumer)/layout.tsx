@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bell,
-  KeyRound,
   LogOut,
   MapPin,
   Menu,
@@ -26,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/components/providers/auth-provider';
+import { useCart, useMyCart } from '@/hooks/use-carts';
 import { cn } from '@/lib/utils';
 
 const navLinks = [
@@ -41,7 +41,6 @@ function isActivePath(pathname: string, href: string): boolean {
 const profileActions = [
   { href: '/preferences', label: 'Preferences', icon: Settings },
   { href: '/store-locator', label: 'Store Locator', icon: MapPin },
-  { href: '/reset-password', label: 'Reset Password', icon: KeyRound },
 ];
 
 function ConsumerHeader() {
@@ -50,6 +49,13 @@ function ConsumerHeader() {
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const { data: myCart } = useMyCart();
+  const cartId = myCart?.cartId ?? '';
+  const { data: cartDetail } = useCart(cartId);
+  const uniqueProductCount = useMemo(
+    () => new Set((cartDetail?.items ?? []).map((item) => item.productId)).size,
+    [cartDetail?.items],
+  );
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -108,8 +114,13 @@ function ConsumerHeader() {
             asChild
             className="h-9 w-9 rounded-full text-emerald-100/90 hover:bg-white/12 hover:text-white"
           >
-            <Link href="/carts">
+            <Link href="/carts" className="relative inline-flex">
               <ShoppingCart className="size-[15px]" />
+              {uniqueProductCount > 0 && (
+                <span className="absolute -right-2 -top-0 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-lime-300 px-1 text-[10px] font-bold leading-none text-emerald-950">
+                  {uniqueProductCount > 99 ? '99+' : uniqueProductCount}
+                </span>
+              )}
             </Link>
           </Button>
           <Button
@@ -132,7 +143,9 @@ function ConsumerHeader() {
             <DropdownMenuContent className="w-56" align="end">
               <DropdownMenuLabel className="font-normal">
                 <div className="flex flex-col gap-1">
-                  <p className="text-sm font-medium leading-none">{user?.email ?? 'Signed in user'}</p>
+                  <p className="text-sm font-medium leading-none">
+                    {user?.email ?? 'Signed in user'}
+                  </p>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
@@ -203,7 +216,7 @@ function ConsumerHeader() {
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
             >
-              Cart
+              Cart{uniqueProductCount > 0 ? ` (${uniqueProductCount})` : ''}
             </Link>
             <Link
               href="/notifications"
@@ -227,11 +240,11 @@ function ConsumerHeader() {
               Store Locator
             </Link>
             <Link
-              href="/reset-password"
+              href="/forgot-password"
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
             >
-              Reset Password
+              Forgot Password
             </Link>
             <button
               type="button"
@@ -257,7 +270,9 @@ function ConsumerFooter() {
           <div className="col-span-2 sm:col-span-1">
             <Link href="/home" className="flex items-center gap-2">
               <TrendingDown className="size-5 text-lime-300" />
-              <span className="font-display text-base font-semibold text-emerald-50">ValueTrack</span>
+              <span className="font-display text-base font-semibold text-emerald-50">
+                ValueTrack
+              </span>
             </Link>
             <p className="mt-2 text-sm text-emerald-100/85">
               Compare grocery prices across Malaysian supermarkets. Save more on every shop.
@@ -274,11 +289,6 @@ function ConsumerFooter() {
               <li>
                 <Link href="/categories" className="transition-colors hover:text-lime-200">
                   Categories
-                </Link>
-              </li>
-              <li>
-                <Link href="/deals" className="transition-colors hover:text-lime-200">
-                  Best Deals
                 </Link>
               </li>
             </ul>

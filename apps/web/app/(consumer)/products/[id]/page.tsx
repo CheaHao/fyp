@@ -107,12 +107,7 @@ function formatPackSize(unitSize: string | null, unitLabel: string | null): stri
   return `${size} ${label}`;
 }
 
-function calculateDistanceKm(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
+function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const toRad = (degrees: number) => (degrees * Math.PI) / 180;
   const earthRadiusKm = 6371;
   const dLat = toRad(lat2 - lat1);
@@ -347,6 +342,28 @@ export default function ProductDetailPage() {
   const maxSupermarketPrice = supermarketPrices.length
     ? Math.max(...supermarketPrices.map((row) => row.price))
     : 1;
+  const priceRangeLabel =
+    minSupermarketPrice == null
+      ? null
+      : minSupermarketPrice === maxSupermarketPrice
+        ? formatRM(minSupermarketPrice)
+        : `${formatRM(minSupermarketPrice)} - ${formatRM(maxSupermarketPrice)}`;
+  const latestObservedAt = useMemo(() => {
+    let latestTimestamp = -Infinity;
+    let latestValue: string | null = null;
+
+    for (const row of supermarketPrices) {
+      if (!row.observedAt) continue;
+      const timestamp = new Date(row.observedAt).getTime();
+      if (Number.isNaN(timestamp)) continue;
+      if (timestamp > latestTimestamp) {
+        latestTimestamp = timestamp;
+        latestValue = row.observedAt;
+      }
+    }
+
+    return latestValue;
+  }, [supermarketPrices]);
 
   const nearbyStoresBySupermarketId = useMemo(() => {
     const map = new Map<string, NearbyStoreRow[]>();
@@ -522,8 +539,8 @@ export default function ProductDetailPage() {
 
         <div className="mt-3 overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_14px_38px_rgba(15,23,42,0.08)]">
           <section className="grid gap-0 border-b border-slate-200 xl:grid-cols-[minmax(240px,0.72fr)_minmax(0,1.28fr)]">
-            <div className="p-4 sm:p-4.5 xl:border-r xl:border-slate-200">
-              <div className="flex items-center justify-center rounded-2xl bg-white p-3.5">
+            <div className="flex items-center justify-center p-4 sm:p-4.5 xl:border-r xl:border-slate-200">
+              <div className="flex min-h-[280px] w-full items-center justify-center rounded-2xl bg-white p-3.5">
                 {product.imageUrl && !imageErrored ? (
                   <img
                     src={product.imageUrl}
@@ -549,29 +566,23 @@ export default function ProductDetailPage() {
 
               <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/90 p-4">
                 <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                  Current Price
+                  Current Price Range
                 </p>
-                {cheapest ? (
+                {priceRangeLabel ? (
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <p className="text-[1.85rem] font-extrabold leading-none text-emerald-900 sm:text-[2.05rem]">
-                      {formatRM(cheapest.price)}
+                      {priceRangeLabel}
                     </p>
-                    {cheapest.observedAt && (
+                    {latestObservedAt && (
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
                         <Clock3 className="size-3.5" />
-                        Updated {formatDateTime(cheapest.observedAt)}
+                        Updated {formatDateTime(latestObservedAt)}
                       </span>
                     )}
                     <p className="w-full text-xs text-slate-500">
-                      Lowest current price from {cheapest.supermarketName}
+                      Across {supermarketPrices.length} supermarket
+                      {supermarketPrices.length === 1 ? '' : 's'}
                     </p>
-                    {minSupermarketPrice != null && (
-                      <p className="w-full text-xs text-slate-500">
-                        Range {formatRM(minSupermarketPrice)} - {formatRM(maxSupermarketPrice)} across{' '}
-                        {supermarketPrices.length} supermarket
-                        {supermarketPrices.length === 1 ? '' : 's'}
-                      </p>
-                    )}
                   </div>
                 ) : isPriceFallbackLoading ? (
                   <div className="mt-2 space-y-2">
@@ -619,7 +630,7 @@ export default function ProductDetailPage() {
             <SectionShell
               id="supermarket-prices"
               icon={<Store className="size-4" />}
-              title="Prices At Different Supermarkets"
+              title="Prices Across Supermarkets"
             >
               {supermarketPrices.length > 0 ? (
                 <div className="space-y-1.5">
@@ -632,27 +643,48 @@ export default function ProductDetailPage() {
                           ? `Expand a supermarket to view stores within ${NEARBY_STORE_RADIUS_KM} km of you.`
                           : 'Nearby store details are currently unavailable.'}
                   </p>
-                  {supermarketPrices.map((row) => {
-                    const lowestSupermarketPrice = supermarketPrices[0]?.price ?? row.price;
-                    const spread = Math.max(maxSupermarketPrice - lowestSupermarketPrice, 0.01);
-                    const relative =
-                      supermarketPrices.length > 1 ? (maxSupermarketPrice - row.price) / spread : 1;
-                    const width =
-                      supermarketPrices.length > 1 ? Math.max(18 + relative * 70, 18) : 72;
+                  {supermarketPrices.map((row, rowIndex) => {
                     const isCheapest = row.listingId === cheapest?.listingId;
                     const supermarketId = listingById.get(row.listingId)?.supermarketId ?? null;
                     const canExpand = !!supermarketId && !!userLocation;
                     const nearbyStores = supermarketId
-                      ? nearbyStoresBySupermarketId.get(supermarketId) ?? []
+                      ? (nearbyStoresBySupermarketId.get(supermarketId) ?? [])
                       : [];
-                    const isExpanded = supermarketId ? expandedSupermarkets.has(supermarketId) : false;
+                    const isExpanded = supermarketId
+                      ? expandedSupermarkets.has(supermarketId)
+                      : false;
+
+                    const globalMin = minSupermarketPrice ?? 1;
+                    const globalMax = maxSupermarketPrice ?? globalMin;
+                    const BAR_MIN = 0.35;
+                    const barFill =
+                      globalMax > globalMin
+                        ? BAR_MIN +
+                          (1 - BAR_MIN) * ((row.price - globalMin) / (globalMax - globalMin))
+                        : BAR_MIN;
+                    const t = rowIndex / Math.max(supermarketPrices.length - 1, 1);
+                    const barOpacity = 0.75 - t * 0.45;
+                    const barColor = `rgba(5,150,105,${barOpacity.toFixed(2)})`;
                     return (
-                      <div
-                        key={`${row.key}-${row.listingId}`}
-                        className={`py-2.5 ${isCheapest ? 'bg-emerald-50/50' : ''}`}
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="min-w-0 shrink-0 basis-[132px]">
+                      <div key={`${row.key}-${row.listingId}`} className="py-2">
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            if (!supermarketId) return;
+                            setExpandedSupermarkets((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(supermarketId)) next.delete(supermarketId);
+                              else next.add(supermarketId);
+                              return next;
+                            });
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click();
+                          }}
+                          className="flex w-full cursor-pointer items-center gap-3 text-left"
+                        >
+                          <div className="w-27.5 shrink-0">
                             <p className="text-[13px] font-semibold leading-tight text-slate-900 sm:text-sm">
                               {row.supermarketName}
                             </p>
@@ -661,29 +693,27 @@ export default function ProductDetailPage() {
                                 href={row.sourceUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="mt-1 inline-flex text-[11px] font-semibold text-emerald-700 hover:text-emerald-800"
+                                onClick={(e) => e.stopPropagation()}
+                                className="mt-0.5 inline-flex text-[11px] font-semibold text-emerald-700 hover:text-emerald-800"
                               >
                                 View Listing
                               </Link>
                             )}
                           </div>
 
-                          <div className="min-w-0 flex-1">
-                            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70">
-                              <div
-                                className={`h-full rounded-full ${
-                                  isCheapest
-                                    ? 'bg-[linear-gradient(90deg,#16a34a,#86efac)]'
-                                    : 'bg-[linear-gradient(90deg,#14b8a6,#22d3ee)]'
-                                }`}
-                                style={{ width: `${width}%` }}
-                              />
-                            </div>
+                          <div className="flex-1 h-2.5 rounded-full overflow-hidden bg-slate-100">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${Math.round(barFill * 100)}%`,
+                                backgroundColor: barColor,
+                              }}
+                            />
                           </div>
 
-                          <div className="flex shrink-0 items-center justify-end gap-2">
+                          <div className="flex shrink-0 items-center gap-2">
                             <p
-                              className={`text-[0.98rem] font-bold leading-none sm:text-[1.05rem] ${
+                              className={`text-[0.95rem] font-bold leading-none ${
                                 isCheapest ? 'text-emerald-700' : 'text-slate-900'
                               }`}
                             >
@@ -691,77 +721,64 @@ export default function ProductDetailPage() {
                             </p>
                             {isCheapest && (
                               <span className="inline-flex rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                                Cheapest
+                                Best
                               </span>
                             )}
+                            <span className="inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                              {isExpanded ? (
+                                <ChevronUp className="size-3.5" />
+                              ) : (
+                                <ChevronDown className="size-3.5" />
+                              )}
+                            </span>
                           </div>
                         </div>
 
-                        <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs text-slate-600">
-                              {canExpand
-                                ? nearbyStores.length > 0
-                                  ? `${nearbyStores.length} nearby store${nearbyStores.length === 1 ? '' : 's'} within ${NEARBY_STORE_RADIUS_KM} km`
-                                  : `No stores found within ${NEARBY_STORE_RADIUS_KM} km`
-                                : locationDenied
-                                  ? 'Location permission is needed for nearby store details.'
-                                  : 'Nearby store details are unavailable.'}
+                        {isExpanded && (
+                          <div className="mt-2 space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                            <p className="text-[11px] font-semibold text-slate-500">
+                              Nearby stores
                             </p>
-                            {canExpand && nearbyStores.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setExpandedSupermarkets((prev) => {
-                                    const next = new Set(prev);
-                                    if (next.has(supermarketId)) next.delete(supermarketId);
-                                    else next.add(supermarketId);
-                                    return next;
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                              >
-                                {isExpanded ? 'Hide Stores' : 'Show Stores'}
-                                {isExpanded ? (
-                                  <ChevronUp className="size-3.5" />
-                                ) : (
-                                  <ChevronDown className="size-3.5" />
-                                )}
-                              </button>
+                            {storesLoading ? (
+                              <p className="text-xs text-slate-500">Loading nearby stores...</p>
+                            ) : !userLocation ? (
+                              <p className="text-xs text-slate-500">
+                                {locationDenied
+                                  ? 'Location permission is needed to list nearby stores.'
+                                  : 'Waiting for your location...'}
+                              </p>
+                            ) : nearbyStores.length === 0 ? (
+                              <p className="text-xs text-slate-500">
+                                No {row.supermarketName} stores found within{' '}
+                                {NEARBY_STORE_RADIUS_KM} km.
+                              </p>
+                            ) : (
+                              nearbyStores.slice(0, 6).map((store) => (
+                                <div
+                                  key={store.storeId}
+                                  className="rounded-md border border-slate-200 bg-white px-2.5 py-2"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="truncate text-xs font-semibold text-slate-900">
+                                        {store.name}
+                                      </p>
+                                      {store.address && (
+                                        <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                                          {store.address}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-700">
+                                      <MapPin className="size-3.5 text-emerald-700" />
+                                      {formatDistanceKm(store.distanceKm)}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))
                             )}
                           </div>
-                          {isExpanded && (
-                            <div className="mt-2 space-y-1.5">
-                              {storesLoading ? (
-                                <p className="text-xs text-slate-500">Loading nearby stores...</p>
-                              ) : (
-                                nearbyStores.slice(0, 6).map((store) => (
-                                  <div
-                                    key={store.storeId}
-                                    className="rounded-md border border-slate-200 bg-white px-2.5 py-2"
-                                  >
-                                    <div className="flex items-start justify-between gap-2">
-                                      <div className="min-w-0">
-                                        <p className="truncate text-xs font-semibold text-slate-900">
-                                          {store.name}
-                                        </p>
-                                        {store.address && (
-                                          <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
-                                            {store.address}
-                                          </p>
-                                        )}
-                                      </div>
-                                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-700">
-                                        <MapPin className="size-3.5 text-emerald-700" />
-                                        {formatDistanceKm(store.distanceKm)}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))
-                              )}
-                            </div>
-                          )}
-                        </div>
+                        )}
                       </div>
                     );
                   })}

@@ -25,12 +25,12 @@ Upgrade auth forms (web + mobile) with proper zod validation, add password recov
 - **New endpoints**: `POST /auth/forgot-password` + `POST /auth/reset-password` in `AuthController`
 - Both return generic success messages (no email existence leak)
 
-### Step 3: Add email service (Resend SDK) ✅ DONE
+### Step 3: Add email service (Brevo API) ✅ DONE
 
 - **New file**: `apps/api/src/common/services/email.service.ts`
-- Uses **Resend SDK** (not Nodemailer) — configured via `RESEND_API_KEY` env var
+- Uses **Brevo API** (not Nodemailer) — configured via `BREVO_API_KEY` env var
 - Methods: `sendVerificationCodeEmail(to, code)` + `sendPasswordResetEmail(to, resetLink)` — both with HTML templates
-- Gracefully degrades to console-only logging if `RESEND_API_KEY` is not set
+- Gracefully degrades to console-only logging if `BREVO_API_KEY` is not set
 - `FRONTEND_URL` env var controls the reset link base URL (default `http://localhost:3001`; set to production domain on deploy)
 
 ### Step 4: Confirm-password validation ✅ DONE
@@ -187,7 +187,7 @@ Upgrade auth forms (web + mobile) with proper zod validation, add password recov
 
 | File                                                   | Purpose                     |
 | ------------------------------------------------------ | --------------------------- |
-| `apps/api/src/common/services/email.service.ts`        | Resend SDK email service ✅ |
+| `apps/api/src/common/services/email.service.ts`        | Brevo API email service ✅ |
 | `apps/api/src/modules/users/dto/password-reset.dto.ts` | Forgot/reset DTOs ✅        |
 | `apps/web/app/(auth)/forgot-password/page.tsx`         | Forgot password page ✅     |
 | `apps/web/app/(auth)/reset-password/page.tsx`          | Reset password page ✅      |
@@ -231,3 +231,4 @@ Upgrade auth forms (web + mobile) with proper zod validation, add password recov
 
 1. **Rate limiting on auth endpoints**: Consider adding `@nestjs/throttler` on forgot-password and login to prevent brute-force. Recommend follow-up task.
 2. **Password reset on mobile**: Email link opens the web reset-password page in mobile browser (avoids deep link complexity).
+

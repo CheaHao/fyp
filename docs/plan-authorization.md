@@ -1,4 +1,4 @@
-﻿# Plan: Authorization, Approval, Audit, Notifications & Admin Pages (Sections C-G)
+# Plan: Authorization, Approval, Audit, Notifications & Admin Pages (Sections C-G)
 
 ## TL;DR
 
@@ -306,7 +306,7 @@ Apply decorators per the permissions matrix above. Key controllers to update:
 - **Approval required for** (when staff/manager): all deletes except discovered-products CRUD, trigger ingestion, edit aid programs
 - **Discovered products** are direct staff+ CRUD in the admin dashboard and are audit-logged; they do not create approval requests
 - **Audit covers all CRUD**: every create/update/delete across all entities, plus approvals, logins, and notification events
-- **Email via Resend**: extend existing email service (no new provider needed)
+- **Email via Brevo**: extend existing email service (no new provider needed)
 - **Firebase Admin SDK**: new dependency for push notifications
 - **Same admin layout**: sidebar filtered by role, not separate route groups
 - **Audit UI**: dedicated filterable page
@@ -320,7 +320,7 @@ Apply decorators per the permissions matrix above. Key controllers to update:
 3. **Rejection flow**: Staff requests -> manager rejects -> entity untouched + requester emailed
 4. **Admin bypass**: Admin deletes directly -> immediate execution + audit logged
 5. **Audit completeness**: Perform CRUD on multiple entities -> audit log page shows all entries with correct old/new values
-6. **Emails**: Verify via Resend dashboard (prod) or console logs (dev mode)
+6. **Emails**: Verify via Brevo dashboard (prod) or console logs (dev mode)
 7. **Firebase push**: Create price alert -> trigger condition -> verify push notification on device
 8. **Migration safety**: `drizzle-kit generate` -> review SQL -> apply to dev DB -> verify no data loss
 
@@ -344,9 +344,9 @@ cd apps/web && pnpm dev
 
 ### UC-1: Test User Setup
 
-You need one account per role. All accounts start as `consumer` — promote them via the database after registration.
+You need one account per role. All accounts start as `consumer` � promote them via the database after registration.
 
-**Step 1 — Register all four accounts** (open 4 separate incognito tabs or log out between each):
+**Step 1 � Register all four accounts** (open 4 separate incognito tabs or log out between each):
 
 | URL                              | Email               | Password    |
 | -------------------------------- | ------------------- | ----------- |
@@ -355,7 +355,7 @@ You need one account per role. All accounts start as `consumer` — promote them
 | `http://localhost:3001/register` | `manager@test.com`  | `Test1234!` |
 | `http://localhost:3001/register` | `admin@test.com`    | `Test1234!` |
 
-**Step 2 — Promote roles in the database** (run once in psql / any DB client):
+**Step 2 � Promote roles in the database** (run once in psql / any DB client):
 
 ```sql
 UPDATE users SET role = 'staff'   WHERE email = 'staff@test.com';
@@ -369,13 +369,13 @@ UPDATE users SET role = 'admin'   WHERE email = 'admin@test.com';
 
 ### UC-2: Admin Panel Access Guard
 
-#### 2a — Consumer is blocked from `/admin`
+#### 2a � Consumer is blocked from `/admin`
 
 1. Log in as `consumer@test.com` at `http://localhost:3001/login`.
 2. In the address bar type `http://localhost:3001/admin` and press Enter.
 3. **Expected**: Immediately redirected to `/dashboard`. The admin sidebar never renders.
 
-#### 2b — Staff can enter `/admin`
+#### 2b � Staff can enter `/admin`
 
 1. Log out, log in as `staff@test.com`.
 2. Navigate to `http://localhost:3001/admin`.
@@ -391,42 +391,42 @@ Log in with each account and compare what the sidebar shows.
 | ------------------ | ------------------------------------------------ | ------------------------------------------------ |
 | `staff@test.com`   | Dashboard, basic data pages                      | Operations section, Approvals, Audit Logs, Users |
 | `manager@test.com` | Everything above + **Approvals**, **Audit Logs** | Users                                            |
-| `admin@test.com`   | Everything above + **Users**                     | —                                                |
+| `admin@test.com`   | Everything above + **Users**                     | �                                                |
 
 **Steps**:
 
-1. Log in as `staff@test.com` → go to `/admin` → note every visible sidebar item.
-2. Log out → log in as `manager@test.com` → confirm **Approvals** and **Audit Logs** now appear.
-3. Log out → log in as `admin@test.com` → confirm **Users** now appears.
+1. Log in as `staff@test.com` ? go to `/admin` ? note every visible sidebar item.
+2. Log out ? log in as `manager@test.com` ? confirm **Approvals** and **Audit Logs** now appear.
+3. Log out ? log in as `admin@test.com` ? confirm **Users** now appears.
 
 ---
 
-### UC-4: Approval Flow — Happy Path (Staff requests, Manager approves)
+### UC-4: Approval Flow � Happy Path (Staff requests, Manager approves)
 
-#### Step 1 — Staff triggers a deletion
+#### Step 1 � Staff triggers a deletion
 
 1. Log in as `staff@test.com`.
-2. Navigate to **Admin → Products** (`/admin/products`).
+2. Navigate to **Admin ? Products** (`/admin/products`).
 3. Pick any product, open its actions menu (dots icon), click **Delete**, and confirm the dialog.
-4. **Expected**: A toast appears. The product row may disappear (optimistic UI), but **refresh the page — the product should still be there** because the backend created an approval request instead of deleting it directly.
+4. **Expected**: A toast appears. The product row may disappear (optimistic UI), but **refresh the page � the product should still be there** because the backend created an approval request instead of deleting it directly.
 5. Note which product you tried to delete.
 
-#### Step 2 — Manager reviews the pending request
+#### Step 2 � Manager reviews the pending request
 
-1. Log out → log in as `manager@test.com`.
-2. Navigate to **Admin → Approvals** (`/admin/approvals`).
+1. Log out ? log in as `manager@test.com`.
+2. Navigate to **Admin ? Approvals** (`/admin/approvals`).
 3. **Expected**: A new pending row for the deletion requested in step 1 appears.
-4. Open the **Status** filter dropdown → select **pending** → confirm only that request is shown.
+4. Open the **Status** filter dropdown ? select **pending** ? confirm only that request is shown.
 5. Click the **quick approve** button (checkmark icon) on that row.
 6. In the review dialog, leave the decision as **Approved**, optionally type a note, and click **Submit**.
 7. **Expected**: The row's status badge changes to **approved**.
 
-#### Step 3 — Verify the entity was actually deleted
+#### Step 3 � Verify the entity was actually deleted
 
-1. Navigate to **Admin → Products**.
+1. Navigate to **Admin ? Products**.
 2. **Expected**: The product from step 1 is now **gone** from the list.
 
-#### Step 4 — Check notifications in the API terminal
+#### Step 4 � Check notifications in the API terminal
 
 Look for lines similar to:
 
@@ -437,14 +437,14 @@ Look for lines similar to:
 
 ---
 
-### UC-5: Approval Flow — Rejection
+### UC-5: Approval Flow � Rejection
 
 1. Log in as `staff@test.com`, go to **Products**, and delete another product.
-2. Log out → log in as `manager@test.com` → open **Approvals**.
+2. Log out ? log in as `manager@test.com` ? open **Approvals**.
 3. Click the **quick reject** button (X icon) on the new pending row.
 4. In the review dialog choose **Rejected**, add a note such as "Not approved yet", click **Submit**.
 5. **Expected**: Row status changes to **rejected**.
-6. Navigate to **Products** → **Expected**: The product is **still there** (deletion was not executed).
+6. Navigate to **Products** ? **Expected**: The product is **still there** (deletion was not executed).
 7. Check the API terminal for a line such as:
 
 ```
@@ -455,11 +455,11 @@ Look for lines similar to:
 
 ### UC-6: Admin Bypass (No Approval Required)
 
-1. Log out → log in as `admin@test.com`.
+1. Log out ? log in as `admin@test.com`.
 2. Navigate to **Products**, pick any product, click **Delete** and confirm.
-3. **Expected**: Product disappears immediately — no approval request is created.
-4. Navigate to **Approvals** → **Expected**: No new pending entry for this deletion.
-5. Navigate to **Audit Logs** → **Expected**: A `DELETE` entry for that product ID appears with the admin's user ID.
+3. **Expected**: Product disappears immediately � no approval request is created.
+4. Navigate to **Approvals** ? **Expected**: No new pending entry for this deletion.
+5. Navigate to **Audit Logs** ? **Expected**: A `DELETE` entry for that product ID appears with the admin's user ID.
 
 ---
 
@@ -469,14 +469,14 @@ Use the admin account to perform one of each operation, then verify all appear i
 
 | Action     | Where to do it in the UI                                   |
 | ---------- | ---------------------------------------------------------- |
-| **CREATE** | Products → **+ New Product** → fill form → Save            |
-| **UPDATE** | Products → any row → Edit → change the name → Save         |
-| **DELETE** | Products → any row → Delete → Confirm (logged in as admin) |
+| **CREATE** | Products ? **+ New Product** ? fill form ? Save            |
+| **UPDATE** | Products ? any row ? Edit ? change the name ? Save         |
+| **DELETE** | Products ? any row ? Delete ? Confirm (logged in as admin) |
 | **LOGIN**  | Already triggered by your earlier logins                   |
 
 After each action:
 
-1. Navigate to **Admin → Audit Logs** (`/admin/audit-logs`).
+1. Navigate to **Admin ? Audit Logs** (`/admin/audit-logs`).
 2. **Expected**: Each operation appears as a distinct row with the correct **Action**, **Entity**, **Entity ID**, **User**, and **Timestamp** columns.
 3. Click any row to open the detail dialog.
 4. **Expected**: Dialog shows the pre-operation state in **Old Value** and post-operation state in **New Value** as formatted JSON.
@@ -501,19 +501,19 @@ After each filter change, confirm the table updates immediately. Clear filters t
 
 ### UC-9: Approvals Page Full UI Walkthrough
 
-Navigate to **Admin → Approvals** as `manager@test.com`.
+Navigate to **Admin ? Approvals** as `manager@test.com`.
 
-1. **Status filter** — select `pending` → only pending rows; select `approved` → only approved rows; select `all` → everything.
-2. **Detail button** — click the info/eye icon on any row → detail dialog opens showing request type, entity ID, requester name, timestamp, and metadata.
-3. **Quick-approve a pending request** — click the checkmark → review dialog opens → submit with note → row status updates without a full page reload.
-4. **Quick-reject another pending request** — click X → review dialog shows **Rejected** pre-selected → submit → row status updates.
-5. Set filter to `pending` after reviewing all requests → **Expected**: empty list.
+1. **Status filter** � select `pending` ? only pending rows; select `approved` ? only approved rows; select `all` ? everything.
+2. **Detail button** � click the info/eye icon on any row ? detail dialog opens showing request type, entity ID, requester name, timestamp, and metadata.
+3. **Quick-approve a pending request** � click the checkmark ? review dialog opens ? submit with note ? row status updates without a full page reload.
+4. **Quick-reject another pending request** � click X ? review dialog shows **Rejected** pre-selected ? submit ? row status updates.
+5. Set filter to `pending` after reviewing all requests ? **Expected**: empty list.
 
 ---
 
 ### UC-10: Email Notifications (Dev Console)
 
-Because no `RESEND_API_KEY` is set in development, emails are logged to the API terminal instead of being delivered. Watch the API server output during:
+Because no `BREVO_API_KEY` is set in development, emails are logged to the API terminal instead of being delivered. Watch the API server output during:
 
 | Trigger                             | Expected log line                                             |
 | ----------------------------------- | ------------------------------------------------------------- |
@@ -529,12 +529,12 @@ Because no `RESEND_API_KEY` is set in development, emails are logged to the API 
 Firebase only activates when all three env vars are present. In dev without credentials:
 
 1. Watch the API terminal during any approval review action.
-2. **Expected**: A log line such as `[NotificationService] Firebase not configured — skipping push` (or similar).
+2. **Expected**: A log line such as `[NotificationService] Firebase not configured � skipping push` (or similar).
 
 With credentials configured:
 
 - After a manager approves a request, the requester's registered FCM device should receive a push notification.
-- Verify in **Firebase Console → Cloud Messaging → Sends**.
+- Verify in **Firebase Console ? Cloud Messaging ? Sends**.
 
 ---
 
@@ -550,3 +550,4 @@ Log in as each account in turn and confirm the following:
 | `admin@test.com`    | Yes                | Yes                         | Yes        | Yes (immediate)               |
 
 All rows matching the table = implementation verified.
+

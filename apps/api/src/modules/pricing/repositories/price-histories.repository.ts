@@ -36,27 +36,42 @@ export class PriceHistoriesRepository {
    * Insert or update a single price observation. Uses ON CONFLICT to prevent
    * duplicate rows for the same listing+date+source combination.
    * If a row already exists for today, it updates the price and observed_at.
+   *
+   * NOTE: Uses raw SQL because the unique index
+   * `uq_price_histories_listing_date_source` includes an expression column
+   * `DATE(observed_at AT TIME ZONE 'UTC')` which Drizzle's `onConflictDoUpdate`
+   * target array does not support (it converts non-column SQL to `"undefined"`).
    */
   async create(data: NewPriceHistory): Promise<PriceHistory> {
-    const [history] = await this.db
-      .insert(priceHistories)
-      .values(data)
-      .onConflictDoUpdate({
-        target: [
-          priceHistories.productListingId,
-          sql`(DATE(observed_at AT TIME ZONE 'UTC'))`,
-          priceHistories.source,
-        ] as any,
-        set: {
-          price: data.price,
-          unitPrice: data.unitPrice,
-          unitPriceUnit: data.unitPriceUnit,
-          currency: data.currency,
-          observedAt: data.observedAt,
-          sourceBatchId: data.sourceBatchId,
-        },
-      })
-      .returning();
+    const rows = await this.db.execute<PriceHistory>(sql`
+      INSERT INTO ${priceHistories} (
+        product_listing_id, price, unit_price, unit_price_unit,
+        currency, observed_at, source, source_batch_id
+      ) VALUES (
+        ${data.productListingId}, ${data.price}, ${data.unitPrice ?? null},
+        ${data.unitPriceUnit ?? null}, ${data.currency ?? 'MYR'},
+        ${data.observedAt}, ${data.source}, ${data.sourceBatchId ?? null}
+      )
+      ON CONFLICT (product_listing_id, (DATE(observed_at AT TIME ZONE 'UTC')), source)
+      DO UPDATE SET
+        price = EXCLUDED.price,
+        unit_price = EXCLUDED.unit_price,
+        unit_price_unit = EXCLUDED.unit_price_unit,
+        currency = EXCLUDED.currency,
+        observed_at = EXCLUDED.observed_at,
+        source_batch_id = EXCLUDED.source_batch_id
+      RETURNING
+        price_history_id    AS "priceHistoryId",
+        product_listing_id  AS "productListingId",
+        price,
+        unit_price          AS "unitPrice",
+        unit_price_unit     AS "unitPriceUnit",
+        currency,
+        observed_at         AS "observedAt",
+        source,
+        source_batch_id     AS "sourceBatchId"
+    `);
+    const history = rows.rows[0];
     this.logger.log(`Price history upserted: ${history.priceHistoryId}`);
     return history;
   }
@@ -65,30 +80,42 @@ export class PriceHistoriesRepository {
    * Bulk-insert price observations. Used by the ingestion fast-path batch
    * write and OpenDOSM pipeline. Uses ON CONFLICT to handle duplicates.
    * Returns the upserted rows (with generated IDs and timestamps).
+   *
+   * NOTE: Uses raw SQL — see create() comment.
    */
   async createBatch(items: NewPriceHistory[]): Promise<PriceHistory[]> {
     if (items.length === 0) return [];
 
-    const result = await this.db
-      .insert(priceHistories)
-      .values(items)
-      .onConflictDoUpdate({
-        target: [
-          priceHistories.productListingId,
-          sql`(DATE(observed_at AT TIME ZONE 'UTC'))`,
-          priceHistories.source,
-        ] as any,
-        set: {
-          price: sql`excluded.price`,
-          unitPrice: sql`excluded.unit_price`,
-          unitPriceUnit: sql`excluded.unit_price_unit`,
-          currency: sql`excluded.currency`,
-          observedAt: sql`excluded.observed_at`,
-          sourceBatchId: sql`excluded.source_batch_id`,
-        },
-      })
-      .returning();
-    return result;
+    const valueFragments = items.map(
+      (item) =>
+        sql`(${item.productListingId}, ${item.price}, ${item.unitPrice ?? null}, ${item.unitPriceUnit ?? null}, ${item.currency ?? 'MYR'}, ${item.observedAt}, ${item.source}, ${item.sourceBatchId ?? null})`,
+    );
+
+    const rows = await this.db.execute<PriceHistory>(sql`
+      INSERT INTO ${priceHistories} (
+        product_listing_id, price, unit_price, unit_price_unit,
+        currency, observed_at, source, source_batch_id
+      ) VALUES ${sql.join(valueFragments, sql`, `)}
+      ON CONFLICT (product_listing_id, (DATE(observed_at AT TIME ZONE 'UTC')), source)
+      DO UPDATE SET
+        price = EXCLUDED.price,
+        unit_price = EXCLUDED.unit_price,
+        unit_price_unit = EXCLUDED.unit_price_unit,
+        currency = EXCLUDED.currency,
+        observed_at = EXCLUDED.observed_at,
+        source_batch_id = EXCLUDED.source_batch_id
+      RETURNING
+        price_history_id    AS "priceHistoryId",
+        product_listing_id  AS "productListingId",
+        price,
+        unit_price          AS "unitPrice",
+        unit_price_unit     AS "unitPriceUnit",
+        currency,
+        observed_at         AS "observedAt",
+        source,
+        source_batch_id     AS "sourceBatchId"
+    `);
+    return rows.rows;
   }
 
   /**

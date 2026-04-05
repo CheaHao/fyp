@@ -39,6 +39,7 @@ import {
   useDeleteStore,
 } from '@/hooks/use-retailers';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants';
+import { useIsMobile } from '@/hooks/use-mobile';
 import type { Store } from '@/types';
 
 const storeSchema = z.object({
@@ -54,6 +55,7 @@ type StoreFormValues = z.infer<typeof storeSchema>;
 
 export default function StoresPage() {
   const { isManager } = useAuth();
+  const isMobile = useIsMobile();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [filterSupermarket, setFilterSupermarket] = useState('');
@@ -66,7 +68,7 @@ export default function StoresPage() {
     supermarketId: filterSupermarket || undefined,
   });
   const { data: supermarketsRes } = useSupermarkets({ limit: 200 });
-  const supermarkets = supermarketsRes?.data ?? [];
+  const supermarkets = useMemo(() => supermarketsRes?.data ?? [], [supermarketsRes?.data]);
   const supermarketMap = useMemo(
     () => new Map(supermarkets.map((s) => [s.supermarketId, s.name])),
     [supermarkets],
@@ -142,86 +144,101 @@ export default function StoresPage() {
     });
   }
 
-  const columns: ColumnDef<Store>[] = [
-    {
-      accessorKey: 'name',
-      header: 'Name',
-      cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
-    },
-    {
-      accessorKey: 'supermarketId',
-      header: 'Supermarket',
-      cell: ({ row }) => (
-        <span className="text-muted-foreground">
-          {supermarketMap.get(row.original.supermarketId) ?? 'Unknown'}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'address',
-      header: 'Address',
-      cell: ({ row }) => (
-        <span className="text-muted-foreground max-w-xs truncate">
-          {row.original.address ?? '—'}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'openingHours',
-      header: 'Opening Hours',
-      cell: ({ row }) => (
-        <span className="text-muted-foreground max-w-xs truncate text-xs">
-          {row.original.openingHours ?? '—'}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'isActive',
-      header: 'Status',
-      cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'active' : 'inactive'} />,
-    },
-    {
-      id: 'actions',
-      header: '',
-      cell: ({ row }) => {
-        const store = row.original;
-        return (
-          <div className="flex justify-end">
-            <DropdownMenu>
-              <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'icon' })}>
-                <MoreHorizontal className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => openEdit(store)}>
-                  <Pencil className="mr-2 size-4" />
-                  Edit
-                </DropdownMenuItem>
-                <ConfirmDialog
-                  trigger={
-                    <DropdownMenuItem>
-                      <Trash2 className="mr-2 size-4" />
-                      Delete
-                    </DropdownMenuItem>
-                  }
-                  description={
-                    isManager
-                      ? `This will permanently delete "${store.name}".`
-                      : `This will submit a request to delete "${store.name}" for manager approval. This action is irreversible — once submitted, the request cannot be recalled. A manager will need to approve or reject it.`
-                  }
-                  confirmLabel={isManager ? 'Delete' : 'Submit Request'}
-                  onConfirm={() => handleDelete(store.storeId)}
-                  pendingCheck={
-                    isManager ? undefined : { entityType: 'store', entityId: store.storeId }
-                  }
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        );
-      },
-    },
-  ];
+  const nameColumn: ColumnDef<Store> = {
+    accessorKey: 'name',
+    header: 'Name',
+    cell: ({ row }) => (
+      <span className="inline-block max-w-36 truncate font-medium sm:max-w-none">
+        {row.original.name}
+      </span>
+    ),
+  };
 
+  const supermarketColumn: ColumnDef<Store> = {
+    accessorKey: 'supermarketId',
+    header: isMobile ? 'Chain' : 'Supermarket',
+    cell: ({ row }) => (
+      <span className="text-muted-foreground inline-block max-w-32 truncate sm:max-w-none">
+        {supermarketMap.get(row.original.supermarketId) ?? 'Unknown'}
+      </span>
+    ),
+  };
+
+  const addressColumn: ColumnDef<Store> = {
+    accessorKey: 'address',
+    header: 'Address',
+    cell: ({ row }) => (
+      <span className="text-muted-foreground max-w-xs truncate">
+        {row.original.address ?? '-'}
+      </span>
+    ),
+  };
+
+  const openingHoursColumn: ColumnDef<Store> = {
+    accessorKey: 'openingHours',
+    header: 'Opening Hours',
+    cell: ({ row }) => (
+      <span className="text-muted-foreground max-w-xs truncate text-xs">
+        {row.original.openingHours ?? '-'}
+      </span>
+    ),
+  };
+
+  const statusColumn: ColumnDef<Store> = {
+    accessorKey: 'isActive',
+    header: 'Status',
+    cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'active' : 'inactive'} />,
+  };
+
+  const actionsColumn: ColumnDef<Store> = {
+    id: 'actions',
+    header: '',
+    cell: ({ row }) => {
+      const store = row.original;
+      return (
+        <div className="flex justify-end">
+          <DropdownMenu>
+            <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'icon' })}>
+              <MoreHorizontal className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => openEdit(store)}>
+                <Pencil className="mr-2 size-4" />
+                Edit
+              </DropdownMenuItem>
+              <ConfirmDialog
+                trigger={
+                  <DropdownMenuItem>
+                    <Trash2 className="mr-2 size-4" />
+                    Delete
+                  </DropdownMenuItem>
+                }
+                description={
+                  isManager
+                    ? `This will permanently delete "${store.name}".`
+                    : `This will submit a request to delete "${store.name}" for manager approval. This action is irreversible - once submitted, the request cannot be recalled. A manager will need to approve or reject it.`
+                }
+                confirmLabel={isManager ? 'Delete' : 'Submit Request'}
+                onConfirm={() => handleDelete(store.storeId)}
+                pendingCheck={isManager ? undefined : { entityType: 'store', entityId: store.storeId }}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      );
+    },
+  };
+
+  const columns: ColumnDef<Store>[] = isMobile
+    ? [nameColumn, supermarketColumn, statusColumn, actionsColumn]
+    : [
+        nameColumn,
+        supermarketColumn,
+        addressColumn,
+        openingHoursColumn,
+        statusColumn,
+        actionsColumn,
+      ];
   const totalPages = data ? Math.ceil(data.total / pageSize) : 1;
 
   return (
@@ -237,7 +254,7 @@ export default function StoresPage() {
         }
       />
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Select
           value={filterSupermarket}
           onValueChange={(v) => {
@@ -245,7 +262,7 @@ export default function StoresPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-56">
+          <SelectTrigger className="w-full max-w-sm sm:w-56">
             <SelectValue placeholder="All Supermarkets">
               {filterSupermarket
                 ? (supermarketMap.get(filterSupermarket) ?? 'All Supermarkets')
@@ -328,7 +345,7 @@ export default function StoresPage() {
               <Label htmlFor="address">Address</Label>
               <Input id="address" {...form.register('address')} />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="lat">Latitude</Label>
                 <Input id="lat" type="number" step="any" {...form.register('lat')} />

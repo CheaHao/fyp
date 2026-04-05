@@ -72,7 +72,7 @@ function HeroSection() {
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 <Button
                   asChild
-                  className="h-12 rounded-xl bg-lime-300 px-8 text-sm font-extrabold text-slate-900 shadow-[0_14px_28px_rgba(4,20,20,0.28)] ring-2 ring-white hover:bg-lime-200"
+                  className="h-12 rounded-xl bg-emerald-700 px-8 text-sm font-extrabold text-white shadow-[0_14px_28px_rgba(4,20,20,0.28)] ring-2 ring-white hover:bg-emerald-800"
                 >
                   <Link href="/browse">
                     Check Price Now
@@ -233,12 +233,12 @@ function CategoriesSection() {
 
               <Link
                 href="/categories"
-                className="group flex min-h-[104px] min-w-[108px] flex-col items-center justify-center rounded-2xl border border-lime-200/90 bg-lime-300 text-center transition-all duration-200 hover:-translate-y-0.5 hover:bg-lime-200 lg:min-w-0"
+                className="group flex min-h-[104px] min-w-[108px] flex-col items-center justify-center rounded-2xl border border-emerald-600 bg-emerald-700 text-center text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-800 lg:min-w-0"
               >
-                <span className="mb-2 inline-flex size-10 items-center justify-center rounded-full bg-white/80 text-emerald-900">
+                <span className="mb-2 inline-flex size-10 items-center justify-center rounded-full bg-white/15 text-white">
                   <ArrowRight className="size-4" />
                 </span>
-                <span className="text-[1.02rem] font-semibold text-emerald-950">See all</span>
+                <span className="text-[1.02rem] font-semibold text-white">See all</span>
               </Link>
             </div>
           </div>
@@ -333,7 +333,7 @@ function FeaturedProducts() {
                             <span className="text-sm font-semibold text-slate-400">No price</span>
                           )}
                         </div>
-                        <div className="mt-3 flex h-9 items-center justify-center rounded-xl bg-[#eef1e8] text-[13px] font-semibold text-emerald-900 transition-colors group-hover:bg-lime-300 group-hover:text-emerald-950">
+                        <div className="mt-3 flex h-9 items-center justify-center rounded-xl bg-emerald-50 text-[13px] font-semibold text-emerald-800 transition-colors group-hover:bg-emerald-700 group-hover:text-white">
                           Check Price
                         </div>
                       </div>
