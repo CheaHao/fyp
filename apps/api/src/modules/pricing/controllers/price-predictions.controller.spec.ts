@@ -1,10 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { NotFoundException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { PricePredictionsController } from '../controllers/price-predictions.controller';
 import { PricePredictionsService } from '../services/price-predictions.service';
-import { JobStopRequestsService } from '@modules/jobs/services';
-import { Reflector } from '@nestjs/core';
+import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { ApprovalsService } from '@modules/approvals/services';
+import { AuditService } from '@modules/audit/services';
 import { QueueName } from '@valuetrack/shared-types';
 
 describe('PricePredictionsController', () => {
@@ -61,8 +63,25 @@ describe('PricePredictionsController', () => {
           },
         },
         {
+          provide: JobsService,
+          useValue: {
+            createRun: jest.fn().mockResolvedValue({ jobRunId: 'run-1' }),
+            updateRunBullmqJobId: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: ApprovalsService,
+          useValue: {
+            createRequest: jest.fn().mockResolvedValue({ requestId: 'req-1' }),
+          },
+        },
+        {
           provide: getQueueToken(QueueName.FORECAST),
           useValue: mockQueue,
+        },
+        {
+          provide: AuditService,
+          useValue: { log: jest.fn() },
         },
         Reflector,
       ],

@@ -105,14 +105,12 @@ export function SaraProductCard({ product }: SaraProductCardProps) {
         {/* Reasoning */}
         {product.reasons.length > 0 ? (
           <View className="mt-2 pt-2 border-t border-gray-100 dark:border-slate-800">
-            {product.reasons.map((reason, idx) => (
-              <View key={idx} className="flex-row items-start gap-[6px] mb-[5px]">
-                <Lightbulb size={12} color="#F59E0B" style={{ marginTop: 2 }} />
-                <Text className="text-[12px] leading-[17px] text-gray-600 dark:text-gray-400 flex-1">
-                  {reason}
-                </Text>
-              </View>
-            ))}
+            <View className="flex-row items-start gap-[6px]">
+              <Lightbulb size={12} color="#F59E0B" style={{ marginTop: 2 }} />
+              <Text className="text-[12px] leading-[17px] text-gray-600 dark:text-gray-400 flex-1">
+                {product.reasons[0]}
+              </Text>
+            </View>
           </View>
         ) : null}
       </Card>

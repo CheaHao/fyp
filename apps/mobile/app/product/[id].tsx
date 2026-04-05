@@ -600,7 +600,12 @@ export default function ProductDetailScreen() {
                             {group.supermarketName}
                           </Text>
 
-                          <View style={styles.priceBarTrack}>
+                          <View
+                            style={[
+                              styles.priceBarTrack,
+                              { backgroundColor: theme.colors.skeleton },
+                            ]}
+                          >
                             <View
                               style={[
                                 styles.priceBarFill,

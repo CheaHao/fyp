@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { DataTable } from '@/components/admin/data-table';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { StatusBadge } from '@/components/admin/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -39,7 +40,19 @@ import {
 import { useCategories } from '@/hooks/use-categories';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants';
 import { useAuth } from '@/components/providers/auth-provider';
-import type { Product } from '@/types';
+import type { DietaryTag, Product } from '@/types';
+
+const DIETARY_OPTIONS: Array<{ value: DietaryTag; label: string }> = [
+  { value: 'halal', label: 'Halal' },
+  { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'pescatarian', label: 'Pescatarian' },
+  { value: 'no_pork', label: 'No Pork' },
+  { value: 'no_beef', label: 'No Beef' },
+];
+
+const DIETARY_LABEL_MAP: Record<string, string> = Object.fromEntries(
+  DIETARY_OPTIONS.map((o) => [o.value, o.label]),
+);
 
 const productSchema = z.object({
   name: z.string().min(1, 'Name is required').max(500),
@@ -48,6 +61,7 @@ const productSchema = z.object({
   unitLabel: z.string().max(100).optional().or(z.literal('')),
   unitSize: z.string().max(100).optional().or(z.literal('')),
   barcode: z.string().max(100).optional().or(z.literal('')),
+  dietaryTags: z.array(z.string()).optional(),
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
@@ -87,6 +101,7 @@ export default function ProductsPage() {
       unitLabel: '',
       unitSize: '',
       barcode: '',
+      dietaryTags: [],
     },
   });
 
@@ -99,6 +114,7 @@ export default function ProductsPage() {
       unitLabel: '',
       unitSize: '',
       barcode: '',
+      dietaryTags: [],
     });
     setDialogOpen(true);
   }
@@ -112,6 +128,7 @@ export default function ProductsPage() {
       unitLabel: product.unitLabel ?? '',
       unitSize: product.unitSize ?? '',
       barcode: product.barcode ?? '',
+      dietaryTags: product.dietaryTags ?? [],
     });
     setDialogOpen(true);
   }
@@ -124,6 +141,7 @@ export default function ProductsPage() {
       unitLabel: values.unitLabel || undefined,
       unitSize: values.unitSize || undefined,
       barcode: values.barcode || undefined,
+      dietaryTags: (values.dietaryTags ?? []) as DietaryTag[],
     };
     if (editing) {
       await updateMutation.mutateAsync({
@@ -180,12 +198,15 @@ export default function ProductsPage() {
       accessorKey: 'name',
       header: 'Name',
       cell: ({ row }) => (
-        <Link
-          href={`/admin/products/${row.original.productId}`}
-          className="font-medium hover:underline"
-        >
-          {row.original.name}
-        </Link>
+        <div className="max-w-[240px]">
+          <Link
+            href={`/admin/products/${row.original.productId}`}
+            className="block truncate font-medium hover:underline"
+            title={row.original.name}
+          >
+            {row.original.name}
+          </Link>
+        </div>
       ),
     },
     {
@@ -211,6 +232,23 @@ export default function ProductsPage() {
       cell: ({ row }) => (
         <code className="text-muted-foreground text-xs">{row.original.barcode ?? '—'}</code>
       ),
+    },
+    {
+      accessorKey: 'dietaryTags',
+      header: 'Dietary Tags',
+      cell: ({ row }) => {
+        const tags = row.original.dietaryTags;
+        if (!tags || tags.length === 0) return <span className="text-muted-foreground">—</span>;
+        return (
+          <div className="flex flex-wrap gap-1">
+            {tags.map((tag) => (
+              <Badge key={tag} variant="secondary" className="text-[10px]">
+                {DIETARY_LABEL_MAP[tag] ?? tag}
+              </Badge>
+            ))}
+          </div>
+        );
+      },
     },
     {
       accessorKey: 'unitLabel',
@@ -400,6 +438,38 @@ export default function ProductsPage() {
             <div className="space-y-2">
               <Label htmlFor="barcode">Barcode</Label>
               <Input id="barcode" {...form.register('barcode')} />
+            </div>
+            <div className="space-y-2">
+              <Label>Dietary Tags</Label>
+              <div className="flex flex-wrap gap-3">
+                {DIETARY_OPTIONS.map((opt) => {
+                  const tags = form.watch('dietaryTags') ?? [];
+                  const checked = tags.includes(opt.value);
+                  return (
+                    <label
+                      key={opt.value}
+                      className="flex items-center gap-1.5 text-sm cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const current = form.getValues('dietaryTags') ?? [];
+                          form.setValue(
+                            'dietaryTags',
+                            e.target.checked
+                              ? [...current, opt.value]
+                              : current.filter((t) => t !== opt.value),
+                            { shouldDirty: true },
+                          );
+                        }}
+                        className="size-4 rounded border accent-primary"
+                      />
+                      {opt.label}
+                    </label>
+                  );
+                })}
+              </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>

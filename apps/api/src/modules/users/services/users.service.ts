@@ -125,6 +125,16 @@ export class UsersService {
     return users.map((u) => u.userId);
   }
 
+  async findManagerEmails(): Promise<string[]> {
+    const users = await this.usersRepository.findByRoles([UserRole.MANAGER]);
+    return users.map((u) => u.email);
+  }
+
+  async findManagerUserIds(): Promise<string[]> {
+    const users = await this.usersRepository.findByRoles([UserRole.MANAGER]);
+    return users.map((u) => u.userId);
+  }
+
   private toResponseDto(user: User): UserResponseDto {
     return {
       userId: user.userId,

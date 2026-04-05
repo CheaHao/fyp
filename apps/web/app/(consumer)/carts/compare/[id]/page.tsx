@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -13,11 +13,12 @@ import {
   Package,
   Route,
   Store,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCart, useCartComparison, useDeleteCart } from '@/hooks/use-carts';
+import { useCart, useCartComparison, useDeleteCart, useRemoveCartItem } from '@/hooks/use-carts';
 import { useProductsByIds } from '@/hooks/use-products';
 import { useCreateSpending } from '@/hooks/use-spending';
 import { API_BASE_URL } from '@/lib/constants';
@@ -31,14 +32,21 @@ type StoreGroup = {
   assignments: ComparisonAssignment[];
 };
 
-const LABEL_DISPLAY: Record<'cheapest' | 'nearest' | 'fewest_stops', { title: string; subtitle: string }> =
-  {
-    cheapest: { title: 'Cheapest', subtitle: 'Lowest total cost for your cart' },
-    nearest: { title: 'Nearest', subtitle: 'Closest stores to your location' },
-    fewest_stops: { title: 'Fewest Stops', subtitle: 'Minimum stores to visit' },
-  };
+const LABEL_DISPLAY: Record<string, { title: string; subtitle: string }> = {
+  cheapest: { title: 'Cheapest', subtitle: 'Lowest total cost for your cart' },
+  nearest: { title: 'Nearest', subtitle: 'Closest stores to your location' },
+  fewest_stops: { title: 'Fewest Stops', subtitle: 'Visit the fewest stores possible' },
+  nearest_fewest_stops: {
+    title: 'Nearest and Fewest Stops',
+    subtitle: 'Closest stores with the fewest stops',
+  },
+  cheapest_fewest_stops: {
+    title: 'Cheapest and Fewest Stops',
+    subtitle: 'Lowest cost with the fewest stops',
+  },
+};
 
-const OPTION_COLOR: Record<'cheapest' | 'nearest' | 'fewest_stops', string> = {
+const OPTION_COLOR: Record<string, string> = {
   cheapest: '#0d9488',
   nearest: '#6366f1',
   fewest_stops: '#0ea5e9',
@@ -67,6 +75,17 @@ function formatDistance(km: number | null | undefined) {
   return `${km.toFixed(1)} km`;
 }
 
+function getSupermarketLogoPath(name: string | null | undefined): string | null {
+  const n = name?.trim().toLowerCase();
+  if (!n) return null;
+  if (n.includes('aeon')) return '/supermarkets/aeon.jpg';
+  if (n.includes('jaya') && n.includes('grocer')) return '/supermarkets/jayagrocer.png';
+  if (n.includes('lotus')) return '/supermarkets/lotus.png';
+  if (n.includes('midas')) return '/supermarkets/midasmart.png';
+  if (n.includes('mydin')) return '/supermarkets/mydin.png';
+  return null;
+}
+
 function groupAssignmentsByStore(option: ComparisonOption): StoreGroup[] {
   const storeBySupermarketId = new Map(option.stores.map((store) => [store.supermarketId, store]));
   const grouped = new Map<string, StoreGroup>();
@@ -90,20 +109,134 @@ function groupAssignmentsByStore(option: ComparisonOption): StoreGroup[] {
   return Array.from(grouped.values());
 }
 
+type PerProductPrice = {
+  supermarketName: string;
+  price: number;
+};
+
+function ItemPriceComparison({
+  productId,
+  productName,
+  perProductPrices,
+  onClose,
+}: {
+  productId: string;
+  productName: string;
+  perProductPrices: Map<string, PerProductPrice[]>;
+  onClose: () => void;
+}) {
+  const entries = perProductPrices.get(productId) ?? [];
+  if (entries.length === 0) return null;
+
+  const sorted = [...entries].sort((a, b) => a.price - b.price);
+  const maxPrice = sorted[sorted.length - 1]?.price ?? 1;
+  const minPrice = sorted[0]?.price ?? 0;
+  const hasDifferentPrices = sorted.length > 1 && maxPrice !== minPrice;
+
+  const BAR_COLORS = [
+    '#0d9488', // teal-600
+    '#14b8a6', // teal-400
+    '#2dd4bf', // teal-300
+    '#5eead4', // teal-200
+    '#99f6e4', // teal-100
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="mx-4 w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-base font-bold text-slate-900">{productName}</p>
+            <p className="mt-0.5 text-xs text-slate-500">Price across supermarkets</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="shrink-0 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="space-y-2">
+          {sorted.map((entry, idx) => {
+            const barWidth = maxPrice > 0 ? Math.max((entry.price / maxPrice) * 100, 12) : 12;
+            const barColor = BAR_COLORS[Math.min(idx, BAR_COLORS.length - 1)];
+            const isCheapest = idx === 0 && hasDifferentPrices;
+            const logoPath = getSupermarketLogoPath(entry.supermarketName);
+
+            return (
+              <div key={entry.supermarketName} className="flex items-center gap-2.5">
+                {logoPath ? (
+                  <span className="inline-flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white">
+                    <img src={logoPath} alt="" className="h-full w-full object-contain" />
+                  </span>
+                ) : (
+                  <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-slate-100">
+                    <Store className="size-3.5 text-slate-500" />
+                  </span>
+                )}
+                <span className="w-28 shrink-0 truncate text-sm font-medium text-slate-700">
+                  {entry.supermarketName}
+                </span>
+                <div className="relative h-6 min-w-0 flex-1">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${barWidth}%`, backgroundColor: barColor }}
+                  />
+                </div>
+                <span className="w-18 shrink-0 text-right text-sm font-semibold text-slate-800">
+                  {formatMoney(entry.price)}
+                </span>
+                {isCheapest && (
+                  <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                    Lowest
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {hasDifferentPrices && (
+          <p className="mt-3 text-xs text-slate-400">
+            {formatMoney(maxPrice - minPrice)} price difference across {sorted.length} supermarkets
+          </p>
+        )}
+        {!hasDifferentPrices && sorted.length > 1 && (
+          <p className="mt-3 text-xs text-slate-400">
+            Same price across all {sorted.length} supermarkets
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AssignmentRow({
   assignment,
   product,
   accentColor,
+  onToggle,
 }: {
   assignment: ComparisonAssignment;
   product: Product | undefined;
   accentColor: string;
+  onToggle: () => void;
 }) {
   const imageUrl = resolveImageUri(product?.imageUrl);
   const productName = assignment.productName || product?.name || 'Product';
 
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+    <button
+      type="button"
+      onClick={onToggle}
+      className="flex w-full items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left transition-colors hover:border-emerald-200 hover:bg-emerald-50/30 cursor-pointer"
+    >
       <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white">
         {imageUrl ? (
           <img src={imageUrl} alt={productName} className="h-full w-full object-cover" />
@@ -116,6 +249,7 @@ function AssignmentRow({
         <p className="mt-1 text-xs text-slate-500">
           Qty: {assignment.quantity}
           {assignment.brand ? ` | ${assignment.brand}` : ''}
+          {' · Compare prices'}
         </p>
       </div>
       <div className="text-right">
@@ -124,7 +258,7 @@ function AssignmentRow({
         </p>
         <p className="text-xs text-slate-500">RM {Number(assignment.price).toFixed(2)}/unit</p>
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -145,10 +279,17 @@ function ComparisonSkeleton() {
 
 export default function CartComparisonPage() {
   const params = useParams<{ id: string | string[] }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const rawId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const cartId = rawId ?? '';
   const hasGeolocationSupport = typeof navigator !== 'undefined' && !!navigator.geolocation;
+
+  const selectedCartItemIds = useMemo(() => {
+    const raw = searchParams.get('items');
+    if (!raw) return null;
+    return new Set(raw.split(',').filter(Boolean));
+  }, [searchParams]);
 
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationDenied, setLocationDenied] = useState(!hasGeolocationSupport);
@@ -157,11 +298,13 @@ export default function CartComparisonPage() {
     'cheapest' | 'nearest' | 'fewest_stops' | null
   >(null);
   const [expandedStores, setExpandedStores] = useState<Set<string>>(new Set());
+  const [expandedProductId, setExpandedProductId] = useState<string | null>(null);
 
   const { data: cart, isLoading: cartLoading } = useCart(cartId);
   const { data: compareData, isLoading: compareLoading } = useCartComparison(cartId, location);
   const createSpending = useCreateSpending();
   const deleteCart = useDeleteCart();
+  const removeCartItem = useRemoveCartItem();
 
   useEffect(() => {
     if (!hasGeolocationSupport) return;
@@ -187,14 +330,44 @@ export default function CartComparisonPage() {
     );
   }, [hasGeolocationSupport]);
 
+  const selectedProductIds = useMemo(() => {
+    if (!selectedCartItemIds || !cart) return null;
+    const ids = new Set<string>();
+    for (const item of cart.items) {
+      if (selectedCartItemIds.has(item.cartItemId)) ids.add(item.productId);
+    }
+    return ids;
+  }, [selectedCartItemIds, cart]);
+
   const options = useMemo(() => {
     if (!compareData) return [];
     const list: ComparisonOption[] = [];
     if (compareData.cheapest) list.push(compareData.cheapest);
     if (compareData.nearest) list.push(compareData.nearest);
     if (compareData.fewestStops) list.push(compareData.fewestStops);
-    return list;
-  }, [compareData]);
+
+    if (!selectedProductIds) return list;
+
+    return list.map((option) => {
+      const filteredAssignments = option.assignments.filter((a) =>
+        selectedProductIds.has(a.productId),
+      );
+      const newTotalCost = roundMoney(filteredAssignments.reduce((sum, a) => sum + a.lineTotal, 0));
+      return { ...option, assignments: filteredAssignments, totalCost: newTotalCost };
+    });
+  }, [compareData, selectedProductIds]);
+
+  useEffect(() => {
+    if (options.length === 0) return;
+    const allStoreKeys = new Set<string>();
+    for (const option of options) {
+      const groups = groupAssignmentsByStore(option);
+      for (const group of groups) {
+        allStoreKeys.add(`${option.label}-${group.supermarketId}`);
+      }
+    }
+    setExpandedStores(allStoreKeys);
+  }, [options]);
 
   const selectedLabel = userSelectedLabel ?? options[0]?.label ?? null;
   const selectedOption = useMemo(
@@ -203,10 +376,46 @@ export default function CartComparisonPage() {
   );
 
   const allOptionProductIds = useMemo(
-    () => [...new Set(options.flatMap((option) => option.assignments.map((item) => item.productId)))],
+    () => [
+      ...new Set(options.flatMap((option) => option.assignments.map((item) => item.productId))),
+    ],
     [options],
   );
+
+  const perProductPrices = useMemo(() => {
+    const map = new Map<string, PerProductPrice[]>();
+    for (const option of options) {
+      for (const a of option.assignments) {
+        let list = map.get(a.productId);
+        if (!list) {
+          list = [];
+          map.set(a.productId, list);
+        }
+        const price = Number(a.price);
+        if (!list.some((e) => e.supermarketName === a.assignedSupermarketName)) {
+          list.push({ supermarketName: a.assignedSupermarketName, price });
+        }
+      }
+    }
+    return map;
+  }, [options]);
+
+  const toggleProductExpanded = useCallback((productId: string) => {
+    setExpandedProductId((prev) => (prev === productId ? null : productId));
+  }, []);
   const { data: productMap, isLoading: productsLoading } = useProductsByIds(allOptionProductIds);
+
+  const expandedProductName = useMemo(() => {
+    if (!expandedProductId) return '';
+    const product = productMap?.get(expandedProductId);
+    if (product?.name) return product.name;
+    for (const option of options) {
+      for (const a of option.assignments) {
+        if (a.productId === expandedProductId) return a.productName || 'Product';
+      }
+    }
+    return 'Product';
+  }, [expandedProductId, productMap, options]);
 
   async function handleRecordSpending() {
     if (!selectedOption) {
@@ -252,13 +461,20 @@ export default function CartComparisonPage() {
     try {
       await createSpending.mutateAsync(payload);
       try {
-        await deleteCart.mutateAsync(cartId);
-        toast.success('Spending recorded and cart cleared.');
+        if (selectedCartItemIds && selectedCartItemIds.size > 0) {
+          for (const itemId of selectedCartItemIds) {
+            await removeCartItem.mutateAsync({ cartId, itemId });
+          }
+          toast.success('Spending recorded and selected items removed from cart.');
+        } else {
+          await deleteCart.mutateAsync(cartId);
+          toast.success('Spending recorded and cart cleared.');
+        }
       } catch (err) {
         toast.error(
           err instanceof Error
-            ? `Spending recorded, but cart was not removed: ${err.message}`
-            : 'Spending recorded, but cart was not removed.',
+            ? `Spending recorded, but items could not be removed: ${err.message}`
+            : 'Spending recorded, but items could not be removed.',
         );
       }
       router.push('/analytics');
@@ -268,7 +484,7 @@ export default function CartComparisonPage() {
   }
 
   const isLoading = cartLoading || locationLoading || compareLoading || productsLoading;
-  const isSaving = createSpending.isPending || deleteCart.isPending;
+  const isSaving = createSpending.isPending || deleteCart.isPending || removeCartItem.isPending;
 
   if (isLoading) return <ComparisonSkeleton />;
 
@@ -326,7 +542,10 @@ export default function CartComparisonPage() {
             {cart.name}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            {cart.items.length} item{cart.items.length === 1 ? '' : 's'} in your cart |{' '}
+            {selectedCartItemIds
+              ? `Comparing ${selectedCartItemIds.size} of ${cart.items.length} item${cart.items.length === 1 ? '' : 's'}`
+              : `${cart.items.length} item${cart.items.length === 1 ? '' : 's'} in your cart`}
+            {' | '}
             {options.length === 1
               ? 'One optimal combination found'
               : `${options.length} options - compare price, distance and stops`}
@@ -335,24 +554,35 @@ export default function CartComparisonPage() {
 
         <section className="mt-5 space-y-3">
           {options.map((option) => {
-            const display = LABEL_DISPLAY[option.label];
-            const color = OPTION_COLOR[option.label];
+            const hasFewestStopsMerge =
+              option.tags &&
+              option.label !== 'fewest_stops' &&
+              option.tags.includes('fewest_stops') &&
+              (option.label === 'nearest' || option.label === 'cheapest');
+            const combinedKey = hasFewestStopsMerge
+              ? `${option.label}_fewest_stops`
+              : option.label;
+            const display =
+              LABEL_DISPLAY[combinedKey] ??
+              LABEL_DISPLAY[option.label] ?? { title: option.label, subtitle: '' };
+            const color = OPTION_COLOR[option.label] ?? '#0d9488';
             const isSelected = selectedLabel === option.label;
             const storeGroups = groupAssignmentsByStore(option);
 
             const tradeoffParts: string[] = [];
             if (option.extraCostVsCheapest != null && option.extraCostVsCheapest > 0) {
-              tradeoffParts.push(`${formatMoney(option.extraCostVsCheapest)} more expensive`);
+              tradeoffParts.push(`+${formatMoney(option.extraCostVsCheapest)}`);
             }
             if (option.extraDistanceKm != null && option.extraDistanceKm > 0) {
-              tradeoffParts.push(`${formatDistance(option.extraDistanceKm)} farther`);
+              tradeoffParts.push(`+${formatDistance(option.extraDistanceKm)}`);
             }
             if (option.extraStopsVsFewest != null && option.extraStopsVsFewest > 0) {
               tradeoffParts.push(
-                `${option.extraStopsVsFewest} extra stop${option.extraStopsVsFewest === 1 ? '' : 's'}`,
+                `+${option.extraStopsVsFewest} stop${option.extraStopsVsFewest === 1 ? '' : 's'}`,
               );
             }
-            const tradeoffText = tradeoffParts.length > 0 ? tradeoffParts.join(' | ') : 'No trade-offs';
+            const tradeoffText =
+              tradeoffParts.length > 0 ? tradeoffParts.join('  ·  ') : null;
 
             const icon =
               option.label === 'cheapest' ? (
@@ -386,20 +616,33 @@ export default function CartComparisonPage() {
                       <div className="min-w-0">
                         <p className="text-base font-semibold text-slate-900">{display.title}</p>
                         <p className="mt-0.5 text-xs text-slate-600">{display.subtitle}</p>
-                        {option.tags.length > 1 && (
+                        {tradeoffText && (
+                          <p className="mt-1 text-xs font-medium" style={{ color: '#F59E0B' }}>
+                            {tradeoffText}
+                          </p>
+                        )}
+                        {option.tags.filter(
+                          (tag) =>
+                            tag !== option.label &&
+                            !(hasFewestStopsMerge && tag === 'fewest_stops'),
+                        ).length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {option.tags
-                              .filter((tag) => tag !== option.label)
+                              .filter(
+                                (tag) =>
+                                  tag !== option.label &&
+                                  !(hasFewestStopsMerge && tag === 'fewest_stops'),
+                              )
                               .map((tag) => (
                                 <span
                                   key={tag}
                                   className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                                   style={{
-                                    color: OPTION_COLOR[tag],
-                                    backgroundColor: `${OPTION_COLOR[tag]}20`,
+                                    color: OPTION_COLOR[tag] ?? color,
+                                    backgroundColor: `${OPTION_COLOR[tag] ?? color}20`,
                                   }}
                                 >
-                                  {LABEL_DISPLAY[tag].title}
+                                  {LABEL_DISPLAY[tag]?.title ?? tag}
                                 </span>
                               ))}
                           </div>
@@ -418,91 +661,109 @@ export default function CartComparisonPage() {
                   </div>
                 </button>
 
-                <div
-                  className="mt-3 rounded-lg border px-3 py-2 text-sm font-medium text-slate-700"
-                  style={{
-                    borderColor: isSelected ? `${color}50` : '#e2e8f0',
-                    backgroundColor: isSelected ? `${color}12` : '#f8fafc',
-                  }}
-                >
-                  {tradeoffText}
-                </div>
-
                 <p className="mt-3 text-xs text-slate-600">
-                  {storeGroups.length === 1 ? 'Single-store checkout' : 'Multi-stop split available'}
+                  {storeGroups.length === 1
+                    ? 'Single-store checkout'
+                    : 'Multi-stop split available'}
                 </p>
 
-                {isSelected && (
-                  <div className="mt-3 space-y-2">
-                    {storeGroups.map((group) => {
-                      const storeKey = `${option.label}-${group.supermarketId}`;
-                      const isOpen = expandedStores.has(storeKey);
-                      const storeTotal = group.assignments.reduce((sum, item) => sum + item.lineTotal, 0);
+                <div className="mt-3 space-y-2">
+                  {storeGroups.map((group) => {
+                    const storeKey = `${option.label}-${group.supermarketId}`;
+                    const isOpen = expandedStores.has(storeKey);
+                    const storeTotal = group.assignments.reduce(
+                      (sum, item) => sum + item.lineTotal,
+                      0,
+                    );
 
-                      return (
-                        <div
-                          key={storeKey}
-                          className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+                    return (
+                      <div
+                        key={storeKey}
+                        className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedStores((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(storeKey)) next.delete(storeKey);
+                              else next.add(storeKey);
+                              return next;
+                            })
+                          }
+                          className="flex w-full items-center gap-3 px-3 py-2.5 text-left"
                         >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedStores((prev) => {
-                                const next = new Set(prev);
-                                if (next.has(storeKey)) next.delete(storeKey);
-                                else next.add(storeKey);
-                                return next;
-                              })
-                            }
-                            className="flex w-full items-center gap-3 px-3 py-2.5 text-left"
-                          >
-                            <span className="inline-flex size-7 items-center justify-center rounded-md bg-slate-100 text-slate-700">
-                              <Store className="size-4" />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-semibold text-slate-900">{group.storeName}</p>
-                              <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500">
-                                <MapPin className="size-3.5" />
-                                {formatDistance(group.distanceKm)} | {group.assignments.length} item
-                                {group.assignments.length === 1 ? '' : 's'}
-                              </p>
-                            </div>
-                            <div className="text-right">
-                              <p className="text-sm font-semibold" style={{ color }}>
-                                {formatMoney(storeTotal)}
-                              </p>
-                            </div>
-                            {isOpen ? (
-                              <ChevronUp className="size-4 text-slate-500" />
+                          {(() => {
+                            const logoPath = getSupermarketLogoPath(group.supermarketName);
+                            return logoPath ? (
+                              <span className="inline-flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-white">
+                                <img
+                                  src={logoPath}
+                                  alt={group.supermarketName}
+                                  className="h-full w-full object-contain"
+                                />
+                              </span>
                             ) : (
-                              <ChevronDown className="size-4 text-slate-500" />
-                            )}
-                          </button>
-
-                          {isOpen && (
-                            <div className="border-t border-slate-200 px-3 py-2.5">
-                              <div className="space-y-2">
-                                {group.assignments.map((assignment) => (
-                                  <AssignmentRow
-                                    key={`${assignment.productId}-${assignment.assignedSupermarketId}`}
-                                    assignment={assignment}
-                                    product={productMap.get(assignment.productId)}
-                                    accentColor={color}
-                                  />
-                                ))}
-                              </div>
-                            </div>
+                              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-700">
+                                <Store className="size-4" />
+                              </span>
+                            );
+                          })()}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {group.storeName}
+                            </p>
+                            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500">
+                              <MapPin className="size-3.5" />
+                              {formatDistance(group.distanceKm)} | {group.assignments.length} item
+                              {group.assignments.length === 1 ? '' : 's'}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-semibold" style={{ color }}>
+                              {formatMoney(storeTotal)}
+                            </p>
+                          </div>
+                          {isOpen ? (
+                            <ChevronUp className="size-4 text-slate-500" />
+                          ) : (
+                            <ChevronDown className="size-4 text-slate-500" />
                           )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                        </button>
+
+                        {isOpen && (
+                          <div className="border-t border-slate-200 px-3 py-2.5">
+                            <div className="space-y-2">
+                              {group.assignments.map((assignment) => (
+                                <AssignmentRow
+                                  key={`${assignment.productId}-${assignment.assignedSupermarketId}`}
+                                  assignment={assignment}
+                                  product={productMap.get(assignment.productId)}
+                                  accentColor={color}
+                                  onToggle={() => toggleProductExpanded(assignment.productId)}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </article>
             );
           })}
         </section>
       </div>
+
+      {expandedProductId && (
+        <ItemPriceComparison
+          productId={expandedProductId}
+          productName={expandedProductName}
+          perProductPrices={perProductPrices}
+          onClose={() => setExpandedProductId(null)}
+        />
+      )}
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-emerald-200/70 bg-white/95 backdrop-blur-sm">
         <div className="mx-auto w-full max-w-7xl px-4 py-3 sm:px-6 lg:px-8">

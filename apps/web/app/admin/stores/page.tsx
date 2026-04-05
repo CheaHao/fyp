@@ -168,7 +168,7 @@ export default function StoresPage() {
     accessorKey: 'address',
     header: 'Address',
     cell: ({ row }) => (
-      <span className="text-muted-foreground max-w-xs truncate">
+      <span className="text-muted-foreground inline-block max-w-80 truncate">
         {row.original.address ?? '-'}
       </span>
     ),
@@ -220,7 +220,9 @@ export default function StoresPage() {
                 }
                 confirmLabel={isManager ? 'Delete' : 'Submit Request'}
                 onConfirm={() => handleDelete(store.storeId)}
-                pendingCheck={isManager ? undefined : { entityType: 'store', entityId: store.storeId }}
+                pendingCheck={
+                  isManager ? undefined : { entityType: 'store', entityId: store.storeId }
+                }
               />
             </DropdownMenuContent>
           </DropdownMenu>

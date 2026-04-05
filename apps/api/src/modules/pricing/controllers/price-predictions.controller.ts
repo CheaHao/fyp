@@ -6,18 +6,21 @@ import {
   Param,
   Body,
   Query,
+  Res,
+  HttpStatus,
   ParseUUIDPipe,
   ParseIntPipe,
   HttpCode,
-  HttpStatus,
   NotFoundException,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { QueueName, JobType, TriggerType } from '@valuetrack/shared-types';
+import { QueueName, JobType, TriggerType, UserRole } from '@valuetrack/shared-types';
 import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { ApprovalsService } from '@modules/approvals/services';
 import { PricePredictionsService } from '../services';
 import { CreatePricePredictionDto, TriggerForecastDto } from '../dto';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
@@ -26,7 +29,7 @@ import { Roles } from '@common/decorators/roles.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Audited } from '@common/decorators/audited.decorator';
 import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
-import { STAFF_AND_ABOVE, MANAGER_AND_ABOVE } from '@common/constants/permissions';
+import { STAFF_AND_ABOVE, hasMinRole } from '@common/constants/permissions';
 
 /**
  * REST controller for price predictions (forecast results).
@@ -50,6 +53,7 @@ export class PricePredictionsController {
     private readonly pricePredictionsService: PricePredictionsService,
     private readonly jobStopRequestsService: JobStopRequestsService,
     private readonly jobsService: JobsService,
+    private readonly approvalsService: ApprovalsService,
     /** BullMQ queue handle for enqueuing forecast jobs to Redis. */
     @InjectQueue(QueueName.FORECAST) private readonly forecastQueue: Queue,
   ) {}
@@ -143,24 +147,42 @@ export class PricePredictionsController {
    *   { message, jobId, products: number | "all" }
    */
   @Post('forecast/trigger')
-  @Roles(...MANAGER_AND_ABOVE)
+  @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'trigger_forecast', entityType: 'forecast_job' })
-  async triggerForecast(@Body() dto: TriggerForecastDto, @CurrentUser('userId') userId: string) {
-    // Create job_runs record at enqueue time so forecast jobs are always tracked,
-    // regardless of whether NestJS or Python picks up the BullMQ job.
+  async triggerForecast(
+    @Body() dto: TriggerForecastDto,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // Staff must go through the approval workflow
+    if (!hasMinRole(user.role, UserRole.MANAGER)) {
+      const request = await this.approvalsService.createRequest({
+        requestType: 'trigger_forecast',
+        requestedBy: user.userId,
+        entityType: 'forecast_job',
+        payload: { entityName: 'Run Forecast' },
+      });
+      res.status(HttpStatus.ACCEPTED);
+      return {
+        message: 'Approval request created. A manager will review your request.',
+        requestId: request.requestId,
+      };
+    }
+
+    // Manager+ executes directly
     const run = await this.jobsService.createRun({
       jobName: 'forecast-manual',
       jobType: JobType.FORECAST,
       triggerType: TriggerType.MANUAL,
       queueName: QueueName.FORECAST,
       status: 'pending',
-      userId,
+      userId: user.userId,
     });
 
     const job = await this.forecastQueue.add('forecast-manual', {
       productIds: dto.productIds,
       triggerType: TriggerType.MANUAL,
-      userId,
+      userId: user.userId,
       jobRunId: run.jobRunId,
     });
 
@@ -175,7 +197,7 @@ export class PricePredictionsController {
   }
 
   @Post('forecast/stop')
-  @Roles(...MANAGER_AND_ABOVE)
+  @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'stop_forecast', entityType: 'forecast_job' })
   async stopForecast() {
     const activeJobs = await this.forecastQueue.getJobs(['active'], 0, 20, true);

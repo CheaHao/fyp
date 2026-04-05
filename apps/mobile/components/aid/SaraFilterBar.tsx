@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Check, ChevronDown, RotateCcw, X } from 'lucide-react-native';
+import { Check, ChevronDown, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { formatPrice } from '@/lib/utils';
 import type { DietaryTag, RecommendationPriority, SaraBasketFilters, Category } from '@/types';
@@ -52,14 +52,11 @@ function SummaryChip({ label }: { label: string }) {
 function FilterRow({
   label,
   value,
-  helper,
   filled,
-  required = false,
   onPress,
 }: {
   label: string;
   value: string;
-  helper: string;
   filled: boolean;
   required?: boolean;
   onPress: () => void;
@@ -67,46 +64,26 @@ function FilterRow({
   return (
     <Pressable onPress={onPress}>
       <View
-        className={`mb-3 rounded-2xl border px-4 py-4 ${
+        className={`mb-2.5 rounded-2xl border px-4 py-3.5 ${
           filled
             ? 'border-primary-500/30 bg-primary-500/10'
             : 'border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-900'
         }`}
       >
-        <View className="flex-row items-start justify-between gap-3">
+        <View className="flex-row items-center justify-between">
           <View className="flex-1">
-            <View className="mb-1 flex-row items-center gap-2">
-              <Text className="text-[13px] font-bold uppercase tracking-[0.6px] text-primary-600 dark:text-primary-400">
-                {label}
-              </Text>
-              <View
-                className={`rounded-full px-2 py-1 ${
-                  required ? 'bg-amber-500/15' : 'bg-gray-100 dark:bg-slate-800'
-                }`}
-              >
-                <Text
-                  className={`text-[10px] font-semibold ${
-                    required
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : 'text-gray-500 dark:text-gray-400'
-                  }`}
-                >
-                  {required ? 'Required' : 'Optional'}
-                </Text>
-              </View>
-            </View>
+            <Text className="text-[11px] font-bold uppercase tracking-[0.6px] text-gray-400 dark:text-gray-500">
+              {label}
+            </Text>
             <Text
-              className={`text-[15px] font-semibold ${
-                filled ? 'text-gray-900 dark:text-gray-50' : 'text-gray-500 dark:text-gray-400'
+              className={`mt-1 text-[15px] font-semibold ${
+                filled ? 'text-gray-900 dark:text-gray-50' : 'text-gray-400 dark:text-gray-500'
               }`}
             >
               {value}
             </Text>
-            <Text className="mt-1 text-[12px] leading-[17px] text-gray-500 dark:text-gray-400">
-              {helper}
-            </Text>
           </View>
-          <View className="mt-1 items-center gap-2">
+          <View className="flex-row items-center gap-2">
             {filled ? <Check size={16} color="#2B8A3E" /> : null}
             <ChevronDown size={18} color="#6B7280" />
           </View>
@@ -344,67 +321,49 @@ export function SaraFilterBar({
   return (
     <>
       <View className="mt-4">
-        <View className="mb-4 rounded-2xl border border-primary-500/15 bg-primary-500/10 px-4 py-4">
-          <View>
-            <View>
-              <Text className="text-[14px] font-semibold text-gray-900 dark:text-gray-50">
-                Build your basket
-              </Text>
-              <Text className="mt-1 text-[12px] leading-[17px] text-gray-500 dark:text-gray-400">
-                Pick the 3 required filters, then refine with dietary and category preferences.
-              </Text>
-            </View>
+        <View className="mb-4 rounded-2xl border border-primary-500/15 bg-primary-500/10 px-4 py-3">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[13px] font-semibold text-gray-900 dark:text-gray-50">
+              {requiredCount}/3 filters set
+            </Text>
+            {requiredCount > 0 ? (
+              <Pressable onPress={handleReset}>
+                <Text className="text-[12px] font-semibold text-red-500">Reset</Text>
+              </Pressable>
+            ) : null}
           </View>
 
-          <View className="mt-4 flex-row">
+          <View className="mt-3 flex-row">
             {[0, 1, 2].map((step) => (
               <View
                 key={step}
-                className={`mr-2 h-2 flex-1 rounded-full ${
+                className={`mr-2 h-1.5 flex-1 rounded-full ${
                   step < requiredCount ? 'bg-primary-500' : 'bg-gray-200 dark:bg-slate-700'
                 }`}
               />
             ))}
           </View>
 
-          <Text className="mt-3 text-[12px] font-medium text-gray-600 dark:text-gray-300">
-            {requiredCount}/3 required filters ready
-          </Text>
-
-          <View className="mt-3 flex-row flex-wrap">
-            {filters.budget ? <SummaryChip label={formatPrice(filters.budget)} /> : null}
-            {filters.supermarketId ? <SummaryChip label={supermarketLabel} /> : null}
-            {filters.priority ? <SummaryChip label={priorityLabel} /> : null}
-            {(filters.dietaryTags?.length ?? 0) > 0 ? <SummaryChip label={dietaryLabel} /> : null}
-            {(filters.categoryIds?.length ?? 0) > 0 ? <SummaryChip label={categoryLabel} /> : null}
-          </View>
-
-          {requiredCount > 0 ? (
-            <Pressable onPress={handleReset}>
-              <View className="mt-4 flex-row items-center justify-between rounded-2xl border border-red-200 bg-white px-4 py-3 dark:border-red-500/30 dark:bg-slate-900">
-                <View className="flex-row items-center gap-3">
-                  <View className="h-9 w-9 items-center justify-center rounded-xl bg-red-50 dark:bg-red-500/10">
-                    <RotateCcw size={15} color="#EF4444" />
-                  </View>
-                  <View>
-                    <Text className="text-[13px] font-bold text-red-500">Clear all filters</Text>
-                    <Text className="mt-0.5 text-[11px] leading-[15px] text-gray-500 dark:text-gray-400">
-                      Start over and build a new basket setup
-                    </Text>
-                  </View>
-                </View>
-                <Text className="text-[12px] font-semibold uppercase tracking-[0.4px] text-red-500">
-                  Reset
-                </Text>
-              </View>
-            </Pressable>
+          {filters.budget ||
+          filters.supermarketId ||
+          filters.priority ||
+          (filters.dietaryTags?.length ?? 0) > 0 ||
+          (filters.categoryIds?.length ?? 0) > 0 ? (
+            <View className="mt-3 flex-row flex-wrap">
+              {filters.budget ? <SummaryChip label={formatPrice(filters.budget)} /> : null}
+              {filters.supermarketId ? <SummaryChip label={supermarketLabel} /> : null}
+              {filters.priority ? <SummaryChip label={priorityLabel} /> : null}
+              {(filters.dietaryTags?.length ?? 0) > 0 ? <SummaryChip label={dietaryLabel} /> : null}
+              {(filters.categoryIds?.length ?? 0) > 0 ? (
+                <SummaryChip label={categoryLabel} />
+              ) : null}
+            </View>
           ) : null}
         </View>
 
         <FilterRow
           label="Budget"
-          value={filters.budget ? formatPrice(filters.budget) : 'Choose a basket budget'}
-          helper="Tap to choose a preset or enter a custom amount."
+          value={filters.budget ? formatPrice(filters.budget) : 'Set budget'}
           filled={filters.budget != null && filters.budget > 0}
           required
           onPress={openBudgetSheet}
@@ -413,7 +372,6 @@ export function SaraFilterBar({
         <FilterRow
           label="Supermarket"
           value={supermarketLabel}
-          helper="Limit the basket to one store or compare across all eligible supermarkets."
           filled={!!filters.supermarketId}
           required
           onPress={() => setShowSupermarketSheet(true)}
@@ -422,7 +380,6 @@ export function SaraFilterBar({
         <FilterRow
           label="Priority"
           value={priorityLabel}
-          helper="Tell us whether price, value, or your usual habits matter most."
           filled={!!filters.priority}
           required
           onPress={() => setShowPrioritySheet(true)}
@@ -431,7 +388,6 @@ export function SaraFilterBar({
         <FilterRow
           label="Dietary"
           value={dietaryLabel}
-          helper="Optional. Leave this open to include every eligible product."
           filled={(filters.dietaryTags?.length ?? 0) > 0}
           onPress={() => setShowDietarySheet(true)}
         />
@@ -439,7 +395,6 @@ export function SaraFilterBar({
         <FilterRow
           label="Categories"
           value={categoryLabel}
-          helper="Optional. Narrow the basket to a few category groups."
           filled={(filters.categoryIds?.length ?? 0) > 0}
           onPress={() => setShowCategorySheet(true)}
         />
@@ -471,8 +426,8 @@ export function SaraFilterBar({
         onClose={() => setShowBudgetSheet(false)}
       >
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18 }}>
-          <Text className="text-[13px] leading-[18px] text-gray-500 dark:text-gray-400">
-            Quick picks for common SARA basket sizes.
+          <Text className="text-[13px] text-gray-500 dark:text-gray-400">
+            Pick a preset or enter a custom amount.
           </Text>
           <View className="mt-4 flex-row flex-wrap">
             {BUDGET_PRESETS.map((amount) => (
@@ -488,9 +443,6 @@ export function SaraFilterBar({
           <View className="mt-5 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4 dark:border-slate-700 dark:bg-slate-900">
             <Text className="text-[13px] font-semibold text-gray-800 dark:text-gray-200">
               Custom amount
-            </Text>
-            <Text className="mt-1 text-[12px] leading-[17px] text-gray-500 dark:text-gray-400">
-              Enter any amount above RM1.
             </Text>
             <TextInput
               className="mt-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-[14px] text-gray-900 dark:border-slate-700 dark:bg-slate-950 dark:text-gray-100"

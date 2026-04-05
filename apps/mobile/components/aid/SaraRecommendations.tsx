@@ -124,23 +124,12 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
   return (
     <View className="mt-4">
       <Card elevated style={{ backgroundColor: theme.colors.surface }}>
-        <View className="flex-row items-start justify-between gap-4">
-          <View className="flex-1">
-            <View className="self-start rounded-full bg-primary-500/10 px-3 py-1.5">
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.4px] text-primary-600 dark:text-primary-400">
-                Basket Planner
-              </Text>
-            </View>
-            <Text className="mt-3 text-lg font-semibold text-gray-900 dark:text-gray-50">
-              Smart Basket Builder
-            </Text>
-            <Text className="mt-2 text-[13px] leading-[18px] text-gray-500 dark:text-gray-400">
-              Choose your budget, supermarket, and priority first. Add dietary or category filters
-              if you want a more tailored basket.
-            </Text>
-          </View>
-          <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary-500/10">
-            <ShoppingBag size={20} color={theme.colors.primary} />
+        <View className="flex-row items-center justify-between">
+          <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">
+            Basket Builder
+          </Text>
+          <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-500/10">
+            <ShoppingBag size={18} color={theme.colors.primary} />
           </View>
         </View>
 
@@ -156,7 +145,7 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
           <View className="items-center justify-center py-10">
             <ActivityIndicator size="large" color={theme.colors.primary} />
             <Text className="mt-3 text-[13px] text-gray-400 dark:text-gray-500">
-              Finding the best products for your budget...
+              Building your basket…
             </Text>
           </View>
         ) : isError ? (
@@ -181,7 +170,7 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
             <EmptyState
               icon={<ShoppingBag size={32} color={theme.colors.textTertiary} />}
               title="No products found"
-              description="No SARA-eligible products match these filters right now. Try widening your supermarket or category selection."
+              description="Try widening your filters."
             />
           ) : (
             <View className="mt-4">
@@ -204,9 +193,9 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
             </View>
           )
         ) : (
-          <View className="mt-4 rounded-2xl border border-dashed border-gray-200 px-5 py-6 dark:border-slate-700">
-            <Text className="text-center text-[13px] leading-[18px] text-gray-500 dark:text-gray-400">
-              Your recommended basket will appear here after you run the builder.
+          <View className="mt-4 rounded-2xl border border-dashed border-gray-200 px-5 py-5 dark:border-slate-700">
+            <Text className="text-center text-[13px] text-gray-400 dark:text-gray-500">
+              Results will appear here.
             </Text>
           </View>
         )}

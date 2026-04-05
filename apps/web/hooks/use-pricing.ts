@@ -186,7 +186,7 @@ export function useTriggerForecast() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (productId?: string) =>
-      apiClient.post<{ message: string; jobId: string }>(
+      apiClient.post<{ message: string; jobId?: string; requestId?: string }>(
         '/price-predictions/forecast/trigger',
         productId ? { productId } : {},
       ),
@@ -194,6 +194,7 @@ export function useTriggerForecast() {
       qc.invalidateQueries({ queryKey: predictionKeys.all });
       qc.invalidateQueries({ queryKey: ['jobs'] });
       qc.invalidateQueries({ queryKey: ['queues'] });
+      qc.invalidateQueries({ queryKey: ['approvals'] });
     },
   });
 }

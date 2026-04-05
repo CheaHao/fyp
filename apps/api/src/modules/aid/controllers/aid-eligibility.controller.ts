@@ -7,12 +7,15 @@ import {
   Param,
   Body,
   Query,
+  Res,
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { Response } from 'express';
+import { UserRole } from '@valuetrack/shared-types';
 import {
   AidEligibilityService,
   SaraEligibilitySyncService,
@@ -32,7 +35,8 @@ import { Roles } from '@common/decorators/roles.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Audited } from '@common/decorators/audited.decorator';
 import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
-import { STAFF_AND_ABOVE, MANAGER_AND_ABOVE } from '@common/constants/permissions';
+import { STAFF_AND_ABOVE, MANAGER_AND_ABOVE, hasMinRole } from '@common/constants/permissions';
+import { ApprovalsService } from '@modules/approvals/services';
 
 // ─── AID ELIGIBILITY CONTROLLER ──────────────────────────────────────────────
 //
@@ -59,6 +63,7 @@ export class AidEligibilityController {
     private readonly eligibilityService: AidEligibilityService,
     private readonly saraSyncService: SaraEligibilitySyncService,
     private readonly saraRecommendationService: SaraRecommendationService,
+    private readonly approvalsService: ApprovalsService,
   ) {}
 
   // ─── Product Eligibility ──────────────────────────────────────────────────
@@ -73,7 +78,23 @@ export class AidEligibilityController {
   async createProductEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
     @Body() dto: CreateAidProductEligibilityDto,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
   ) {
+    if (!hasMinRole(user.role, UserRole.MANAGER)) {
+      const request = await this.approvalsService.createRequest({
+        requestType: 'create_product_eligibility',
+        requestedBy: user.userId,
+        entityType: 'aid_product_eligibility',
+        entityId: programId,
+        payload: { ...dto, programId, entityName: `Add Product Eligibility` },
+      });
+      res.status(HttpStatus.ACCEPTED);
+      return {
+        message: 'Approval request created. A manager will review your request.',
+        requestId: request.requestId,
+      };
+    }
     return this.eligibilityService.createProductEligibility(programId, dto);
   }
 
@@ -98,7 +119,23 @@ export class AidEligibilityController {
     @Param('programId', ParseUUIDPipe) programId: string,
     @Param('eligibilityId', ParseUUIDPipe) eligibilityId: string,
     @Body() dto: UpdateAidProductEligibilityDto,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
   ) {
+    if (!hasMinRole(user.role, UserRole.MANAGER)) {
+      const request = await this.approvalsService.createRequest({
+        requestType: 'update_product_eligibility',
+        requestedBy: user.userId,
+        entityType: 'aid_product_eligibility',
+        entityId: eligibilityId,
+        payload: { ...dto, programId, eligibilityId, entityName: `Update Product Eligibility` },
+      });
+      res.status(HttpStatus.ACCEPTED);
+      return {
+        message: 'Approval request created. A manager will review your request.',
+        requestId: request.requestId,
+      };
+    }
     return this.eligibilityService.updateProductEligibility(programId, eligibilityId, dto);
   }
 
@@ -113,7 +150,23 @@ export class AidEligibilityController {
   async deleteProductEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
     @Param('eligibilityId', ParseUUIDPipe) eligibilityId: string,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
   ) {
+    if (!hasMinRole(user.role, UserRole.MANAGER)) {
+      const request = await this.approvalsService.createRequest({
+        requestType: 'delete_product_eligibility',
+        requestedBy: user.userId,
+        entityType: 'aid_product_eligibility',
+        entityId: eligibilityId,
+        payload: { programId, eligibilityId, entityName: `Delete Product Eligibility` },
+      });
+      res.status(HttpStatus.ACCEPTED);
+      return {
+        message: 'Approval request created. A manager will review your request.',
+        requestId: request.requestId,
+      };
+    }
     await this.eligibilityService.deleteProductEligibility(programId, eligibilityId);
   }
 
@@ -129,7 +182,23 @@ export class AidEligibilityController {
   async createSupermarketEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
     @Body() dto: CreateAidSupermarketEligibilityDto,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
   ) {
+    if (!hasMinRole(user.role, UserRole.MANAGER)) {
+      const request = await this.approvalsService.createRequest({
+        requestType: 'create_supermarket_eligibility',
+        requestedBy: user.userId,
+        entityType: 'aid_supermarket_eligibility',
+        entityId: programId,
+        payload: { ...dto, programId, entityName: `Add Supermarket Eligibility` },
+      });
+      res.status(HttpStatus.ACCEPTED);
+      return {
+        message: 'Approval request created. A manager will review your request.',
+        requestId: request.requestId,
+      };
+    }
     return this.eligibilityService.createSupermarketEligibility(programId, dto);
   }
 
@@ -154,7 +223,23 @@ export class AidEligibilityController {
     @Param('programId', ParseUUIDPipe) programId: string,
     @Param('eligibilityId', ParseUUIDPipe) eligibilityId: string,
     @Body() dto: UpdateAidSupermarketEligibilityDto,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
   ) {
+    if (!hasMinRole(user.role, UserRole.MANAGER)) {
+      const request = await this.approvalsService.createRequest({
+        requestType: 'update_supermarket_eligibility',
+        requestedBy: user.userId,
+        entityType: 'aid_supermarket_eligibility',
+        entityId: eligibilityId,
+        payload: { ...dto, programId, eligibilityId, entityName: `Update Supermarket Eligibility` },
+      });
+      res.status(HttpStatus.ACCEPTED);
+      return {
+        message: 'Approval request created. A manager will review your request.',
+        requestId: request.requestId,
+      };
+    }
     return this.eligibilityService.updateSupermarketEligibility(programId, eligibilityId, dto);
   }
 
@@ -169,7 +254,23 @@ export class AidEligibilityController {
   async deleteSupermarketEligibility(
     @Param('programId', ParseUUIDPipe) programId: string,
     @Param('eligibilityId', ParseUUIDPipe) eligibilityId: string,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
   ) {
+    if (!hasMinRole(user.role, UserRole.MANAGER)) {
+      const request = await this.approvalsService.createRequest({
+        requestType: 'delete_supermarket_eligibility',
+        requestedBy: user.userId,
+        entityType: 'aid_supermarket_eligibility',
+        entityId: eligibilityId,
+        payload: { programId, eligibilityId, entityName: `Delete Supermarket Eligibility` },
+      });
+      res.status(HttpStatus.ACCEPTED);
+      return {
+        message: 'Approval request created. A manager will review your request.',
+        requestId: request.requestId,
+      };
+    }
     await this.eligibilityService.deleteSupermarketEligibility(programId, eligibilityId);
   }
 

@@ -6,6 +6,7 @@ import { JobsModule } from '@modules/jobs/jobs.module';
 import { RetailersModule } from '@modules/retailers/retailers.module';
 import { ProductsModule } from '@modules/products/products.module';
 import { PricingModule } from '@modules/pricing/pricing.module';
+import { ApprovalsModule } from '@modules/approvals/approvals.module';
 import { IngestionController, DiscoveredProductsController } from './controllers';
 import { IRetailerAdapter } from './interfaces';
 import {
@@ -55,6 +56,7 @@ import {
     RetailersModule,
     ProductsModule,
     PricingModule,
+    ApprovalsModule,
   ],
   controllers: [IngestionController, DiscoveredProductsController],
   providers: [

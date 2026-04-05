@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ProductsModule } from '@modules/products/products.module';
 import { RetailersModule } from '@modules/retailers/retailers.module';
+import { ApprovalsModule } from '@modules/approvals/approvals.module';
 import { AidProgramsController, AidEligibilityController } from './controllers';
 import {
   AidProgramsService,
@@ -30,7 +31,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Module({
-  imports: [ProductsModule, RetailersModule],
+  imports: [ProductsModule, RetailersModule, ApprovalsModule],
   controllers: [AidProgramsController, AidEligibilityController],
   providers: [
     AidProgramsService,

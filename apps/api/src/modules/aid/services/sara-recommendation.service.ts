@@ -472,7 +472,7 @@ export class SaraRecommendationService {
 
     const dietaryFilter =
       dietaryTags.length > 0
-        ? `AND (p.dietary_tags @> ARRAY[${dietaryTags.map((t) => `'${t}'`).join(',')}]::text[] OR p.dietary_tags = '{}'::text[])`
+        ? `AND p.dietary_tags @> ARRAY[${dietaryTags.map((t) => `'${t}'`).join(',')}]::text[]`
         : '';
 
     const supermarketFilter =
@@ -636,7 +636,7 @@ export class SaraRecommendationService {
     if (!affinity || affinity.purchaseCount === 0) {
       if (buyerCount && buyerCount > 0) {
         reasons.push(
-          `Bought by ${buyerCount.toLocaleString()} SARA user${buyerCount !== 1 ? 's' : ''} this month`,
+          `Bought by ${buyerCount.toLocaleString()}user${buyerCount !== 1 ? 's' : ''} this month`,
         );
       }
     }

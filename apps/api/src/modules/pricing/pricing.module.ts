@@ -4,6 +4,7 @@ import { QueueName } from '@valuetrack/shared-types';
 import { JobsModule } from '@modules/jobs/jobs.module';
 import { RetailersModule } from '@modules/retailers/retailers.module';
 import { ProductsModule } from '@modules/products/products.module';
+import { ApprovalsModule } from '@modules/approvals/approvals.module';
 import {
   CurrentPricesController,
   PriceHistoriesController,
@@ -21,6 +22,7 @@ import {
     JobsModule,
     RetailersModule,
     ProductsModule,
+    ApprovalsModule,
     BullModule.registerQueue({ name: QueueName.FORECAST }),
   ],
   controllers: [CurrentPricesController, PriceHistoriesController, PricePredictionsController],

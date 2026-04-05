@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
   Loader2,
   MapPin,
   Minus,
@@ -43,6 +44,8 @@ function CartItemCard({
   item,
   product,
   isBusy,
+  isSelected,
+  onToggleSelect,
   onIncrease,
   onDecrease,
   onRemove,
@@ -50,6 +53,8 @@ function CartItemCard({
   item: CartItem;
   product: Product | undefined;
   isBusy: boolean;
+  isSelected: boolean;
+  onToggleSelect: (item: CartItem) => void;
   onIncrease: (item: CartItem) => void;
   onDecrease: (item: CartItem) => void;
   onRemove: (item: CartItem) => void;
@@ -58,9 +63,19 @@ function CartItemCard({
   const productName = product?.name ?? 'Loading product...';
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_20px_rgba(15,23,42,0.05)]">
+    <article
+      className={`rounded-2xl border p-4 shadow-[0_8px_20px_rgba(15,23,42,0.05)] ${isSelected ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-white'}`}
+    >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => onToggleSelect(item)}
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white'}`}
+            aria-label={`${isSelected ? 'Deselect' : 'Select'} ${productName}`}
+          >
+            {isSelected && <Check className="size-3.5" />}
+          </button>
           <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100">
             {imageUrl ? (
               <img src={imageUrl} alt={productName} className="h-full w-full object-cover" />
@@ -205,6 +220,7 @@ export default function CartsPage() {
   const [availabilityChecked, setAvailabilityChecked] = useState(false);
   const [availabilityRadiusKm, setAvailabilityRadiusKm] = useState(15);
   const [unavailableItems, setUnavailableItems] = useState<UnavailableItem[]>([]);
+  const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
 
   const items = useMemo(() => cartDetail?.items ?? [], [cartDetail?.items]);
   const totalItems = items.reduce((sum, item) => sum + Math.max(item.quantity, 0), 0);
@@ -233,8 +249,14 @@ export default function CartsPage() {
 
   const isMutating = updateCartItem.isPending || removeCartItem.isPending;
   const hasUnavailableItems = availabilityChecked && unavailableItems.length > 0;
+  const selectedCount = selectedItems.size;
   const compareDisabled =
-    !cartId || items.length === 0 || checkingAvailability || hasUnavailableItems || locationDenied;
+    !cartId ||
+    items.length === 0 ||
+    selectedCount === 0 ||
+    checkingAvailability ||
+    hasUnavailableItems ||
+    locationDenied;
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -336,6 +358,11 @@ export default function CartsPage() {
     try {
       await removeCartItem.mutateAsync({ cartId, itemId: item.cartItemId });
       setUnavailableItems((prev) => prev.filter((u) => u.cartItemId !== item.cartItemId));
+      setSelectedItems((prev) => {
+        const next = new Set(prev);
+        next.delete(item.cartItemId);
+        return next;
+      });
       toast.success('Item removed from cart');
       void refetchCart();
     } catch (err) {
@@ -369,9 +396,28 @@ export default function CartsPage() {
     }
   }
 
+  function handleToggleSelect(item: CartItem) {
+    setSelectedItems((prev) => {
+      const next = new Set(prev);
+      if (next.has(item.cartItemId)) next.delete(item.cartItemId);
+      else next.add(item.cartItemId);
+      return next;
+    });
+  }
+
+  function handleSelectAll() {
+    if (selectedItems.size === availableItems.length) {
+      setSelectedItems(new Set());
+    } else {
+      setSelectedItems(new Set(availableItems.map((item) => item.cartItemId)));
+    }
+  }
+
   function handleCompareClick() {
-    if (!cartId) return;
-    router.push(`/carts/compare/${cartId}`);
+    if (!cartId || selectedCount === 0) return;
+    const params = new URLSearchParams();
+    params.set('items', Array.from(selectedItems).join(','));
+    router.push(`/carts/compare/${cartId}?${params.toString()}`);
   }
 
   if (cartMetaLoading || (cartId && cartDetailLoading)) return <CartPageSkeleton />;
@@ -435,15 +481,26 @@ export default function CartsPage() {
         ) : (
           <>
             <section className="mt-5 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-600">
-                {availableItems.length} available item{availableItems.length === 1 ? '' : 's'}
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-600">
+                  {availableItems.length} available item{availableItems.length === 1 ? '' : 's'}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleSelectAll}
+                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+                >
+                  {selectedItems.size === availableItems.length ? 'Deselect All' : 'Select All'}
+                </button>
+              </div>
               {availableItems.map((item) => (
                 <CartItemCard
                   key={item.cartItemId}
                   item={item}
                   product={productMap.get(item.productId)}
                   isBusy={isMutating}
+                  isSelected={selectedItems.has(item.cartItemId)}
+                  onToggleSelect={handleToggleSelect}
                   onIncrease={handleIncrease}
                   onDecrease={handleDecrease}
                   onRemove={handleRemove}
@@ -527,7 +584,7 @@ export default function CartsPage() {
             disabled={compareDisabled}
             className="h-12 w-full rounded-xl bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800 disabled:bg-emerald-700/65"
           >
-            Compare Prices
+            {selectedCount > 0 ? `Compare Selected (${selectedCount})` : 'Select Items to Compare'}
           </Button>
         </div>
       </div>

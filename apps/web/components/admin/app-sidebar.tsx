@@ -91,17 +91,17 @@ const navSections: NavSection[] = [
   },
   {
     label: 'Operations',
-    minRole: UserRole.MANAGER,
+    minRole: UserRole.STAFF,
     items: [{ title: 'Ingestion', href: '/admin/ingestion', icon: Bot }],
   },
   {
     label: 'Programs',
-    minRole: UserRole.MANAGER,
+    minRole: UserRole.STAFF,
     items: [{ title: 'Aid Programs', href: '/admin/aid-programs', icon: Heart }],
   },
   {
     label: 'Workflow',
-    minRole: UserRole.MANAGER,
+    minRole: UserRole.STAFF,
     items: [{ title: 'Approvals', href: '/admin/approvals', icon: ShieldCheck }],
   },
   {

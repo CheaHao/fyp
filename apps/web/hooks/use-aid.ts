@@ -72,6 +72,8 @@ export function useDeleteAidProgram() {
 
 // ── Product Eligibility ──
 
+type EligibilityResult<T> = T | { message: string; requestId: string };
+
 export function useAidProductEligibility(programId: string) {
   return useQuery({
     queryKey: keys.products(programId),
@@ -90,11 +92,14 @@ export function useCreateAidProductEligibility(programId: string) {
       effectiveTo?: string;
       source?: string;
     }) =>
-      apiClient.post<ApiResponse<AidProductEligibility>>(
+      apiClient.post<EligibilityResult<ApiResponse<AidProductEligibility>>>(
         `/aid/programs/${programId}/products`,
         data,
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.products(programId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.products(programId) });
+      qc.invalidateQueries({ queryKey: ['approvals'] });
+    },
   });
 }
 
@@ -108,11 +113,14 @@ export function useUpdateAidProductEligibility(programId: string) {
       eligibilityId: string;
       data: { eligible?: boolean; effectiveFrom?: string; effectiveTo?: string; source?: string };
     }) =>
-      apiClient.patch<ApiResponse<AidProductEligibility>>(
+      apiClient.patch<EligibilityResult<ApiResponse<AidProductEligibility>>>(
         `/aid/programs/${programId}/products/${eligibilityId}`,
         data,
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.products(programId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.products(programId) });
+      qc.invalidateQueries({ queryKey: ['approvals'] });
+    },
   });
 }
 
@@ -120,8 +128,13 @@ export function useDeleteAidProductEligibility(programId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (eligibilityId: string) =>
-      apiClient.delete(`/aid/programs/${programId}/products/${eligibilityId}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.products(programId) }),
+      apiClient.delete<EligibilityResult<void>>(
+        `/aid/programs/${programId}/products/${eligibilityId}`,
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.products(programId) });
+      qc.invalidateQueries({ queryKey: ['approvals'] });
+    },
   });
 }
 
@@ -151,11 +164,14 @@ export function useCreateAidSupermarketEligibility(programId: string) {
       effectiveTo?: string;
       source?: string;
     }) =>
-      apiClient.post<ApiResponse<AidSupermarketEligibility>>(
+      apiClient.post<EligibilityResult<ApiResponse<AidSupermarketEligibility>>>(
         `/aid/programs/${programId}/supermarkets`,
         data,
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.supermarkets(programId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.supermarkets(programId) });
+      qc.invalidateQueries({ queryKey: ['approvals'] });
+    },
   });
 }
 
@@ -169,11 +185,14 @@ export function useUpdateAidSupermarketEligibility(programId: string) {
       eligibilityId: string;
       data: { eligible?: boolean; effectiveFrom?: string; effectiveTo?: string; source?: string };
     }) =>
-      apiClient.patch<ApiResponse<AidSupermarketEligibility>>(
+      apiClient.patch<EligibilityResult<ApiResponse<AidSupermarketEligibility>>>(
         `/aid/programs/${programId}/supermarkets/${eligibilityId}`,
         data,
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.supermarkets(programId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.supermarkets(programId) });
+      qc.invalidateQueries({ queryKey: ['approvals'] });
+    },
   });
 }
 
@@ -181,8 +200,13 @@ export function useDeleteAidSupermarketEligibility(programId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (eligibilityId: string) =>
-      apiClient.delete(`/aid/programs/${programId}/supermarkets/${eligibilityId}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.supermarkets(programId) }),
+      apiClient.delete<EligibilityResult<void>>(
+        `/aid/programs/${programId}/supermarkets/${eligibilityId}`,
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.supermarkets(programId) });
+      qc.invalidateQueries({ queryKey: ['approvals'] });
+    },
   });
 }
 

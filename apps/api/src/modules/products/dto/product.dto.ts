@@ -1,4 +1,15 @@
-import { IsNotEmpty, IsOptional, IsString, IsUUID, IsBoolean, MaxLength } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  IsBoolean,
+  IsArray,
+  IsEnum,
+  MaxLength,
+} from 'class-validator';
+import { Transform } from 'class-transformer';
+import { DietaryTag } from '@valuetrack/shared-types';
 
 /**
  * Product DTOs for the canonical products table.
@@ -70,6 +81,12 @@ export class CreateProductDto {
   @IsString()
   @IsOptional()
   imageUrl?: string;
+
+  @IsArray()
+  @IsEnum(DietaryTag, { each: true })
+  @Transform(({ value }) => value ?? [])
+  @IsOptional()
+  dietaryTags?: DietaryTag[];
 }
 
 export class UpdateProductDto {
@@ -119,6 +136,12 @@ export class UpdateProductDto {
   @IsOptional()
   @MaxLength(50)
   barcode?: string;
+
+  @IsArray()
+  @IsEnum(DietaryTag, { each: true })
+  @Transform(({ value }) => value ?? [])
+  @IsOptional()
+  dietaryTags?: DietaryTag[];
 }
 
 export class ProductResponseDto {
@@ -131,6 +154,7 @@ export class ProductResponseDto {
   /** Barcode propagated from product_listings; null if never scraped from a retailer with barcodes. */
   barcode!: string | null;
   imageUrl!: string | null;
+  dietaryTags!: string[];
   isActive!: boolean;
   createdAt!: Date;
   updatedAt!: Date;

@@ -80,6 +80,7 @@ export class ProductsService {
       brand: dto.brand ?? null,
       unitLabel: dto.unitLabel ?? null,
       unitSize: dto.unitSize ?? null,
+      dietaryTags: dto.dietaryTags ?? [],
     });
 
     return this.toResponseDto(product);
@@ -156,6 +157,7 @@ export class ProductsService {
     if (dto.unitSize !== undefined) updateData.unitSize = dto.unitSize;
     if (dto.isActive !== undefined) updateData.isActive = dto.isActive;
     if (dto.barcode !== undefined) updateData.barcode = dto.barcode;
+    if (dto.dietaryTags !== undefined) updateData.dietaryTags = dto.dietaryTags;
 
     if (Object.keys(updateData).length === 0) {
       return this.toResponseDto(existing);
@@ -193,6 +195,7 @@ export class ProductsService {
       unitSize: product.unitSize,
       barcode: product.barcode,
       imageUrl: product.imageUrl,
+      dietaryTags: product.dietaryTags ?? [],
       isActive: product.isActive,
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,

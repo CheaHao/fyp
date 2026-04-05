@@ -2,9 +2,20 @@
 
 import { use, useState, useMemo } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Plus, Trash2, RefreshCw, Package, Store, Pencil, Search } from 'lucide-react';
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  RefreshCw,
+  Package,
+  Store,
+  Pencil,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { UserRole } from '@valuetrack/shared-types';
 
 import { PageHeader } from '@/components/admin/page-header';
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
@@ -47,9 +58,13 @@ import {
 import { useProducts } from '@/hooks/use-products';
 import { useSupermarkets } from '@/hooks/use-retailers';
 import { useCategories } from '@/hooks/use-categories';
+import { useAuth } from '@/components/providers/auth-provider';
 
 export default function AidProgramDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+
+  const { hasMinRole: checkRole } = useAuth();
+  const isManager = checkRole(UserRole.MANAGER);
 
   const { data: programRes, isLoading } = useAidProgram(id);
   const program = programRes;
@@ -187,12 +202,25 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
       effectiveFrom: editTarget.effectiveFrom || undefined,
       effectiveTo: editTarget.effectiveTo || undefined,
     };
+    let result: unknown;
     if (editTarget.type === 'product') {
-      await updateProductElig.mutateAsync({ eligibilityId: editTarget.eligibilityId, data });
+      result = await updateProductElig.mutateAsync({
+        eligibilityId: editTarget.eligibilityId,
+        data,
+      });
     } else {
-      await updateSupermarketElig.mutateAsync({ eligibilityId: editTarget.eligibilityId, data });
+      result = await updateSupermarketElig.mutateAsync({
+        eligibilityId: editTarget.eligibilityId,
+        data,
+      });
     }
-    toast.success('Eligibility updated');
+    if (result && typeof result === 'object' && 'requestId' in result) {
+      toast.success('Approval request submitted for review', {
+        icon: <ShieldCheck className="size-4" />,
+      });
+    } else {
+      toast.success('Eligibility updated');
+    }
     setEditOpen(false);
     setEditTarget(null);
   }
@@ -217,25 +245,37 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
 
   async function handleAddProduct() {
     if (!selectedProductId) return;
-    await createProductElig.mutateAsync({
+    const result = await createProductElig.mutateAsync({
       productId: selectedProductId,
       eligible: addEligible,
       effectiveFrom: addEffectiveFrom || undefined,
       effectiveTo: addEffectiveTo || undefined,
     });
-    toast.success('Product eligibility added');
+    if (result && typeof result === 'object' && 'requestId' in result) {
+      toast.success('Approval request submitted for review', {
+        icon: <ShieldCheck className="size-4" />,
+      });
+    } else {
+      toast.success('Product eligibility added');
+    }
     setAddProductOpen(false);
   }
 
   async function handleAddSupermarket() {
     if (!selectedSupermarketId) return;
-    await createSupermarketElig.mutateAsync({
+    const result = await createSupermarketElig.mutateAsync({
       supermarketId: selectedSupermarketId,
       eligible: addEligible,
       effectiveFrom: addEffectiveFrom || undefined,
       effectiveTo: addEffectiveTo || undefined,
     });
-    toast.success('Supermarket eligibility added');
+    if (result && typeof result === 'object' && 'requestId' in result) {
+      toast.success('Approval request submitted for review', {
+        icon: <ShieldCheck className="size-4" />,
+      });
+    } else {
+      toast.success('Supermarket eligibility added');
+    }
     setAddSupermarketOpen(false);
   }
 
@@ -398,7 +438,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
               className="ml-auto shrink-0"
             >
               <Plus className="mr-2 size-4" />
-              Add Product
+              {isManager ? 'Add Product' : 'Request Add Product'}
             </Button>
           </div>
 
@@ -448,10 +488,20 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                               <Trash2 className="size-4" />
                             </Button>
                           }
-                          description="Remove this product eligibility?"
+                          description={
+                            isManager
+                              ? 'Remove this product eligibility?'
+                              : 'Request removal of this product eligibility?'
+                          }
                           onConfirm={() =>
                             deleteProductElig.mutate(pe.aidProductEligibilityId, {
-                              onSuccess: () => toast.success('Removed'),
+                              onSuccess: (result) => {
+                                if (result && typeof result === 'object' && 'requestId' in result) {
+                                  toast.success('Approval request submitted for review');
+                                } else {
+                                  toast.success('Removed');
+                                }
+                              },
                             })
                           }
                         />
@@ -475,7 +525,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
           <div className="flex justify-end">
             <Button variant="outline" size="sm" onClick={openAddSupermarket}>
               <Plus className="mr-2 size-4" />
-              Add Supermarket
+              {isManager ? 'Add Supermarket' : 'Request Add Supermarket'}
             </Button>
           </div>
           {supermarketEligList.length > 0 ? (
@@ -524,10 +574,20 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                               <Trash2 className="size-4" />
                             </Button>
                           }
-                          description="Remove this supermarket eligibility?"
+                          description={
+                            isManager
+                              ? 'Remove this supermarket eligibility?'
+                              : 'Request removal of this supermarket eligibility?'
+                          }
                           onConfirm={() =>
                             deleteSupermarketElig.mutate(se.aidSupermarketEligibilityId, {
-                              onSuccess: () => toast.success('Removed'),
+                              onSuccess: (result) => {
+                                if (result && typeof result === 'object' && 'requestId' in result) {
+                                  toast.success('Approval request submitted for review');
+                                } else {
+                                  toast.success('Removed');
+                                }
+                              },
                             })
                           }
                         />
@@ -562,9 +622,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="all">
-                      {addCategoryFilter
-                        ? (categoryMap.get(addCategoryFilter) ?? 'all')
-                        : 'all'}
+                      {addCategoryFilter ? (categoryMap.get(addCategoryFilter) ?? 'all') : 'all'}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -670,7 +728,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                 onClick={handleAddProduct}
                 disabled={!selectedProductId || createProductElig.isPending}
               >
-                Add
+                {isManager ? 'Add' : 'Request'}
               </Button>
             </div>
           </div>
@@ -749,7 +807,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                 onClick={handleAddSupermarket}
                 disabled={!selectedSupermarketId || createSupermarketElig.isPending}
               >
-                Add
+                {isManager ? 'Add' : 'Request'}
               </Button>
             </div>
           </div>
@@ -803,7 +861,7 @@ export default function AidProgramDetailPage({ params }: { params: Promise<{ id:
                   onClick={handleEditSave}
                   disabled={updateProductElig.isPending || updateSupermarketElig.isPending}
                 >
-                  Save
+                  {isManager ? 'Save' : 'Request'}
                 </Button>
               </div>
             </div>

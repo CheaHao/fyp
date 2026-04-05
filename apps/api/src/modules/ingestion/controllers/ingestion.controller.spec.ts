@@ -2,8 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { QueueName } from '@valuetrack/shared-types';
 import { NotFoundException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { IngestionController } from './ingestion.controller';
 import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { ApprovalsService } from '@modules/approvals/services';
+import { AuditService } from '@modules/audit/services';
 import { IngestionService, ProductSeedingService } from '../services';
 
 describe('IngestionController', () => {
@@ -11,16 +14,19 @@ describe('IngestionController', () => {
   let ingestionService: jest.Mocked<IngestionService>;
   let jobsService: jest.Mocked<JobsService>;
   let stopRequestsService: jest.Mocked<JobStopRequestsService>;
+  let approvalsService: jest.Mocked<ApprovalsService>;
   let mockQueue: {
     add: jest.Mock;
     getJobs: jest.Mock;
   };
+  let mockRes: { status: jest.Mock };
 
   beforeEach(async () => {
     mockQueue = {
       add: jest.fn().mockResolvedValue({ id: 'job-123' }),
       getJobs: jest.fn(),
     };
+    mockRes = { status: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [IngestionController],
@@ -52,9 +58,20 @@ describe('IngestionController', () => {
           },
         },
         {
+          provide: ApprovalsService,
+          useValue: {
+            createRequest: jest.fn().mockResolvedValue({ requestId: 'req-1' }),
+          },
+        },
+        {
           provide: getQueueToken(QueueName.INGESTION),
           useValue: mockQueue,
         },
+        {
+          provide: AuditService,
+          useValue: { log: jest.fn() },
+        },
+        Reflector,
       ],
     }).compile();
 
@@ -62,6 +79,7 @@ describe('IngestionController', () => {
     ingestionService = module.get(IngestionService);
     jobsService = module.get(JobsService);
     stopRequestsService = module.get(JobStopRequestsService);
+    approvalsService = module.get(ApprovalsService);
   });
 
   it('should be defined', () => {
@@ -69,12 +87,13 @@ describe('IngestionController', () => {
   });
 
   describe('triggerIngestion', () => {
-    it('should queue an ingestion job for a specific supermarket', async () => {
+    it('should queue an ingestion job for a specific supermarket (manager)', async () => {
       const result = await controller.triggerIngestion(
         {
           supermarketId: 'sm-1',
         },
-        'user-1',
+        { userId: 'user-1', role: 'manager' },
+        mockRes as any,
       );
 
       expect(jobsService.createRun).toHaveBeenCalled();
@@ -93,8 +112,12 @@ describe('IngestionController', () => {
       });
     });
 
-    it('should queue an ingestion job for all supermarkets when none specified', async () => {
-      const result = await controller.triggerIngestion({}, 'user-1');
+    it('should queue an ingestion job for all supermarkets when none specified (manager)', async () => {
+      const result = await controller.triggerIngestion(
+        {},
+        { userId: 'user-1', role: 'manager' },
+        mockRes as any,
+      );
 
       expect(jobsService.createRun).toHaveBeenCalled();
       expect(mockQueue.add).toHaveBeenCalledWith(
@@ -109,6 +132,26 @@ describe('IngestionController', () => {
         jobId: 'job-123',
         jobRunId: 'run-1',
         supermarketId: 'all',
+      });
+    });
+
+    it('should create approval request for staff', async () => {
+      const result = await controller.triggerIngestion(
+        { supermarketId: 'sm-1' },
+        { userId: 'staff-1', role: 'staff' },
+        mockRes as any,
+      );
+
+      expect(approvalsService.createRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestType: 'trigger_ingestion',
+          requestedBy: 'staff-1',
+        }),
+      );
+      expect(mockRes.status).toHaveBeenCalledWith(202);
+      expect(result).toEqual({
+        message: 'Approval request created. A manager will review your request.',
+        requestId: 'req-1',
       });
     });
   });

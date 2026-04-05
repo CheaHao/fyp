@@ -30,6 +30,7 @@ export interface Product {
   unitSize: string | null;
   barcode: string | null;
   imageUrl: string | null;
+  dietaryTags: DietaryTag[];
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -41,6 +42,7 @@ export interface CreateProductInput {
   brand?: string;
   unitLabel?: string;
   unitSize?: string;
+  dietaryTags?: DietaryTag[];
 }
 
 export interface UpdateProductInput {
@@ -51,6 +53,7 @@ export interface UpdateProductInput {
   unitSize?: string;
   isActive?: boolean;
   barcode?: string;
+  dietaryTags?: DietaryTag[];
 }
 
 // --- Categories ---

@@ -135,6 +135,7 @@ function ConsumerHeader() {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
+              id="profile-menu-trigger"
               aria-label="Open profile menu"
               className="inline-flex h-9 w-9 items-center justify-center rounded-full text-emerald-100/90 transition-colors hover:bg-white/12 hover:text-white"
             >

@@ -3,21 +3,25 @@ import {
   Post,
   Body,
   Get,
+  Res,
+  HttpStatus,
   NotFoundException,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { QueueName, JobType, TriggerType } from '@valuetrack/shared-types';
+import { QueueName, JobType, TriggerType, UserRole } from '@valuetrack/shared-types';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
-import { STAFF_AND_ABOVE, MANAGER_AND_ABOVE } from '@common/constants/permissions';
+import { STAFF_AND_ABOVE, hasMinRole } from '@common/constants/permissions';
 import { Audited } from '@common/decorators/audited.decorator';
 import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
 import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { ApprovalsService } from '@modules/approvals/services';
 import { TriggerIngestionDto, TriggerSeedDto } from '../dto';
 import { IngestionService, ProductSeedingService } from '../services';
 
@@ -46,6 +50,7 @@ export class IngestionController {
     private readonly productSeedingService: ProductSeedingService,
     private readonly jobStopRequestsService: JobStopRequestsService,
     private readonly jobsService: JobsService,
+    private readonly approvalsService: ApprovalsService,
     @InjectQueue(QueueName.INGESTION) private readonly ingestionQueue: Queue,
   ) {}
 
@@ -68,31 +73,50 @@ export class IngestionController {
    *   Body: { "supermarketId": "<uuid>" }  (optional — omit to scrape all)
    */
   @Post('trigger')
-  @Roles(...MANAGER_AND_ABOVE)
+  @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'trigger_ingestion', entityType: 'ingestion_job' })
-  async triggerIngestion(@Body() dto: TriggerIngestionDto, @CurrentUser('userId') userId: string) {
-    // Create a job_runs record at enqueue time so it's tracked even before the worker picks it up.
+  async triggerIngestion(
+    @Body() dto: TriggerIngestionDto,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // Staff must go through the approval workflow
+    if (!hasMinRole(user.role, UserRole.MANAGER)) {
+      const request = await this.approvalsService.createRequest({
+        requestType: 'trigger_ingestion',
+        requestedBy: user.userId,
+        entityType: 'ingestion_job',
+        payload: {
+          supermarketId: dto.supermarketId ?? 'all',
+          entityName: `Scrape Prices (${dto.supermarketId ?? 'all'})`,
+        },
+      });
+      res.status(HttpStatus.ACCEPTED);
+      return {
+        message: 'Approval request created. A manager will review your request.',
+        requestId: request.requestId,
+      };
+    }
+
+    // Manager+ executes directly
     const run = await this.jobsService.createRun({
       jobName: 'ingestion-manual',
       jobType: JobType.INGESTION,
       triggerType: TriggerType.MANUAL,
       queueName: QueueName.INGESTION,
       status: 'pending',
-      userId,
+      userId: user.userId,
     });
 
-    // Enqueue the job into Redis. The worker container listens on this queue.
     const job = await this.ingestionQueue.add('ingestion-manual', {
       supermarketId: dto.supermarketId,
       triggerType: TriggerType.MANUAL,
-      userId,
+      userId: user.userId,
       jobRunId: run.jobRunId,
     });
 
-    // Back-fill the BullMQ job ID onto the pre-created record.
     await this.jobsService.updateRunBullmqJobId(run.jobRunId, job.id!);
 
-    // Return immediately — scraping happens asynchronously in the worker.
     return {
       message: 'Ingestion job queued',
       jobId: job.id,
@@ -102,7 +126,7 @@ export class IngestionController {
   }
 
   @Post('stop')
-  @Roles(...MANAGER_AND_ABOVE)
+  @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'stop_ingestion', entityType: 'ingestion_job' })
   async stopIngestion() {
     const activeJobs = await this.ingestionQueue.getJobs(['active'], 0, 20, true);
@@ -142,22 +166,45 @@ export class IngestionController {
    * Now runs automatically after scraping too — see IngestionProcessor.
    */
   @Post('seed')
-  @Roles(...MANAGER_AND_ABOVE)
+  @Roles(...STAFF_AND_ABOVE)
   @Audited({ action: 'trigger_seed', entityType: 'seed_job' })
-  async triggerSeed(@Body() dto: TriggerSeedDto, @CurrentUser('userId') userId: string) {
+  async triggerSeed(
+    @Body() dto: TriggerSeedDto,
+    @CurrentUser() user: { userId: string; role: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // Staff must go through the approval workflow
+    if (!hasMinRole(user.role, UserRole.MANAGER)) {
+      const request = await this.approvalsService.createRequest({
+        requestType: 'trigger_seed',
+        requestedBy: user.userId,
+        entityType: 'seed_job',
+        payload: {
+          supermarketId: dto.baselineSupermarketId ?? 'all',
+          entityName: `Seed Products (${dto.baselineSupermarketId ?? 'all'})`,
+        },
+      });
+      res.status(HttpStatus.ACCEPTED);
+      return {
+        message: 'Approval request created. A manager will review your request.',
+        requestId: request.requestId,
+      };
+    }
+
+    // Manager+ executes directly
     const run = await this.jobsService.createRun({
       jobName: 'seed-manual',
       jobType: JobType.SEED,
       triggerType: TriggerType.MANUAL,
       queueName: QueueName.INGESTION,
       status: 'pending',
-      userId,
+      userId: user.userId,
     });
 
     const job = await this.ingestionQueue.add('seed-products', {
       baselineSupermarketId: dto.baselineSupermarketId,
       triggerType: TriggerType.MANUAL,
-      userId,
+      userId: user.userId,
       jobRunId: run.jobRunId,
     });
 

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Rocket, Database, RefreshCw, Loader2, ExternalLink } from 'lucide-react';
+import { Rocket, Database, RefreshCw, Loader2, ExternalLink, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
+import { UserRole } from '@valuetrack/shared-types';
 
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
 import { PageHeader } from '@/components/admin/page-header';
@@ -27,12 +28,16 @@ import {
 import { useQueues } from '@/hooks/use-jobs';
 import { useSupermarkets } from '@/hooks/use-retailers';
 import { useStopForecast, useTriggerForecast } from '@/hooks/use-pricing';
+import { useAuth } from '@/components/providers/auth-provider';
 import type { IngestionAdapter } from '@/types';
 
 export default function IngestionPage() {
   const [ingestSupermarket, setIngestSupermarket] = useState('');
   const [seedSupermarket, setSeedSupermarket] = useState('');
   const [queuedJobs, setQueuedJobs] = useState<Record<string, string>>({});
+
+  const { hasMinRole: checkRole } = useAuth();
+  const isManager = checkRole(UserRole.MANAGER);
 
   const { data: adaptersRes, isLoading: loadingAdapters } = useIngestionAdapters();
   const { data: supermarketsRes } = useSupermarkets({ limit: 200 });
@@ -89,8 +94,12 @@ export default function IngestionPage() {
   async function handleIngest() {
     try {
       const result = await triggerIngestion.mutateAsync(ingestSupermarket || undefined);
-      setQueuedJobs((prev) => ({ ...prev, ingest: result.jobId }));
-      toast.success('Ingestion triggered');
+      if (result.requestId) {
+        toast.success('Ingestion request submitted for manager approval');
+      } else {
+        setQueuedJobs((prev) => ({ ...prev, ingest: result.jobId! }));
+        toast.success('Ingestion triggered');
+      }
     } catch {
       toast.error('Failed to trigger ingestion');
     }
@@ -107,8 +116,12 @@ export default function IngestionPage() {
 
   async function handleSeed() {
     try {
-      await triggerSeed.mutateAsync(seedSupermarket || undefined);
-      toast.success('Product seed triggered');
+      const result = await triggerSeed.mutateAsync(seedSupermarket || undefined);
+      if (result.requestId) {
+        toast.success('Seed request submitted for manager approval');
+      } else {
+        toast.success('Product seed triggered');
+      }
     } catch {
       toast.error('Failed to trigger seed');
     }
@@ -117,8 +130,12 @@ export default function IngestionPage() {
   async function handleForecast() {
     try {
       const result = await triggerForecast.mutateAsync(undefined);
-      setQueuedJobs((prev) => ({ ...prev, forecast: result.jobId }));
-      toast.success(`Full forecast triggered (Job: ${result.jobId})`);
+      if (result.requestId) {
+        toast.success('Forecast request submitted for manager approval');
+      } else {
+        setQueuedJobs((prev) => ({ ...prev, forecast: result.jobId! }));
+        toast.success(`Full forecast triggered (Job: ${result.jobId})`);
+      }
     } catch {
       toast.error('Failed to trigger forecast');
     }
@@ -171,7 +188,8 @@ export default function IngestionPage() {
               <Button onClick={handleIngest} disabled={isIngestionBusy} className="flex-1">
                 {triggerIngestion.isPending ? (
                   <>
-                    <Loader2 className="mr-2 size-4 animate-spin" /> Triggering...
+                    <Loader2 className="mr-2 size-4 animate-spin" />{' '}
+                    {isManager ? 'Triggering...' : 'Requesting...'}
                   </>
                 ) : isIngestionBusy ? (
                   <>
@@ -179,15 +197,25 @@ export default function IngestionPage() {
                   </>
                 ) : ingestSupermarket ? (
                   <>
-                    <Rocket className="mr-2 size-4" /> Ingest Selected
+                    {isManager ? (
+                      <Rocket className="mr-2 size-4" />
+                    ) : (
+                      <ShieldCheck className="mr-2 size-4" />
+                    )}
+                    {isManager ? 'Ingest Selected' : 'Request Ingest Selected'}
                   </>
                 ) : (
                   <>
-                    <Rocket className="mr-2 size-4" /> Ingest All
+                    {isManager ? (
+                      <Rocket className="mr-2 size-4" />
+                    ) : (
+                      <ShieldCheck className="mr-2 size-4" />
+                    )}
+                    {isManager ? 'Ingest All' : 'Request Ingest All'}
                   </>
                 )}
               </Button>
-              {isIngestionRunning ? (
+              {isManager && isIngestionRunning ? (
                 <ConfirmDialog
                   trigger={
                     <Button
@@ -241,12 +269,19 @@ export default function IngestionPage() {
             >
               {triggerSeed.isPending ? (
                 <>
-                  <Loader2 className="mr-2 size-4 animate-spin" /> Triggering...
+                  <Loader2 className="mr-2 size-4 animate-spin" />{' '}
+                  {isManager ? 'Triggering...' : 'Requesting...'}
                 </>
               ) : seedSupermarket ? (
-                'Seed Selected'
-              ) : (
+                isManager ? (
+                  'Seed Selected'
+                ) : (
+                  'Request Seed Selected'
+                )
+              ) : isManager ? (
                 'Seed All'
+              ) : (
+                'Request Seed All'
               )}
             </Button>
           </CardContent>
@@ -270,17 +305,20 @@ export default function IngestionPage() {
               >
                 {triggerForecast.isPending ? (
                   <>
-                    <Loader2 className="mr-2 size-4 animate-spin" /> Triggering...
+                    <Loader2 className="mr-2 size-4 animate-spin" />{' '}
+                    {isManager ? 'Triggering...' : 'Requesting...'}
                   </>
                 ) : isForecastBusy ? (
                   <>
                     <Loader2 className="mr-2 size-4 animate-spin" /> Forecasting
                   </>
-                ) : (
+                ) : isManager ? (
                   'Trigger Full Forecast'
+                ) : (
+                  'Request Full Forecast'
                 )}
               </Button>
-              {isForecastRunning ? (
+              {isManager && isForecastRunning ? (
                 <ConfirmDialog
                   trigger={
                     <Button
