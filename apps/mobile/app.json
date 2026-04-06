@@ -17,7 +17,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "dev.valuetrack.mobile",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "ValueTrack uses your location to find nearby stores."
+        "NSLocationWhenInUseUsageDescription": "ValueTrack uses your location to find nearby stores.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -28,7 +29,12 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"],
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
       "config": {
         "googleMaps": {
           "apiKey": ""
@@ -49,6 +55,12 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "8dc0e5e9-dbcf-4ffe-b237-9e3ef09a745c"
+      }
     }
   }
 }
