@@ -5,6 +5,7 @@ import { ProductListingsRepository } from '@modules/retailers/repositories';
 import { ProductsService } from '@modules/products/services';
 import { CurrentPricesService, PriceHistoriesService } from '@modules/pricing/services';
 import { CurrentPricesRepository, PriceHistoriesRepository } from '@modules/pricing/repositories';
+import { AlertCheckerService } from '@modules/alerts/services';
 import { DiscoveredProductsRepository } from '../repositories';
 import { IRetailerAdapter, ScrapedProduct, ScrapeResult, IngestionRunSummary } from '../interfaces';
 import { ProductListing } from '@modules/retailers/interfaces';
@@ -42,6 +43,10 @@ export class IngestionService {
   // Map of supermarketId → adapter instance. Populated at startup by IngestionModule.onModuleInit()
   private readonly adapters = new Map<string, IRetailerAdapter>();
 
+  // In-memory cache of scrape results keyed by ingestion jobId → supermarketId → ScrapeResult.
+  // Populated during ingestion, consumed by seed-products (same worker process).
+  private readonly scrapeCache = new Map<string, Map<string, ScrapeResult>>();
+
   constructor(
     private readonly productListingsService: ProductListingsService,
     private readonly productsService: ProductsService,
@@ -53,6 +58,7 @@ export class IngestionService {
     private readonly productListingsRepository: ProductListingsRepository,
     private readonly priceHistoriesRepository: PriceHistoriesRepository,
     private readonly currentPricesRepository: CurrentPricesRepository,
+    private readonly alertCheckerService: AlertCheckerService,
   ) {}
 
   /**
@@ -70,7 +76,7 @@ export class IngestionService {
    */
   async runIngestion(
     supermarketId?: string,
-    options?: IngestionRunOptions,
+    options?: IngestionRunOptions & { jobId?: string },
   ): Promise<IngestionRunSummary[]> {
     const targets = supermarketId
       ? ([this.adapters.get(supermarketId)].filter(Boolean) as IRetailerAdapter[])
@@ -88,7 +94,7 @@ export class IngestionService {
     const results = await Promise.allSettled(
       targets.map(async (adapter) => {
         await options?.assertCanContinue?.();
-        return this.runAdapterIngestion(adapter, options);
+        return this.runAdapterIngestion(adapter, options, options?.jobId);
       }),
     );
 
@@ -132,6 +138,7 @@ export class IngestionService {
   private async runAdapterIngestion(
     adapter: IRetailerAdapter,
     options?: IngestionRunOptions,
+    jobId?: string,
   ): Promise<IngestionRunSummary> {
     const start = Date.now();
     let pricesUpdated = 0;
@@ -146,6 +153,11 @@ export class IngestionService {
       await options?.assertCanContinue?.();
       scrapeResult = await adapter.scrape();
       errors.push(...scrapeResult.errors);
+
+      // Cache raw scrape results for the seed-products job (same worker process).
+      if (jobId) {
+        this.cacheScrapeResult(jobId, adapter.supermarketId, scrapeResult);
+      }
     } catch (err) {
       const msg = `Adapter ${adapter.name} scrape failed: ${err instanceof Error ? err.message : String(err)}`;
       this.logger.error(msg);
@@ -210,6 +222,7 @@ export class IngestionService {
     // ── PHASE 2: FAST PATH — SKU-matched products (batch) ────────────────
     const batchPriceWrites: {
       productListingId: string;
+      productId: string;
       price: string;
       currency: string;
     }[] = [];
@@ -231,6 +244,7 @@ export class IngestionService {
           batchSeenListings.add(listing.productListingId);
           batchPriceWrites.push({
             productListingId: listing.productListingId,
+            productId: listing.productId,
             price: String(product.price),
             currency: product.currency ?? 'MYR',
           });
@@ -246,6 +260,11 @@ export class IngestionService {
       try {
         await this.batchWritePrices(batchPriceWrites, batchId, now);
         pricesUpdated += batchPriceWrites.length;
+
+        // Check alert rules for all batch-written products (async, non-blocking)
+        for (const write of batchPriceWrites) {
+          await this.alertCheckerService.checkPrice(write.productId, write.price, now);
+        }
       } catch (err) {
         const msg = `Batch price write failed: ${err instanceof Error ? err.message : String(err)}`;
         this.logger.error(`[${adapter.name}] ${msg}`);
@@ -335,7 +354,7 @@ export class IngestionService {
               barcode: product.barcode,
             });
           }
-          return this.upsertPrice(existingListing.productListingId, product, batchId, observedAt);
+          return this.upsertPrice(existingListing.productListingId, productByBarcode.productId, product, batchId, observedAt);
         }
         const newListing = await this.productListingsService.create({
           productId: productByBarcode.productId,
@@ -344,7 +363,7 @@ export class IngestionService {
           sourceUrl: product.sourceUrl,
           barcode: product.barcode,
         });
-        return this.upsertPrice(newListing.productListingId, product, batchId, observedAt);
+        return this.upsertPrice(newListing.productListingId, productByBarcode.productId, product, batchId, observedAt);
       }
     }
 
@@ -371,7 +390,7 @@ export class IngestionService {
         }
       }
       // Product is known → dedup check + upsert current_prices + insert price_histories
-      return this.upsertPrice(listingBySku.productListingId, product, batchId, observedAt);
+      return this.upsertPrice(listingBySku.productListingId, listingBySku.productId, product, batchId, observedAt);
     }
 
     // ── MATCHING STEP 2: Fuzzy name match (pg_trgm) ──────────────────────
@@ -403,7 +422,7 @@ export class IngestionService {
           sourceUrl: product.sourceUrl ?? null,
           barcode: product.barcode ?? null,
         });
-        return this.upsertPrice(listing.productListingId, product, batchId, observedAt);
+        return this.upsertPrice(listing.productListingId, best.productId, product, batchId, observedAt);
       }
 
       // Medium confidence: stage as discovered with match candidate for admin review
@@ -462,6 +481,7 @@ export class IngestionService {
    */
   private async upsertPrice(
     productListingId: string,
+    productId: string,
     product: ScrapedProduct,
     batchId: string,
     observedAt: Date,
@@ -501,6 +521,9 @@ export class IngestionService {
       source: PriceSource.SCRAPE,
       sourceBatchId: batchId,
     });
+
+    // Check alert rules for this product (enqueues async job if rules exist)
+    await this.alertCheckerService.checkPrice(productId, String(priceStr), observedAt);
 
     return 'updated';
   }
@@ -550,6 +573,30 @@ export class IngestionService {
 
   getAdapterMap(): Map<string, IRetailerAdapter> {
     return this.adapters;
+  }
+
+  // ─── Scrape Cache (ingestion → seed hand-off) ──────────────────────────
+
+  cacheScrapeResult(jobId: string, supermarketId: string, result: ScrapeResult): void {
+    let jobCache = this.scrapeCache.get(jobId);
+    if (!jobCache) {
+      jobCache = new Map();
+      this.scrapeCache.set(jobId, jobCache);
+    }
+    jobCache.set(supermarketId, result);
+    this.logger.log(
+      `Cached scrape results for job ${jobId}, adapter ${result.adapterName} (${result.products.length} products)`,
+    );
+  }
+
+  getCachedScrapeResults(jobId: string): Map<string, ScrapeResult> | undefined {
+    return this.scrapeCache.get(jobId);
+  }
+
+  clearScrapeCache(jobId: string): void {
+    if (this.scrapeCache.delete(jobId)) {
+      this.logger.log(`Cleared scrape cache for job ${jobId}`);
+    }
   }
 
   /**

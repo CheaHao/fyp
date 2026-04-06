@@ -8,3 +8,4 @@ export {
   AuthResponseDto,
 } from './auth.dto';
 export { ForgotPasswordDto, ResetPasswordDto } from './password-reset.dto';
+export { RegisterDeviceTokenDto } from './device-token.dto';

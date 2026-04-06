@@ -18,6 +18,7 @@ import { useCategories } from '@/hooks/use-categories';
 import { useMyCart, useCart } from '@/hooks/use-carts';
 import { useSpending } from '@/hooks/use-spending';
 import { useFeaturedProducts } from '@/hooks/use-search';
+import { useUnreadNotificationCount } from '@/hooks/use-notifications';
 import { SearchBar, Skeleton } from '@/components/ui';
 import { formatPrice } from '@/lib/utils';
 import type { Category } from '@/types';
@@ -388,6 +389,8 @@ export default function HomeScreen() {
   const carouselBaseCount = recentItems.length;
   const carouselStartIndex = carouselBaseCount > 1 ? carouselBaseCount : 0;
   const cartItemCount = cartDetail?.items?.length ?? 0;
+  const { data: unreadData } = useUnreadNotificationCount();
+  const unreadCount = unreadData?.unreadCount ?? 0;
 
   useEffect(() => {
     if (carouselBaseCount <= 1) return;
@@ -505,8 +508,24 @@ export default function HomeScreen() {
             className="w-10 h-10 rounded-full items-center justify-center bg-gray-50 dark:bg-slate-800"
             accessibilityRole="button"
             accessibilityLabel="Open notifications"
+            style={styles.headerIconButton}
           >
             <Bell size={22} color={theme.colors.text} />
+            {unreadCount > 0 ? (
+              <View
+                style={[
+                  styles.headerCartBadge,
+                  {
+                    backgroundColor: theme.colors.primary,
+                    borderColor: theme.colors.background,
+                  },
+                ]}
+              >
+                <Text style={styles.headerCartBadgeText}>
+                  {unreadCount > 99 ? '99+' : String(unreadCount)}
+                </Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
         </View>
       </View>

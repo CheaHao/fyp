@@ -115,7 +115,7 @@ export default function DashboardPage() {
       {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Pending Mappings"
+          title="Pending OpenDOSM Mappings"
           value={formatNumber(kpi.pendingMappings.data?.total ?? 0)}
           icon={<GitCompare className="size-4" />}
           isLoading={kpi.pendingMappings.isLoading}

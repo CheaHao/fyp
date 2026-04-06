@@ -58,6 +58,7 @@ export class IngestionProcessor extends BaseWorkerProcessor {
     // Delegate the heavy lifting to the ingestion service so matching and price
     // upsert behavior stays centralized in the ingestion module.
     const summaries = await this.ingestionService.runIngestion(supermarketId, {
+      jobId: job.id,
       assertCanContinue: async () => {
         if (!job.id) return;
 
@@ -91,25 +92,50 @@ export class IngestionProcessor extends BaseWorkerProcessor {
   }
 
   private async processSeed(job: Job<any>): Promise<void> {
-    const { baselineSupermarketId } = job.data;
-    const adapters = this.ingestionService.getAdapterMap();
+    const { baselineSupermarketId, sourceIngestionJobId } = job.data;
+
+    // Fail-fast: seed requires pre-scraped results from a preceding ingestion job.
+    // Manual seed without a prior ingestion is not supported.
+    if (!sourceIngestionJobId) {
+      throw new Error(
+        'Seed job requires sourceIngestionJobId — seed can only run after an ingestion job. ' +
+          'Trigger an ingestion first, and the seed will auto-chain.',
+      );
+    }
+
+    const cachedResults = this.ingestionService.getCachedScrapeResults(sourceIngestionJobId);
+    if (!cachedResults || cachedResults.size === 0) {
+      throw new Error(
+        `No cached scrape results found for ingestion job ${sourceIngestionJobId}. ` +
+          `The worker process may have restarted between ingestion and seed.`,
+      );
+    }
 
     this.logger.log(
-      `Processing seed job: ${job.id} (baseline=${baselineSupermarketId || 'default'})`,
+      `Processing seed job: ${job.id} (baseline=${baselineSupermarketId || 'default'}, ` +
+        `source=${sourceIngestionJobId}, cachedAdapters=${cachedResults.size})`,
     );
-    await this.logToJob('info', `Starting product seeding pipeline`);
-
-    const summaries = await this.productSeedingService.seedAll(
-      adapters,
-      baselineSupermarketId || adapters.keys().next().value!,
+    await this.logToJob(
+      'info',
+      `Starting product seeding pipeline (using cached scrape results from job ${sourceIngestionJobId})`,
     );
 
-    for (const summary of summaries) {
-      this.logger.log(`[Seed] ${summary.adapterName}: ${JSON.stringify(summary)}`);
-      await this.logToJob(
-        'info',
-        `[Seed] ${summary.adapterName}: created=${summary.productsCreated} matched=${summary.matchedToExisting} errors=${summary.errors.length}`,
+    try {
+      const summaries = await this.productSeedingService.seedAll(
+        cachedResults,
+        baselineSupermarketId || cachedResults.keys().next().value!,
       );
+
+      for (const summary of summaries) {
+        this.logger.log(`[Seed] ${summary.adapterName}: ${JSON.stringify(summary)}`);
+        await this.logToJob(
+          'info',
+          `[Seed] ${summary.adapterName}: created=${summary.productsCreated} matched=${summary.matchedToExisting} errors=${summary.errors.length}`,
+        );
+      }
+    } finally {
+      // Always clean up cache to prevent memory leaks
+      this.ingestionService.clearScrapeCache(sourceIngestionJobId);
     }
   }
 
@@ -154,6 +180,7 @@ export class IngestionProcessor extends BaseWorkerProcessor {
 
           const seedJob = await this.ingestionQueue.add('seed-products', {
             baselineSupermarketId: baselineId,
+            sourceIngestionJobId: job.id,
             triggerType: 'event',
             userId: job.data?.userId ?? null,
             jobRunId: run.jobRunId,

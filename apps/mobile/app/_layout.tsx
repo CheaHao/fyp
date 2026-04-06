@@ -1,10 +1,11 @@
 import '../global.css';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import * as Notifications from 'expo-notifications';
 import { queryClient } from '@/lib/query-client';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
 import { useTheme } from '@/lib/theme';
@@ -14,6 +15,8 @@ function RootLayoutNav() {
   const router = useRouter();
   const segments = useSegments();
   const theme = useTheme();
+  const notificationListener = useRef<Notifications.EventSubscription>();
+  const responseListener = useRef<Notifications.EventSubscription>();
 
   useEffect(() => {
     if (isLoading) return;
@@ -26,6 +29,23 @@ function RootLayoutNav() {
       router.replace('/(tabs)');
     }
   }, [isAuthenticated, isLoading, segments]);
+
+  // Handle notification taps — navigate to notifications screen
+  useEffect(() => {
+    notificationListener.current = Notifications.addNotificationReceivedListener(() => {
+      // Invalidate unread count so badge updates
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    });
+
+    responseListener.current = Notifications.addNotificationResponseReceivedListener(() => {
+      router.push('/notifications');
+    });
+
+    return () => {
+      notificationListener.current?.remove();
+      responseListener.current?.remove();
+    };
+  }, [router]);
 
   return (
     <>

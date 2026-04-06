@@ -11,6 +11,7 @@ import { aidPrograms, aidProductEligibility, aidSupermarketEligibility } from '.
 import { jobRuns, opendosmImports } from './jobs';
 import { opendosmItems, opendosmPrices, productOpendosmMappings } from './opendosm';
 import { discoveredProducts } from './discovered-products';
+import { notifications } from './notifications';
 
 // ─── Users Relations ────────────────────────────────────────────────────────
 
@@ -25,6 +26,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   spendingTransactions: many(spendingTransactions),
   jobRuns: many(jobRuns),
   opendosmImports: many(opendosmImports),
+  notifications: many(notifications),
 }));
 
 export const deviceTokensRelations = relations(deviceTokens, ({ one }) => ({
@@ -261,6 +263,17 @@ export const productOpendosmMappingsRelations = relations(productOpendosmMapping
   opendosmItem: one(opendosmItems, {
     fields: [productOpendosmMappings.itemCode],
     references: [opendosmItems.itemCode],
+  }),
+}));
+
+// ─── Discovered Products Relations ──────────────────────────────────────────
+
+// ─── Notifications Relations ────────────────────────────────────────────────
+
+export const notificationsRelations = relations(notifications, ({ one }) => ({
+  user: one(users, {
+    fields: [notifications.userId],
+    references: [users.userId],
   }),
 }));
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueries } from '@tanstack/react-query';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -27,6 +28,7 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PriceAlertDialog } from '@/components/consumer/price-alert-dialog';
 import { apiClient } from '@/lib/api-client';
@@ -40,6 +42,7 @@ import {
   useLatestPrediction,
   usePricePredictions,
 } from '@/hooks/use-pricing';
+import { getSupermarketLogoUrl } from '@/lib/supermarket-branding';
 import { formatPrice } from '@/lib/utils';
 import type { ApiResponse, CurrentPrice, PricePrediction, ProductListing } from '@/types';
 
@@ -62,12 +65,26 @@ type HistoryPoint = {
 
 type NearbyStoreRow = {
   storeId: string;
+  supermarketId: string;
+  supermarketName: string;
+  supermarketLogoUrl: string | null;
   name: string;
   address: string | null;
+  openingHours: string | null;
+  lat: number;
+  lon: number;
   distanceKm: number;
 };
 
 const NEARBY_STORE_RADIUS_KM = 15;
+
+const DynamicStoreDetailMap = dynamic(
+  () => import('@/components/consumer/store-detail-map').then((module) => module.StoreDetailMap),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-[320px] w-full rounded-none" />,
+  },
+);
 
 function parseNumber(value: string | number | null | undefined): number | null {
   if (value == null) return null;
@@ -217,6 +234,7 @@ export default function ProductDetailPage() {
   const [locationLoading, setLocationLoading] = useState(hasGeolocationSupport);
   const [expandedSupermarkets, setExpandedSupermarkets] = useState<Set<string>>(new Set());
   const [isPriceAlertDialogOpen, setPriceAlertDialogOpen] = useState(false);
+  const [selectedNearbyStore, setSelectedNearbyStore] = useState<NearbyStoreRow | null>(null);
   const { data: myCart } = useMyCart();
   const ensureCart = useEnsureCart();
   const addCartItem = useAddCartItem();
@@ -382,10 +400,17 @@ export default function ProductDetailPage() {
       if (distanceKm > NEARBY_STORE_RADIUS_KM) continue;
 
       const next = map.get(store.supermarketId) ?? [];
+      const supermarketName = supermarketNameById.get(store.supermarketId) ?? 'Supermarket';
       next.push({
         storeId: store.storeId,
+        supermarketId: store.supermarketId,
+        supermarketName,
+        supermarketLogoUrl: getSupermarketLogoUrl(supermarketName),
         name: store.name,
         address: store.address,
+        openingHours: store.openingHours,
+        lat: store.lat,
+        lon: store.lon,
         distanceKm,
       });
       map.set(store.supermarketId, next);
@@ -396,7 +421,39 @@ export default function ProductDetailPage() {
     }
 
     return map;
-  }, [storesRes?.data, userLocation]);
+  }, [storesRes?.data, supermarketNameById, userLocation]);
+
+  const nearbyStoresForSelectedStore = useMemo(() => {
+    if (!selectedNearbyStore) return [];
+
+    const stores = storesRes?.data ?? [];
+    return stores
+      .filter(
+        (store) =>
+          store.storeId !== selectedNearbyStore.storeId &&
+          store.lat != null &&
+          store.lon != null &&
+          calculateDistanceKm(selectedNearbyStore.lat, selectedNearbyStore.lon, store.lat, store.lon) <=
+            NEARBY_STORE_RADIUS_KM,
+      )
+      .map((store) => {
+        const supermarketName = supermarketNameById.get(store.supermarketId) ?? 'Supermarket';
+        return {
+          storeId: store.storeId,
+          supermarketId: store.supermarketId,
+          supermarketName,
+          supermarketLogoUrl: getSupermarketLogoUrl(supermarketName),
+          name: store.name,
+          address: store.address,
+          openingHours: store.openingHours,
+          lat: store.lat!,
+          lon: store.lon!,
+          distanceKm: calculateDistanceKm(selectedNearbyStore.lat, selectedNearbyStore.lon, store.lat!, store.lon!),
+        };
+      })
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, 20);
+  }, [selectedNearbyStore, storesRes?.data, supermarketNameById]);
 
   const historyListingId =
     cheapest?.listingId ?? listingsRes?.data?.[0]?.productListingId ?? undefined;
@@ -646,7 +703,6 @@ export default function ProductDetailPage() {
                   {supermarketPrices.map((row, rowIndex) => {
                     const isCheapest = row.listingId === cheapest?.listingId;
                     const supermarketId = listingById.get(row.listingId)?.supermarketId ?? null;
-                    const canExpand = !!supermarketId && !!userLocation;
                     const nearbyStores = supermarketId
                       ? (nearbyStoresBySupermarketId.get(supermarketId) ?? [])
                       : [];
@@ -754,9 +810,11 @@ export default function ProductDetailPage() {
                               </p>
                             ) : (
                               nearbyStores.slice(0, 6).map((store) => (
-                                <div
+                                <button
                                   key={store.storeId}
-                                  className="rounded-md border border-slate-200 bg-white px-2.5 py-2"
+                                  type="button"
+                                  onClick={() => setSelectedNearbyStore(store)}
+                                  className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-left transition-colors hover:border-emerald-200 hover:bg-emerald-50/40"
                                 >
                                   <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0">
@@ -774,7 +832,7 @@ export default function ProductDetailPage() {
                                       {formatDistanceKm(store.distanceKm)}
                                     </span>
                                   </div>
-                                </div>
+                                </button>
                               ))
                             )}
                           </div>
@@ -897,6 +955,82 @@ export default function ProductDetailPage() {
           </div>
         </div>
       </div>
+      <Dialog
+        open={selectedNearbyStore != null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedNearbyStore(null);
+        }}
+      >
+        <DialogContent className="w-[calc(100%-1.5rem)] max-w-4xl overflow-hidden p-0 sm:max-w-4xl">
+          {selectedNearbyStore ? (
+            <>
+              <DialogHeader className="gap-1 border-b border-slate-200 px-5 pt-5 pb-3">
+                <DialogTitle className="pr-8 text-lg text-slate-900">
+                  {selectedNearbyStore.name}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-600">
+                  {selectedNearbyStore.supermarketName}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="max-h-[75vh] space-y-4 overflow-y-auto px-5 py-4">
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                  <DynamicStoreDetailMap
+                    selectedStore={{
+                      storeId: selectedNearbyStore.storeId,
+                      name: selectedNearbyStore.name,
+                      address: selectedNearbyStore.address,
+                      supermarketName: selectedNearbyStore.supermarketName,
+                      supermarketLogoUrl: selectedNearbyStore.supermarketLogoUrl,
+                      lat: selectedNearbyStore.lat,
+                      lon: selectedNearbyStore.lon,
+                    }}
+                    nearbyStores={nearbyStoresForSelectedStore}
+                    userLocation={userLocation}
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                      Distance
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">
+                      {formatDistanceKm(selectedNearbyStore.distanceKm)} from you
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                      Nearby Stores On Map
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">
+                      {nearbyStoresForSelectedStore.length} within {NEARBY_STORE_RADIUS_KM} km
+                    </p>
+                  </div>
+                </div>
+
+                {selectedNearbyStore.address ? (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                      Address
+                    </p>
+                    <p className="mt-1 text-sm text-slate-800">{selectedNearbyStore.address}</p>
+                  </div>
+                ) : null}
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                    Opening Hours
+                  </p>
+                  <p className="mt-1 text-sm text-slate-800">
+                    {selectedNearbyStore.openingHours?.trim() || 'Hours unavailable'}
+                  </p>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
       <PriceAlertDialog
         key={`product-alert-${isPriceAlertDialogOpen ? 'open' : 'closed'}`}
         open={isPriceAlertDialogOpen}

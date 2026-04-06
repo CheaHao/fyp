@@ -2,9 +2,9 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { UsersController, AuthController } from './controllers';
+import { UsersController, AuthController, DeviceTokensController } from './controllers';
 import { UsersService, AuthService, JwtStrategy } from './services';
-import { UsersRepository } from './repositories';
+import { UsersRepository, DeviceTokensRepository } from './repositories';
 import { EmailService } from '@common/services/email.service';
 
 @Module({
@@ -21,8 +21,15 @@ import { EmailService } from '@common/services/email.service';
       }),
     }),
   ],
-  controllers: [UsersController, AuthController],
-  providers: [UsersService, AuthService, JwtStrategy, UsersRepository, EmailService],
+  controllers: [UsersController, AuthController, DeviceTokensController],
+  providers: [
+    UsersService,
+    AuthService,
+    JwtStrategy,
+    UsersRepository,
+    DeviceTokensRepository,
+    EmailService,
+  ],
   exports: [UsersService, AuthService],
 })
 export class UsersModule {}

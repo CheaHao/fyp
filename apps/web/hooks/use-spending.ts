@@ -164,7 +164,10 @@ export function useSpendingTrends(
 export function useRecommendations() {
   return useQuery({
     queryKey: keys.recommendations(),
-    queryFn: () => apiClient.get<ApiResponse<Recommendation[]>>('/spending/recommendations'),
+    queryFn: () =>
+      apiClient.get<{ data: Recommendation[]; generatedAt: string }>(
+        '/spending/recommendations',
+      ),
     staleTime: STALE_TIME_DETAIL,
     enabled: !!getAccessToken(),
   });

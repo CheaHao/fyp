@@ -27,6 +27,9 @@ export interface Recommendation {
     suggestedPrice?: number;
     pctChange?: number;
     targetDate?: string;
+    reason?: string; // e.g. 'same_brand_variant' | 'similar_product'
+    popularityCount?: number; // number of users who bought the suggested product
+    unitSize?: string; // pack size context e.g. '5x77g'
   };
 }
 

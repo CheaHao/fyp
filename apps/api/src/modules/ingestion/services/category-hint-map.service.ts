@@ -361,4 +361,22 @@ export class CategoryHintMapService implements OnModuleInit {
 
     return null;
   }
+
+  /**
+   * Resolve a raw categoryHint string to its canonical category name
+   * (e.g. "Fruits", "Meat & Poultry"). Used by DietaryTagInferenceService
+   * for rule-based tag assignment at seeding time.
+   */
+  resolveToName(categoryHint: string | undefined | null): string | null {
+    if (!categoryHint) return null;
+
+    const segments = categoryHint.split('>').map((s) => s.trim().toLowerCase());
+
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const canonicalName = HINT_TO_CANONICAL[segments[i]];
+      if (canonicalName) return canonicalName;
+    }
+
+    return null;
+  }
 }

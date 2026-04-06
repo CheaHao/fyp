@@ -23,7 +23,8 @@ import { CurrentPricesRepository } from '@modules/pricing/repositories';
 import { PriceHistoriesRepository } from '@modules/pricing/repositories';
 import { DiscoveredProductsRepository } from '../repositories';
 import { CategoryHintMapService } from './category-hint-map.service';
-import { IRetailerAdapter, ScrapedProduct } from '../interfaces';
+import { DietaryTagInferenceService } from './dietary-tag-inference.service';
+import { ScrapedProduct, ScrapeResult } from '../interfaces';
 
 export interface SeedingSummary {
   supermarketId: string;
@@ -60,35 +61,39 @@ export class ProductSeedingService {
     private readonly priceHistoriesRepository: PriceHistoriesRepository,
     private readonly discoveredProductsRepository: DiscoveredProductsRepository,
     private readonly categoryHintMap: CategoryHintMapService,
+    private readonly dietaryTagInference: DietaryTagInferenceService,
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
   ) {}
 
   /**
-   * Run the full seeding pipeline:
+   * Run the full seeding pipeline using pre-scraped results:
    * 1. Seed baseline retailer (create products + listings + prices)
    * 2. Match remaining retailers against seeded products
+   *
+   * scrapeResults is a Map of supermarketId → ScrapeResult, populated by
+   * the preceding ingestion job. No re-scraping occurs here.
    */
   async seedAll(
-    adapters: Map<string, IRetailerAdapter>,
+    scrapeResults: Map<string, ScrapeResult>,
     baselineSupermarketId: string,
   ): Promise<SeedingSummary[]> {
     const summaries: SeedingSummary[] = [];
 
-    const baselineAdapter = adapters.get(baselineSupermarketId);
-    if (!baselineAdapter) {
-      throw new Error(`No adapter found for baseline supermarket ${baselineSupermarketId}`);
+    const baselineResult = scrapeResults.get(baselineSupermarketId);
+    if (!baselineResult) {
+      throw new Error(`No scrape results found for baseline supermarket ${baselineSupermarketId}`);
     }
 
     // Step 1: Seed baseline
-    this.logger.log(`=== Seeding baseline: ${baselineAdapter.name} ===`);
-    const baselineSummary = await this.seedBaseline(baselineAdapter);
+    this.logger.log(`=== Seeding baseline: ${baselineResult.adapterName} ===`);
+    const baselineSummary = await this.seedBaseline(baselineResult);
     summaries.push(baselineSummary);
 
     // Step 2: Match remaining retailers
-    for (const [supermarketId, adapter] of adapters) {
+    for (const [supermarketId, result] of scrapeResults) {
       if (supermarketId === baselineSupermarketId) continue;
-      this.logger.log(`=== Matching retailer: ${adapter.name} ===`);
-      const matchSummary = await this.matchRetailer(adapter);
+      this.logger.log(`=== Matching retailer: ${result.adapterName} ===`);
+      const matchSummary = await this.matchRetailer(result);
       summaries.push(matchSummary);
     }
 
@@ -100,18 +105,18 @@ export class ProductSeedingService {
    * If the supermarket already has seeded listings, skip baseline and use match mode
    * instead to prevent creating duplicate products on repeated runs.
    */
-  async seedBaseline(adapter: IRetailerAdapter): Promise<SeedingSummary> {
+  async seedBaseline(scrapeResult: ScrapeResult): Promise<SeedingSummary> {
     // Guard: if this supermarket already has listings, it was already seeded.
     // Run in match mode instead to avoid creating thousands of duplicate products.
     const existingListings = await this.productListingsRepository.findAllBySupermarketId(
-      adapter.supermarketId,
+      scrapeResult.supermarketId,
     );
     if (existingListings.length > 0) {
       this.logger.log(
-        `[${adapter.name}] Supermarket already has ${existingListings.length} listings — ` +
+        `[${scrapeResult.adapterName}] Supermarket already has ${existingListings.length} listings — ` +
           `skipping baseline seeding, using match mode instead`,
       );
-      return this.matchRetailer(adapter);
+      return this.matchRetailer(scrapeResult);
     }
 
     const start = Date.now();
@@ -120,8 +125,9 @@ export class ProductSeedingService {
     let pricesInserted = 0;
     const errors: string[] = [];
 
-    const scrapeResult = await adapter.scrape();
-    this.logger.log(`[${adapter.name}] Scraped ${scrapeResult.products.length} products`);
+    this.logger.log(
+      `[${scrapeResult.adapterName}] Using pre-scraped ${scrapeResult.products.length} products`,
+    );
     errors.push(...scrapeResult.errors);
 
     // Deduplicate by retailerSku — adapters iterating categories may return duplicates
@@ -132,11 +138,11 @@ export class ProductSeedingService {
     const uniqueProducts = Array.from(deduplicatedMap.values());
     if (uniqueProducts.length < scrapeResult.products.length) {
       this.logger.log(
-        `[${adapter.name}] Deduplicated ${scrapeResult.products.length - uniqueProducts.length} duplicate SKUs`,
+        `[${scrapeResult.adapterName}] Deduplicated ${scrapeResult.products.length - uniqueProducts.length} duplicate SKUs`,
       );
     }
 
-    const batchId = `seed-${adapter.name}-${Date.now()}`;
+    const batchId = `seed-${scrapeResult.adapterName}-${Date.now()}`;
     const now = new Date();
     const BATCH_SIZE = 100;
 
@@ -144,7 +150,12 @@ export class ProductSeedingService {
       const batch = uniqueProducts.slice(i, i + BATCH_SIZE);
 
       try {
-        const result = await this.seedBaselineBatch(batch, adapter.supermarketId, batchId, now);
+        const result = await this.seedBaselineBatch(
+          batch,
+          scrapeResult.supermarketId,
+          batchId,
+          now,
+        );
         productsCreated += result.productsCreated;
         listingsCreated += result.listingsCreated;
         pricesInserted += result.pricesInserted;
@@ -156,14 +167,14 @@ export class ProductSeedingService {
 
       if ((i + BATCH_SIZE) % 500 === 0 || i + BATCH_SIZE >= uniqueProducts.length) {
         this.logger.log(
-          `[${adapter.name}] Progress: ${Math.min(i + BATCH_SIZE, uniqueProducts.length)}/${uniqueProducts.length}`,
+          `[${scrapeResult.adapterName}] Progress: ${Math.min(i + BATCH_SIZE, uniqueProducts.length)}/${uniqueProducts.length}`,
         );
       }
     }
 
     return {
-      supermarketId: adapter.supermarketId,
-      adapterName: adapter.name,
+      supermarketId: scrapeResult.supermarketId,
+      adapterName: scrapeResult.adapterName,
       productsCreated,
       listingsCreated,
       pricesInserted,
@@ -198,13 +209,16 @@ export class ProductSeedingService {
 
       if (!product) {
         const categoryId = this.categoryHintMap.resolve(scraped.categoryHint);
+        const canonicalCategory = this.categoryHintMap.resolveToName(scraped.categoryHint);
         const { unitLabel, unitSize } = parseUnit(name);
+        const dietaryTags = this.dietaryTagInference.infer(name, canonicalCategory);
         product = await this.productsRepository.create({
           name,
           brand,
           categoryId,
           unitLabel,
           unitSize,
+          dietaryTags,
         });
         productsCreated++;
       }
@@ -257,7 +271,7 @@ export class ProductSeedingService {
    * Medium confidence (0.3–0.6) → stage as discovered with match candidate
    * No match (<0.3) → auto-create new product
    */
-  async matchRetailer(adapter: IRetailerAdapter): Promise<SeedingSummary> {
+  async matchRetailer(scrapeResult: ScrapeResult): Promise<SeedingSummary> {
     const start = Date.now();
     let productsCreated = 0;
     let listingsCreated = 0;
@@ -266,8 +280,9 @@ export class ProductSeedingService {
     let stagedAsDiscovered = 0;
     const errors: string[] = [];
 
-    const scrapeResult = await adapter.scrape();
-    this.logger.log(`[${adapter.name}] Scraped ${scrapeResult.products.length} products`);
+    this.logger.log(
+      `[${scrapeResult.adapterName}] Using pre-scraped ${scrapeResult.products.length} products`,
+    );
     errors.push(...scrapeResult.errors);
 
     // Deduplicate by retailerSku
@@ -278,18 +293,18 @@ export class ProductSeedingService {
     const uniqueProducts = Array.from(deduplicatedMap.values());
     if (uniqueProducts.length < scrapeResult.products.length) {
       this.logger.log(
-        `[${adapter.name}] Deduplicated ${scrapeResult.products.length - uniqueProducts.length} duplicate SKUs`,
+        `[${scrapeResult.adapterName}] Deduplicated ${scrapeResult.products.length - uniqueProducts.length} duplicate SKUs`,
       );
     }
 
-    const batchId = `seed-${adapter.name}-${Date.now()}`;
+    const batchId = `seed-${scrapeResult.adapterName}-${Date.now()}`;
     const now = new Date();
 
     for (let i = 0; i < uniqueProducts.length; i++) {
       const scraped = uniqueProducts[i];
 
       try {
-        const result = await this.matchAndInsert(scraped, adapter.supermarketId, batchId, now);
+        const result = await this.matchAndInsert(scraped, scrapeResult.supermarketId, batchId, now);
 
         if (result === 'matched') matchedToExisting++;
         else if (result === 'created') {
@@ -305,7 +320,7 @@ export class ProductSeedingService {
 
       if ((i + 1) % 500 === 0) {
         this.logger.log(
-          `[${adapter.name}] Progress: ${i + 1}/${uniqueProducts.length} (matched=${matchedToExisting}, created=${productsCreated}, discovered=${stagedAsDiscovered})`,
+          `[${scrapeResult.adapterName}] Progress: ${i + 1}/${uniqueProducts.length} (matched=${matchedToExisting}, created=${productsCreated}, discovered=${stagedAsDiscovered})`,
         );
       }
     }
@@ -315,8 +330,8 @@ export class ProductSeedingService {
     pricesInserted += matchedToExisting;
 
     return {
-      supermarketId: adapter.supermarketId,
-      adapterName: adapter.name,
+      supermarketId: scrapeResult.supermarketId,
+      adapterName: scrapeResult.adapterName,
       productsCreated,
       listingsCreated,
       pricesInserted,
@@ -395,13 +410,16 @@ export class ProductSeedingService {
     let product = await this.productsRepository.findByNameAndBrand(productName, brand);
     if (!product) {
       const categoryId = this.categoryHintMap.resolve(scraped.categoryHint);
+      const canonicalCategory = this.categoryHintMap.resolveToName(scraped.categoryHint);
       const { unitLabel, unitSize } = parseUnit(productName);
+      const dietaryTags = this.dietaryTagInference.infer(productName, canonicalCategory);
       product = await this.productsRepository.create({
         name: productName,
         brand,
         categoryId,
         unitLabel,
         unitSize,
+        dietaryTags,
       });
     }
 

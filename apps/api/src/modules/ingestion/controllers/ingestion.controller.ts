@@ -23,7 +23,7 @@ import { AuditInterceptor } from '@common/interceptors/audit.interceptor';
 import { JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { ApprovalsService } from '@modules/approvals/services';
 import { TriggerIngestionDto, TriggerSeedDto } from '../dto';
-import { IngestionService, ProductSeedingService } from '../services';
+import { IngestionService } from '../services';
 
 // ─── SCRAPING FLOW — STEP 1 (API Container) ──────────────────────────────────
 //
@@ -47,7 +47,6 @@ import { IngestionService, ProductSeedingService } from '../services';
 export class IngestionController {
   constructor(
     private readonly ingestionService: IngestionService,
-    private readonly productSeedingService: ProductSeedingService,
     private readonly jobStopRequestsService: JobStopRequestsService,
     private readonly jobsService: JobsService,
     private readonly approvalsService: ApprovalsService,
@@ -161,9 +160,11 @@ export class IngestionController {
 
   /**
    * Trigger the product seeding pipeline as an async BullMQ job.
-   * Seeds baseline retailer as canonical products, then matches
-   * remaining retailers against those products.
-   * Now runs automatically after scraping too — see IngestionProcessor.
+   *
+   * DEPRECATED: Seed now runs automatically after ingestion completes (auto-chain).
+   * Manual seed is no longer supported because the seeding pipeline requires
+   * pre-scraped results from a preceding ingestion job. Trigger an ingestion
+   * instead — if new products are discovered, seeding will auto-chain.
    */
   @Post('seed')
   @Roles(...STAFF_AND_ABOVE)
@@ -173,47 +174,11 @@ export class IngestionController {
     @CurrentUser() user: { userId: string; role: string },
     @Res({ passthrough: true }) res: Response,
   ) {
-    // Staff must go through the approval workflow
-    if (!hasMinRole(user.role, UserRole.MANAGER)) {
-      const request = await this.approvalsService.createRequest({
-        requestType: 'trigger_seed',
-        requestedBy: user.userId,
-        entityType: 'seed_job',
-        payload: {
-          supermarketId: dto.baselineSupermarketId ?? 'all',
-          entityName: `Seed Products (${dto.baselineSupermarketId ?? 'all'})`,
-        },
-      });
-      res.status(HttpStatus.ACCEPTED);
-      return {
-        message: 'Approval request created. A manager will review your request.',
-        requestId: request.requestId,
-      };
-    }
-
-    // Manager+ executes directly
-    const run = await this.jobsService.createRun({
-      jobName: 'seed-manual',
-      jobType: JobType.SEED,
-      triggerType: TriggerType.MANUAL,
-      queueName: QueueName.INGESTION,
-      status: 'pending',
-      userId: user.userId,
-    });
-
-    const job = await this.ingestionQueue.add('seed-products', {
-      baselineSupermarketId: dto.baselineSupermarketId,
-      triggerType: TriggerType.MANUAL,
-      userId: user.userId,
-      jobRunId: run.jobRunId,
-    });
-
-    await this.jobsService.updateRunBullmqJobId(run.jobRunId, job.id!);
-
+    res.status(HttpStatus.GONE);
     return {
-      message: 'Seed job queued',
-      jobId: job.id,
-      jobRunId: run.jobRunId,
+      message:
+        'Manual seed is no longer supported. Seed now auto-chains after ingestion. ' +
+        'Trigger an ingestion job instead — if new products are discovered, seeding will run automatically.',
     };
   }
 }

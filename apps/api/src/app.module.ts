@@ -20,6 +20,7 @@ import { PreferencesModule } from './modules/preferences/preferences.module';
 import { QueueAdminModule } from './workers/queue-admin.module';
 import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { AuditModule } from './modules/audit/audit.module';
     QueueAdminModule,
     ApprovalsModule,
     AuditModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

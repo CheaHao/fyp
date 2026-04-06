@@ -8,6 +8,7 @@ import {
   getAccessToken,
   ApiError,
 } from '@/lib/api-client';
+import { registerForPushNotifications, registerDeviceToken } from '@/lib/notifications';
 import type { AuthUser, LoginResponse } from '@/types';
 
 interface AuthContextValue {
@@ -25,6 +26,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Register device for push notifications after authentication
+  const setupPushNotifications = useCallback(async () => {
+    try {
+      const token = await registerForPushNotifications();
+      if (token) {
+        await registerDeviceToken(token);
+      }
+    } catch {
+      // Non-critical — don't block the user
+    }
+  }, []);
+
   // Restore session on mount
   useEffect(() => {
     (async () => {
@@ -33,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (getAccessToken()) {
           const res = await apiClient.get<AuthUser>('/auth/profile');
           setUser(res);
+          setupPushNotifications();
         }
       } catch {
         await clearTokens();
@@ -42,14 +56,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await apiClient.post<LoginResponse>('/auth/login', {
-      email,
-      password,
-    });
-    await setTokens(res.accessToken, res.refreshToken);
-    setUser(res.user);
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const res = await apiClient.post<LoginResponse>('/auth/login', {
+        email,
+        password,
+      });
+      await setTokens(res.accessToken, res.refreshToken);
+      setUser(res.user);
+      setupPushNotifications();
+    },
+    [setupPushNotifications],
+  );
 
   const register = useCallback(
     async (email: string, password: string, verificationCode: string) => {

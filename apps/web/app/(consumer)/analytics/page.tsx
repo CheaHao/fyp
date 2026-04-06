@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState, useCallback } from 'react';
-import { endOfMonth, format, startOfMonth } from 'date-fns';
+import { useQueryClient } from '@tanstack/react-query';
+import { endOfMonth, format, formatDistanceToNow, startOfMonth } from 'date-fns';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -16,6 +17,7 @@ import {
   ArrowRightLeft,
   Shield,
   ShoppingCart,
+  RefreshCw,
   Store,
   Tag,
   Wallet,
@@ -170,6 +172,7 @@ function RecommendationCardWeb({ recommendation }: { recommendation: Recommendat
     color: '#64748B',
   };
   const Icon = config.icon;
+  const popularityCount = recommendation.metadata?.popularityCount as number | undefined;
 
   return (
     <div className="flex overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-md">
@@ -191,6 +194,11 @@ function RecommendationCardWeb({ recommendation }: { recommendation: Recommendat
         </div>
         <p className="text-[13px] font-semibold text-slate-900">{recommendation.title}</p>
         <p className="text-[12px] leading-relaxed text-slate-500">{recommendation.description}</p>
+        {popularityCount != null && popularityCount > 0 && (
+          <p className="text-[11px] font-medium text-emerald-600">
+            Popular — {popularityCount} {popularityCount === 1 ? 'buyer' : 'buyers'}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -239,6 +247,7 @@ function ChartTooltip({
 /* ── Main Page ───────────────────────────────────── */
 
 export default function AnalyticsPage() {
+  const queryClient = useQueryClient();
   const monthlyQuery = useMonthlyAnalytics();
   const recommendationsQuery = useRecommendations();
 
@@ -266,6 +275,7 @@ export default function AnalyticsPage() {
   const stores = storeQuery.data?.data ?? [];
   const trends = trendQuery.data?.data ?? [];
   const recommendations = recommendationsQuery.data?.data ?? [];
+  const generatedAt = recommendationsQuery.data?.generatedAt ?? null;
 
   const totalSpending = selectedMonth?.totalAmount ?? 0;
   const transactionCount = selectedMonth?.transactionCount ?? 0;
@@ -312,7 +322,12 @@ export default function AnalyticsPage() {
   );
 
   const openCategoryDrilldown = useCallback(
-    (cat: { categoryId: string | null; categoryName: string; totalAmount: number; percentage: number }) => {
+    (cat: {
+      categoryId: string | null;
+      categoryName: string;
+      totalAmount: number;
+      percentage: number;
+    }) => {
       if (!dateRange) return;
       setDrilldown({
         type: 'category',
@@ -328,7 +343,12 @@ export default function AnalyticsPage() {
   );
 
   const openStoreDrilldown = useCallback(
-    (store: { storeId: string | null; supermarketName: string; totalAmount: number; percentage: number }) => {
+    (store: {
+      storeId: string | null;
+      supermarketName: string;
+      totalAmount: number;
+      percentage: number;
+    }) => {
       if (!dateRange) return;
       setDrilldown({
         type: 'store',
@@ -367,301 +387,328 @@ export default function AnalyticsPage() {
             <ErrorAlert message="Failed to load spending data. Please try again later." />
           </div>
         ) : (
-        <>
-        {/* Month Selector */}
-        <div className="flex items-center justify-between py-5 sm:py-6">
-          <button
-            onClick={() => setSelectedMonthIdx((i) => Math.min(i + 1, months.length - 1))}
-            disabled={selectedMonthIdx >= months.length - 1}
-            className="flex size-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-30"
-            aria-label="Previous month"
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-
-          {isLoading ? (
-            <Skeleton className="h-6 w-40" />
-          ) : selectedMonth ? (
-            <span className="text-[15px] font-semibold tracking-tight text-slate-900">
-              {monthLabel}
-            </span>
-          ) : (
-            <span className="text-[13px] text-slate-400">No data yet</span>
-          )}
-
-          <button
-            onClick={() => setSelectedMonthIdx((i) => Math.max(i - 1, 0))}
-            disabled={selectedMonthIdx <= 0}
-            className="flex size-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-30"
-            aria-label="Next month"
-          >
-            <ChevronRight className="size-4" />
-          </button>
-        </div>
-
-        {/* Summary Cards */}
-        {isLoading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {[1, 2, 3].map((k) => (
-              <Skeleton key={k} className="h-27.5 rounded-xl" />
-            ))}
-          </div>
-        ) : !selectedMonth ? (
-          <EmptyPlaceholder message="Start logging spending to see your analytics." />
-        ) : (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <StatCard
-                label="Total Spent"
-                value={formatPrice(totalSpending)}
-                comparison={totalComparison}
-              />
-              <StatCard
-                label="Transactions"
-                value={String(transactionCount)}
-                comparison={txnComparison}
-              />
-              <StatCard
-                label="Avg / Transaction"
-                value={formatPrice(avgPerTransaction)}
-                comparison={null}
-              />
+            {/* Month Selector */}
+            <div className="flex items-center justify-between py-5 sm:py-6">
+              <button
+                onClick={() => setSelectedMonthIdx((i) => Math.min(i + 1, months.length - 1))}
+                disabled={selectedMonthIdx >= months.length - 1}
+                className="flex size-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-30"
+                aria-label="Previous month"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+
+              {isLoading ? (
+                <Skeleton className="h-6 w-40" />
+              ) : selectedMonth ? (
+                <span className="text-[15px] font-semibold tracking-tight text-slate-900">
+                  {monthLabel}
+                </span>
+              ) : (
+                <span className="text-[13px] text-slate-400">No data yet</span>
+              )}
+
+              <button
+                onClick={() => setSelectedMonthIdx((i) => Math.max(i - 1, 0))}
+                disabled={selectedMonthIdx <= 0}
+                className="flex size-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-30"
+                aria-label="Next month"
+              >
+                <ChevronRight className="size-4" />
+              </button>
             </div>
 
-            {/* ── Weekly Spending Trend (full width) ── */}
-            <div className="mt-6">
-              <SectionShell icon={BarChart3} title="Weekly Spending Trend">
-                {trendQuery.isError ? (
-                  <ErrorAlert message="Failed to load trend data" />
-                ) : trendQuery.isLoading ? (
-                  <Skeleton className="h-55 w-full rounded-lg" />
-                ) : trends.length === 0 ? (
-                  <EmptyPlaceholder message="No trend data this month" />
-                ) : (
-                  <div className="space-y-5">
-                    <ResponsiveContainer width="100%" height={260}>
-                      <AreaChart data={trendChartData}>
-                        <defs>
-                          <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="hsl(131,52%,35%)" stopOpacity={0.15} />
-                            <stop offset="95%" stopColor="hsl(131,52%,35%)" stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" className="stroke-slate-100" />
-                        <XAxis
-                          dataKey="period"
-                          tick={{ fontSize: 11, fill: '#94a3b8' }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 11, fill: '#94a3b8' }}
-                          axisLine={false}
-                          tickLine={false}
-                          tickFormatter={(v) => `RM${v}`}
-                          width={60}
-                        />
-                        <Tooltip
-                          content={<ChartTooltip valueFormatter={(v) => formatPrice(v)} />}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="total"
-                          stroke="hsl(131,52%,35%)"
-                          strokeWidth={2.5}
-                          fill="url(#areaFill)"
-                          dot={{ r: 4, fill: '#fff', stroke: 'hsl(131,52%,35%)', strokeWidth: 2 }}
-                          activeDot={{
-                            r: 6,
-                            fill: 'hsl(131,52%,35%)',
-                            stroke: '#fff',
-                            strokeWidth: 2,
-                          }}
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
+            {/* Summary Cards */}
+            {isLoading ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {[1, 2, 3].map((k) => (
+                  <Skeleton key={k} className="h-27.5 rounded-xl" />
+                ))}
+              </div>
+            ) : !selectedMonth ? (
+              <EmptyPlaceholder message="Start logging spending to see your analytics." />
+            ) : (
+              <>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <StatCard
+                    label="Total Spent"
+                    value={formatPrice(totalSpending)}
+                    comparison={totalComparison}
+                  />
+                  <StatCard
+                    label="Transactions"
+                    value={String(transactionCount)}
+                    comparison={txnComparison}
+                  />
+                  <StatCard
+                    label="Avg / Transaction"
+                    value={formatPrice(avgPerTransaction)}
+                    comparison={null}
+                  />
+                </div>
 
-                    <InsightNote lines={trendInsights} />
-                  </div>
-                )}
-              </SectionShell>
-            </div>
+                {/* ── Weekly Spending Trend (full width) ── */}
+                <div className="mt-6">
+                  <SectionShell icon={BarChart3} title="Weekly Spending Trend">
+                    {trendQuery.isError ? (
+                      <ErrorAlert message="Failed to load trend data" />
+                    ) : trendQuery.isLoading ? (
+                      <Skeleton className="h-55 w-full rounded-lg" />
+                    ) : trends.length === 0 ? (
+                      <EmptyPlaceholder message="No trend data this month" />
+                    ) : (
+                      <div className="space-y-5">
+                        <ResponsiveContainer width="100%" height={260}>
+                          <AreaChart data={trendChartData}>
+                            <defs>
+                              <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="hsl(131,52%,35%)" stopOpacity={0.15} />
+                                <stop offset="95%" stopColor="hsl(131,52%,35%)" stopOpacity={0} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" className="stroke-slate-100" />
+                            <XAxis
+                              dataKey="period"
+                              tick={{ fontSize: 11, fill: '#94a3b8' }}
+                              axisLine={false}
+                              tickLine={false}
+                            />
+                            <YAxis
+                              tick={{ fontSize: 11, fill: '#94a3b8' }}
+                              axisLine={false}
+                              tickLine={false}
+                              tickFormatter={(v) => `RM${v}`}
+                              width={60}
+                            />
+                            <Tooltip
+                              content={<ChartTooltip valueFormatter={(v) => formatPrice(v)} />}
+                            />
+                            <Area
+                              type="monotone"
+                              dataKey="total"
+                              stroke="hsl(131,52%,35%)"
+                              strokeWidth={2.5}
+                              fill="url(#areaFill)"
+                              dot={{
+                                r: 4,
+                                fill: '#fff',
+                                stroke: 'hsl(131,52%,35%)',
+                                strokeWidth: 2,
+                              }}
+                              activeDot={{
+                                r: 6,
+                                fill: 'hsl(131,52%,35%)',
+                                stroke: '#fff',
+                                strokeWidth: 2,
+                              }}
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
 
-            {/* ── Breakdowns row: Category + Store side by side ── */}
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-              {/* ── Category Breakdown ── */}
-              <SectionShell icon={Tag} title="Category Breakdown">
-                {categoryQuery.isError ? (
-                  <ErrorAlert message="Failed to load category data" />
-                ) : categoryQuery.isLoading ? (
-                  <div className="space-y-3">
-                    {[1, 2, 3].map((k) => (
-                      <Skeleton key={k} className="h-4 w-full" />
-                    ))}
-                  </div>
-                ) : categories.length === 0 ? (
-                  <EmptyPlaceholder message="No category data this month" />
-                ) : (
-                  <div className="space-y-5">
-                    {/* Pie Chart */}
-                    <div className="mx-auto w-48">
-                      <ResponsiveContainer width="100%" height={180}>
-                        <PieChart>
-                          <Pie
-                            data={pieData}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={45}
-                            outerRadius={80}
-                            paddingAngle={2}
-                            dataKey="value"
-                            stroke="none"
-                            className="cursor-pointer"
-                            onClick={(_, idx) => {
-                              const cat = categories[idx];
-                              if (cat) openCategoryDrilldown(cat);
-                            }}
-                          >
-                            {pieData.map((entry, i) => (
-                              <Cell key={i} fill={entry.fill} />
-                            ))}
-                          </Pie>
-                          <Tooltip
-                            content={({ active, payload }) => {
-                              if (!active || !payload?.length) return null;
-                              const d = payload[0].payload;
-                              return (
-                                <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-lg">
-                                  <p className="text-[12px] font-medium text-slate-500">
-                                    {d.name}
-                                  </p>
-                                  <p className="text-[13px] font-bold text-slate-900">
-                                    {formatPrice(d.value)} ({d.percentage.toFixed(1)}%)
-                                  </p>
+                        <InsightNote lines={trendInsights} />
+                      </div>
+                    )}
+                  </SectionShell>
+                </div>
+
+                {/* ── Breakdowns row: Category + Store side by side ── */}
+                <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                  {/* ── Category Breakdown ── */}
+                  <SectionShell icon={Tag} title="Category Breakdown">
+                    {categoryQuery.isError ? (
+                      <ErrorAlert message="Failed to load category data" />
+                    ) : categoryQuery.isLoading ? (
+                      <div className="space-y-3">
+                        {[1, 2, 3].map((k) => (
+                          <Skeleton key={k} className="h-4 w-full" />
+                        ))}
+                      </div>
+                    ) : categories.length === 0 ? (
+                      <EmptyPlaceholder message="No category data this month" />
+                    ) : (
+                      <div className="space-y-5">
+                        {/* Pie Chart */}
+                        <div className="mx-auto w-48">
+                          <ResponsiveContainer width="100%" height={180}>
+                            <PieChart>
+                              <Pie
+                                data={pieData}
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={45}
+                                outerRadius={80}
+                                paddingAngle={2}
+                                dataKey="value"
+                                stroke="none"
+                                className="cursor-pointer"
+                                onClick={(_, idx) => {
+                                  const cat = categories[idx];
+                                  if (cat) openCategoryDrilldown(cat);
+                                }}
+                              >
+                                {pieData.map((entry, i) => (
+                                  <Cell key={i} fill={entry.fill} />
+                                ))}
+                              </Pie>
+                              <Tooltip
+                                content={({ active, payload }) => {
+                                  if (!active || !payload?.length) return null;
+                                  const d = payload[0].payload;
+                                  return (
+                                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-lg">
+                                      <p className="text-[12px] font-medium text-slate-500">
+                                        {d.name}
+                                      </p>
+                                      <p className="text-[13px] font-bold text-slate-900">
+                                        {formatPrice(d.value)} ({d.percentage.toFixed(1)}%)
+                                      </p>
+                                    </div>
+                                  );
+                                }}
+                              />
+                            </PieChart>
+                          </ResponsiveContainer>
+                        </div>
+
+                        {/* Clickable category list */}
+                        <div className="-mx-2 space-y-0.5">
+                          {categories.slice(0, 6).map((cat, i) => (
+                            <button
+                              key={cat.categoryId ?? i}
+                              onClick={() => openCategoryDrilldown(cat)}
+                              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
+                            >
+                              <span
+                                className="size-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }}
+                              />
+                              <span className="flex-1 truncate text-[13px] text-slate-700">
+                                {cat.categoryName}
+                              </span>
+                              <span className="text-[12px] font-medium tabular-nums text-slate-500">
+                                {cat.percentage.toFixed(1)}%
+                              </span>
+                              <span className="w-20 text-right text-[12px] font-semibold tabular-nums text-slate-900">
+                                {formatPrice(cat.totalAmount)}
+                              </span>
+                              <ChevronRightIcon className="size-3.5 shrink-0 text-slate-300" />
+                            </button>
+                          ))}
+                        </div>
+
+                        <InsightNote lines={categoryInsights} />
+                      </div>
+                    )}
+                  </SectionShell>
+
+                  {/* ── Store Breakdown ── */}
+                  <SectionShell icon={Store} title="Supermarket Breakdown">
+                    {storeQuery.isError ? (
+                      <ErrorAlert message="Failed to load store data" />
+                    ) : storeQuery.isLoading ? (
+                      <div className="space-y-3">
+                        {[1, 2, 3].map((k) => (
+                          <Skeleton key={k} className="h-4 w-full" />
+                        ))}
+                      </div>
+                    ) : stores.length === 0 ? (
+                      <EmptyPlaceholder message="No store data this month" />
+                    ) : (
+                      <div className="space-y-5">
+                        {/* Clickable store list */}
+                        <div className="-mx-2 space-y-1">
+                          {stores.slice(0, 6).map((store, i) => {
+                            const barWidth = Math.max(store.percentage, 2);
+                            return (
+                              <button
+                                key={store.storeId ?? i}
+                                onClick={() => openStoreDrilldown(store)}
+                                className="group flex w-full flex-col rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-slate-50"
+                              >
+                                <div className="flex w-full items-center justify-between">
+                                  <span className="text-[13px] font-medium text-slate-700">
+                                    {store.supermarketName}
+                                  </span>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-[12px] font-semibold tabular-nums text-slate-900">
+                                      {formatPrice(store.totalAmount)}
+                                    </span>
+                                    <ChevronRightIcon className="size-3.5 shrink-0 text-slate-300" />
+                                  </div>
                                 </div>
-                              );
-                            }}
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
+                                <div className="mt-1.5 flex w-full items-center gap-3">
+                                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                                    <div
+                                      className="h-full rounded-full transition-all duration-500"
+                                      style={{
+                                        width: `${barWidth}%`,
+                                        backgroundColor: PIE_COLORS[i % PIE_COLORS.length],
+                                      }}
+                                    />
+                                  </div>
+                                  <span className="w-12 text-right text-[11px] tabular-nums text-slate-400">
+                                    {store.percentage.toFixed(1)}%
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
 
-                    {/* Clickable category list */}
-                    <div className="-mx-2 space-y-0.5">
-                      {categories.slice(0, 6).map((cat, i) => (
-                        <button
-                          key={cat.categoryId ?? i}
-                          onClick={() => openCategoryDrilldown(cat)}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
-                        >
-                          <span
-                            className="size-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }}
-                          />
-                          <span className="flex-1 truncate text-[13px] text-slate-700">
-                            {cat.categoryName}
-                          </span>
-                          <span className="text-[12px] font-medium tabular-nums text-slate-500">
-                            {cat.percentage.toFixed(1)}%
-                          </span>
-                          <span className="w-20 text-right text-[12px] font-semibold tabular-nums text-slate-900">
-                            {formatPrice(cat.totalAmount)}
-                          </span>
-                          <ChevronRightIcon className="size-3.5 shrink-0 text-slate-300" />
-                        </button>
-                      ))}
-                    </div>
+                        <InsightNote lines={storeInsights} />
+                      </div>
+                    )}
+                  </SectionShell>
+                </div>
 
-                    <InsightNote lines={categoryInsights} />
-                  </div>
-                )}
-              </SectionShell>
-
-              {/* ── Store Breakdown ── */}
-              <SectionShell icon={Store} title="Supermarket Breakdown">
-                {storeQuery.isError ? (
-                  <ErrorAlert message="Failed to load store data" />
-                ) : storeQuery.isLoading ? (
-                  <div className="space-y-3">
-                    {[1, 2, 3].map((k) => (
-                      <Skeleton key={k} className="h-4 w-full" />
-                    ))}
-                  </div>
-                ) : stores.length === 0 ? (
-                  <EmptyPlaceholder message="No store data this month" />
-                ) : (
-                  <div className="space-y-5">
-                    {/* Clickable store list */}
-                    <div className="-mx-2 space-y-1">
-                      {stores.slice(0, 6).map((store, i) => {
-                        const barWidth = Math.max(store.percentage, 2);
-                        return (
+                {/* ── Savings Recommendations (full width) ── */}
+                <div className="mt-6">
+                  <SectionShell icon={Wallet} title="Savings Recommendations">
+                    {recommendationsQuery.isError ? (
+                      <ErrorAlert message="Failed to load recommendations" />
+                    ) : recommendationsQuery.isLoading ? (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {[1, 2, 3].map((k) => (
+                          <Skeleton key={k} className="h-20 w-full rounded-xl" />
+                        ))}
+                      </div>
+                    ) : recommendations.length === 0 ? (
+                      <EmptyPlaceholder message="No recommendations yet — log more spending to unlock tips" />
+                    ) : (
+                      <>
+                        <div className="mb-3 flex items-center justify-between">
+                          <p className="text-[11px] text-slate-400">
+                            {generatedAt
+                              ? `Updated ${formatDistanceToNow(new Date(generatedAt), { addSuffix: true })}`
+                              : ''}
+                          </p>
                           <button
-                            key={store.storeId ?? i}
-                            onClick={() => openStoreDrilldown(store)}
-                            className="group flex w-full flex-col rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-slate-50"
+                            type="button"
+                            className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+                            disabled={recommendationsQuery.isFetching}
+                            onClick={() =>
+                              queryClient.invalidateQueries({ queryKey: ['spending', 'recommendations'] })
+                            }
                           >
-                            <div className="flex w-full items-center justify-between">
-                              <span className="text-[13px] font-medium text-slate-700">
-                                {store.supermarketName}
-                              </span>
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[12px] font-semibold tabular-nums text-slate-900">
-                                  {formatPrice(store.totalAmount)}
-                                </span>
-                                <ChevronRightIcon className="size-3.5 shrink-0 text-slate-300" />
-                              </div>
-                            </div>
-                            <div className="mt-1.5 flex w-full items-center gap-3">
-                              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                                <div
-                                  className="h-full rounded-full transition-all duration-500"
-                                  style={{
-                                    width: `${barWidth}%`,
-                                    backgroundColor: PIE_COLORS[i % PIE_COLORS.length],
-                                  }}
-                                />
-                              </div>
-                              <span className="w-12 text-right text-[11px] tabular-nums text-slate-400">
-                                {store.percentage.toFixed(1)}%
-                              </span>
-                            </div>
+                            <RefreshCw
+                              className={`size-3.5 ${recommendationsQuery.isFetching ? 'animate-spin' : ''}`}
+                            />
+                            Refresh
                           </button>
-                        );
-                      })}
-                    </div>
-
-                    <InsightNote lines={storeInsights} />
-                  </div>
-                )}
-              </SectionShell>
-            </div>
-
-            {/* ── Savings Recommendations (full width) ── */}
-            <div className="mt-6">
-              <SectionShell icon={Wallet} title="Savings Recommendations">
-                {recommendationsQuery.isError ? (
-                  <ErrorAlert message="Failed to load recommendations" />
-                ) : recommendationsQuery.isLoading ? (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {[1, 2, 3].map((k) => (
-                      <Skeleton key={k} className="h-20 w-full rounded-xl" />
-                    ))}
-                  </div>
-                ) : recommendations.length === 0 ? (
-                  <EmptyPlaceholder message="No recommendations yet — log more spending to unlock tips" />
-                ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {recommendations.slice(0, 6).map((rec, i) => (
-                      <RecommendationCardWeb key={i} recommendation={rec} />
-                    ))}
-                  </div>
-                )}
-              </SectionShell>
-            </div>
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          {recommendations.slice(0, 6).map((rec, i) => (
+                            <RecommendationCardWeb key={i} recommendation={rec} />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </SectionShell>
+                </div>
+              </>
+            )}
           </>
-        )}
-        </>
         )}
       </div>
 

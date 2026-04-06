@@ -440,6 +440,9 @@ export interface Recommendation {
     suggestedPrice?: number;
     pctChange?: number;
     targetDate?: string;
+    reason?: string;
+    popularityCount?: number;
+    unitSize?: string;
   };
 }
 
@@ -487,4 +490,18 @@ export interface SaraBasketResponse {
   remainingBudget: number;
   budget: number;
   supermarkets: { supermarketId: string; name: string }[];
+}
+
+// ─── Notifications ──────────────────────────────────────────────────────────
+
+export interface Notification {
+  notificationId: string;
+  userId: string;
+  type: string;
+  title: string;
+  body: string;
+  metadata: Record<string, unknown> | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
 }

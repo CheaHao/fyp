@@ -18,17 +18,18 @@ import {
 } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
-import { BarChart3, ChevronRight, Lightbulb } from 'lucide-react-native';
+import { BarChart3, ChevronRight, Lightbulb, RefreshCw } from 'lucide-react-native';
 import { Button, Card, EmptyState, Input } from '@/components/ui';
 import { useMonthlyAnalytics, useSpendingTrends } from '@/hooks/use-spending-analytics';
 import { useSpending, useUpdateSpending } from '@/hooks/use-spending';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRecommendations } from '@/hooks/use-recommendations';
 import { RecommendationCard } from '@/components/spending/recommendation-card';
 import { useStores, useSupermarkets } from '@/hooks/use-retailers';
 import { API_BASE_URL } from '@/lib/constants';
 import { getSupermarketImage } from '@/lib/supermarket-branding';
 import { radius, shadows, spacing, typography, useTheme } from '@/lib/theme';
-import { formatDateTime, formatPrice } from '@/lib/utils';
+import { formatDate, formatDateTime, formatPrice } from '@/lib/utils';
 import {
   generateCategoryInsights,
   generateTrendInsights,
@@ -537,9 +538,11 @@ export default function AnalyticsScreen() {
   );
   const [editDraft, setEditDraft] = React.useState<SpendingEditDraft | null>(null);
 
+  const queryClient = useQueryClient();
   const monthlyQuery = useMonthlyAnalytics();
   const updateSpending = useUpdateSpending();
   const recommendationsQuery = useRecommendations();
+  const generatedAt = recommendationsQuery.data?.generatedAt ?? null;
   const monthly = monthlyQuery.data ?? [];
 
   React.useEffect(() => {
@@ -1815,10 +1818,28 @@ export default function AnalyticsScreen() {
                 <>
                   <View style={styles.tipsHeader}>
                     <Lightbulb size={18} color={theme.colors.textSecondary} />
-                    <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                      {savingsSuggestions.length} personalised suggestion
-                      {savingsSuggestions.length === 1 ? '' : 's'} based on your spending
-                    </Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                        {savingsSuggestions.length} personalised suggestion
+                        {savingsSuggestions.length === 1 ? '' : 's'} based on your spending
+                      </Text>
+                      {generatedAt && (
+                        <Text style={[typography.caption, { color: theme.colors.textSecondary, fontSize: 11, marginTop: 2 }]}>
+                          Updated {formatDate(generatedAt)}
+                        </Text>
+                      )}
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => queryClient.invalidateQueries({ queryKey: ['spending', 'recommendations'] })}
+                      disabled={recommendationsQuery.isFetching}
+                      style={{ padding: spacing.xs }}
+                    >
+                      <RefreshCw
+                        size={16}
+                        color={theme.colors.textSecondary}
+                        style={recommendationsQuery.isFetching ? { opacity: 0.4 } : undefined}
+                      />
+                    </TouchableOpacity>
                   </View>
                   {savingsSuggestions.map((rec, index) => (
                     <RecommendationCard key={`${rec.type}-${index}`} recommendation={rec} />

@@ -766,3 +766,17 @@ export interface AuditLogFilters {
   page?: number;
   limit?: number;
 }
+
+// --- Notifications ---
+
+export interface Notification {
+  notificationId: string;
+  userId: string;
+  type: string;
+  title: string;
+  body: string;
+  metadata: Record<string, unknown> | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}

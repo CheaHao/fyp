@@ -96,6 +96,8 @@ export class RecommendationsService {
     const result = await this.db.execute<{
       productId: string;
       productName: string;
+      productBrand: string | null;
+      productUnitSize: string | null;
       paidUnitPrice: number;
       cheaperPrice: number;
       cheaperSupermarketId: string;
@@ -107,6 +109,8 @@ export class RecommendationsService {
           SELECT DISTINCT ON (si.product_id)
             si.product_id,
             p.name AS product_name,
+            p.brand AS product_brand,
+            p.unit_size AS product_unit_size,
             si.unit_price::float AS paid_unit_price
           FROM spending_items si
           JOIN spending_transactions st ON si.spending_transaction_id = st.spending_transaction_id
@@ -120,6 +124,8 @@ export class RecommendationsService {
           SELECT
             ri.product_id AS "productId",
             ri.product_name AS "productName",
+            ri.product_brand AS "productBrand",
+            ri.product_unit_size AS "productUnitSize",
             ri.paid_unit_price AS "paidUnitPrice",
             cp.price::float AS "cheaperPrice",
             sm.supermarket_id AS "cheaperSupermarketId",
@@ -130,6 +136,11 @@ export class RecommendationsService {
           JOIN current_prices cp ON pl.product_listing_id = cp.product_listing_id
           JOIN supermarkets sm ON pl.supermarket_id = sm.supermarket_id
           WHERE cp.price::float < ri.paid_unit_price - 0.50
+            AND (
+              ri.product_unit_size IS NULL
+              OR pl.pack_size IS NULL
+              OR LOWER(pl.pack_size) = LOWER(ri.product_unit_size)
+            )
           ORDER BY (ri.paid_unit_price - cp.price::float) DESC
           LIMIT 3
         )
@@ -137,21 +148,25 @@ export class RecommendationsService {
       `),
     );
 
-    return (result.rows ?? []).map((row) => ({
-      type: RecommendationType.CHEAPER_STORE,
-      title: `Save RM${row.savings.toFixed(2)} on ${row.productName}`,
-      description: `You paid RM${row.paidUnitPrice.toFixed(2)} — it's RM${row.cheaperPrice.toFixed(2)} at ${row.cheaperSupermarketName}.`,
-      impactAmount: row.savings,
-      priority: this.calculatePriority(row.savings, RecommendationType.CHEAPER_STORE),
-      metadata: {
-        productId: row.productId,
-        productName: row.productName,
-        supermarketId: row.cheaperSupermarketId,
-        supermarketName: row.cheaperSupermarketName,
-        currentPrice: row.paidUnitPrice,
-        suggestedPrice: row.cheaperPrice,
-      },
-    }));
+    return (result.rows ?? []).map((row) => {
+      const sizeLabel = row.productUnitSize ? ` (${row.productUnitSize})` : '';
+      return {
+        type: RecommendationType.CHEAPER_STORE,
+        title: `${row.productName}${sizeLabel} is RM${row.savings.toFixed(2)} cheaper at ${row.cheaperSupermarketName}`,
+        description: `You paid RM${row.paidUnitPrice.toFixed(2)} — it's RM${row.cheaperPrice.toFixed(2)} at ${row.cheaperSupermarketName}.`,
+        impactAmount: row.savings,
+        priority: this.calculatePriority(row.savings, RecommendationType.CHEAPER_STORE),
+        metadata: {
+          productId: row.productId,
+          productName: row.productName,
+          supermarketId: row.cheaperSupermarketId,
+          supermarketName: row.cheaperSupermarketName,
+          currentPrice: row.paidUnitPrice,
+          suggestedPrice: row.cheaperPrice,
+          unitSize: row.productUnitSize ?? undefined,
+        },
+      };
+    });
   }
 
   // ─── Generator 2: Price Drop Timing ──────────────────────────────────────
@@ -290,7 +305,8 @@ export class RecommendationsService {
   // ─── Generator 4: Cheaper Alternatives ───────────────────────────────────
 
   private async generateCheaperAlternativeRecs(userId: string): Promise<Recommendation[]> {
-    const result = await this.db.execute<{
+    // Layer 1: Same brand, different variant (e.g., Maggi Kari → Maggi Original)
+    const brandResult = await this.db.execute<{
       originalProductId: string;
       originalProductName: string;
       originalAvgPrice: number;
@@ -299,6 +315,7 @@ export class RecommendationsService {
       altPrice: number;
       savings: number;
       supermarketName: string;
+      popularityCount: number;
     }>(
       sql.raw(`
         WITH top_purchased AS (
@@ -306,6 +323,7 @@ export class RecommendationsService {
             si.product_id,
             p.name AS product_name,
             p.category_id,
+            p.brand,
             AVG(si.unit_price::numeric)::float AS avg_price,
             SUM(si.line_total::numeric)::float AS total_spend
           FROM spending_items si
@@ -315,11 +333,19 @@ export class RecommendationsService {
             AND st.occurred_at >= NOW() - INTERVAL '90 days'
             AND si.product_id IS NOT NULL
             AND p.category_id IS NOT NULL
-          GROUP BY si.product_id, p.name, p.category_id
+          GROUP BY si.product_id, p.name, p.category_id, p.brand
           ORDER BY total_spend DESC
           LIMIT 5
         ),
-        alternatives AS (
+        product_popularity AS (
+          SELECT si.product_id, COUNT(DISTINCT st.user_id)::int AS buyer_count
+          FROM spending_items si
+          JOIN spending_transactions st ON si.spending_transaction_id = st.spending_transaction_id
+          WHERE st.occurred_at >= NOW() - INTERVAL '90 days'
+            AND si.product_id IS NOT NULL
+          GROUP BY si.product_id
+        ),
+        brand_alternatives AS (
           SELECT DISTINCT ON (tp.product_id)
             tp.product_id AS "originalProductId",
             tp.product_name AS "originalProductName",
@@ -328,37 +354,173 @@ export class RecommendationsService {
             alt_p.name AS "altProductName",
             cp.price::float AS "altPrice",
             ROUND((tp.avg_price - cp.price::float)::numeric, 2)::float AS "savings",
-            sm.name AS "supermarketName"
+            sm.name AS "supermarketName",
+            COALESCE(pp.buyer_count, 0) AS "popularityCount"
           FROM top_purchased tp
           JOIN products alt_p ON alt_p.category_id = tp.category_id
             AND alt_p.product_id != tp.product_id
             AND alt_p.is_active = true
+            AND tp.brand IS NOT NULL
+            AND alt_p.brand IS NOT NULL
+            AND LOWER(alt_p.brand) = LOWER(tp.brand)
+            AND similarity(alt_p.name, tp.product_name) > 0.15
           JOIN product_listings pl ON alt_p.product_id = pl.product_id
           JOIN current_prices cp ON pl.product_listing_id = cp.product_listing_id
           JOIN supermarkets sm ON pl.supermarket_id = sm.supermarket_id
-          WHERE cp.price::float < tp.avg_price * 0.80
-          ORDER BY tp.product_id, cp.price::float ASC
+          LEFT JOIN product_popularity pp ON alt_p.product_id = pp.product_id
+          WHERE cp.price::float < tp.avg_price
+          ORDER BY tp.product_id,
+            COALESCE(pp.buyer_count, 0)::float * 0.4
+              + CASE WHEN tp.avg_price > 0
+                  THEN ((tp.avg_price - cp.price::float) / tp.avg_price)
+                  ELSE 0 END * 0.6
+            DESC
         )
-        SELECT * FROM alternatives
+        SELECT * FROM brand_alternatives
         ORDER BY "savings" DESC
         LIMIT 2
       `),
     );
 
-    return (result.rows ?? []).map((row) => ({
-      type: RecommendationType.CHEAPER_ALTERNATIVE,
-      title: `Try ${row.altProductName} instead`,
-      description: `${row.altProductName} at ${row.supermarketName} is RM${row.altPrice.toFixed(2)} vs RM${row.originalAvgPrice.toFixed(2)} you usually pay for ${row.originalProductName}.`,
-      impactAmount: row.savings,
-      priority: this.calculatePriority(row.savings, RecommendationType.CHEAPER_ALTERNATIVE),
-      metadata: {
-        productId: row.altProductId,
-        productName: row.altProductName,
-        supermarketName: row.supermarketName,
-        currentPrice: row.originalAvgPrice,
-        suggestedPrice: row.altPrice,
-      },
-    }));
+    const brandRecs: Recommendation[] = (brandResult.rows ?? []).map((row) => {
+      const popLabel = row.popularityCount > 0 ? ` · ${row.popularityCount} buyers` : '';
+      return {
+        type: RecommendationType.CHEAPER_ALTERNATIVE,
+        title: `Same brand: Try ${row.altProductName} instead`,
+        description: `RM${row.altPrice.toFixed(2)} vs RM${row.originalAvgPrice.toFixed(2)} you usually pay for ${row.originalProductName}${popLabel}.`,
+        impactAmount: row.savings,
+        priority: this.calculatePriority(row.savings, RecommendationType.CHEAPER_ALTERNATIVE),
+        metadata: {
+          productId: row.altProductId,
+          productName: row.altProductName,
+          supermarketName: row.supermarketName,
+          currentPrice: row.originalAvgPrice,
+          suggestedPrice: row.altPrice,
+          reason: 'same_brand_variant',
+          popularityCount: row.popularityCount > 0 ? row.popularityCount : undefined,
+        },
+      };
+    });
+
+    // Layer 2: Cross-brand text similarity fallback (only if Layer 1 < 2 results)
+    if (brandRecs.length >= 2) return brandRecs;
+
+    const remaining = 2 - brandRecs.length;
+    // Exclude products already suggested in Layer 1
+    const excludeIds = brandRecs
+      .map((r) => r.metadata.productId)
+      .filter(Boolean)
+      .map((id) => `'${id}'`);
+    const excludeClause =
+      excludeIds.length > 0 ? `AND alt_p.product_id NOT IN (${excludeIds.join(',')})` : '';
+
+    const similarResult = await this.db.execute<{
+      originalProductId: string;
+      originalProductName: string;
+      originalAvgPrice: number;
+      altProductId: string;
+      altProductName: string;
+      altPrice: number;
+      savings: number;
+      supermarketName: string;
+      popularityCount: number;
+      nameSimilarity: number;
+    }>(
+      sql.raw(`
+        WITH top_purchased AS (
+          SELECT
+            si.product_id,
+            p.name AS product_name,
+            p.category_id,
+            p.brand,
+            AVG(si.unit_price::numeric)::float AS avg_price,
+            SUM(si.line_total::numeric)::float AS total_spend
+          FROM spending_items si
+          JOIN spending_transactions st ON si.spending_transaction_id = st.spending_transaction_id
+          JOIN products p ON si.product_id = p.product_id
+          WHERE st.user_id = '${userId}'
+            AND st.occurred_at >= NOW() - INTERVAL '90 days'
+            AND si.product_id IS NOT NULL
+            AND p.category_id IS NOT NULL
+          GROUP BY si.product_id, p.name, p.category_id, p.brand
+          ORDER BY total_spend DESC
+          LIMIT 5
+        ),
+        product_popularity AS (
+          SELECT si.product_id, COUNT(DISTINCT st.user_id)::int AS buyer_count
+          FROM spending_items si
+          JOIN spending_transactions st ON si.spending_transaction_id = st.spending_transaction_id
+          WHERE st.occurred_at >= NOW() - INTERVAL '90 days'
+            AND si.product_id IS NOT NULL
+          GROUP BY si.product_id
+        ),
+        similar_alternatives AS (
+          SELECT DISTINCT ON (tp.product_id)
+            tp.product_id AS "originalProductId",
+            tp.product_name AS "originalProductName",
+            tp.avg_price AS "originalAvgPrice",
+            alt_p.product_id AS "altProductId",
+            alt_p.name AS "altProductName",
+            cp.price::float AS "altPrice",
+            ROUND((tp.avg_price - cp.price::float)::numeric, 2)::float AS "savings",
+            sm.name AS "supermarketName",
+            COALESCE(pp.buyer_count, 0) AS "popularityCount",
+            similarity(alt_p.name, tp.product_name)::float AS "nameSimilarity"
+          FROM top_purchased tp
+          JOIN products alt_p ON alt_p.category_id = tp.category_id
+            AND alt_p.product_id != tp.product_id
+            AND alt_p.is_active = true
+            AND similarity(alt_p.name, tp.product_name) > 0.4
+            AND EXISTS (
+              -- Must share at least one meaningful word (4+ chars)
+              SELECT 1
+              FROM unnest(string_to_array(LOWER(alt_p.name), ' ')) AS alt_word
+              WHERE length(alt_word) >= 4
+                AND alt_word = ANY(string_to_array(LOWER(tp.product_name), ' '))
+            )
+            ${excludeClause}
+          JOIN product_listings pl ON alt_p.product_id = pl.product_id
+          JOIN current_prices cp ON pl.product_listing_id = cp.product_listing_id
+          JOIN supermarkets sm ON pl.supermarket_id = sm.supermarket_id
+          LEFT JOIN product_popularity pp ON alt_p.product_id = pp.product_id
+          WHERE cp.price::float < tp.avg_price
+          ORDER BY tp.product_id,
+            similarity(alt_p.name, tp.product_name) * 0.5
+              + COALESCE(pp.buyer_count, 0)::float / GREATEST(
+                  (SELECT MAX(buyer_count) FROM product_popularity), 1
+                ) * 0.2
+              + CASE WHEN tp.avg_price > 0
+                  THEN ((tp.avg_price - cp.price::float) / tp.avg_price)
+                  ELSE 0 END * 0.3
+            DESC
+        )
+        SELECT * FROM similar_alternatives
+        ORDER BY "savings" DESC
+        LIMIT ${remaining}
+      `),
+    );
+
+    const similarRecs: Recommendation[] = (similarResult.rows ?? []).map((row) => {
+      const popLabel = row.popularityCount > 0 ? ` · ${row.popularityCount} buyers` : '';
+      return {
+        type: RecommendationType.CHEAPER_ALTERNATIVE,
+        title: `Similar: Try ${row.altProductName} instead`,
+        description: `RM${row.altPrice.toFixed(2)} vs RM${row.originalAvgPrice.toFixed(2)} you usually pay for ${row.originalProductName}${popLabel}.`,
+        impactAmount: row.savings,
+        priority: this.calculatePriority(row.savings, RecommendationType.CHEAPER_ALTERNATIVE),
+        metadata: {
+          productId: row.altProductId,
+          productName: row.altProductName,
+          supermarketName: row.supermarketName,
+          currentPrice: row.originalAvgPrice,
+          suggestedPrice: row.altPrice,
+          reason: 'similar_product',
+          popularityCount: row.popularityCount > 0 ? row.popularityCount : undefined,
+        },
+      };
+    });
+
+    return [...brandRecs, ...similarRecs];
   }
 
   // ─── Generator 5: Aid / SARA Nudges ──────────────────────────────────────

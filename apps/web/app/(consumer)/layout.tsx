@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useCart, useMyCart } from '@/hooks/use-carts';
+import { useUnreadNotificationCount } from '@/hooks/use-notifications';
 import { cn } from '@/lib/utils';
 
 const navLinks = [
@@ -56,6 +57,8 @@ function ConsumerHeader() {
     () => new Set((cartDetail?.items ?? []).map((item) => item.productId)).size,
     [cartDetail?.items],
   );
+  const { data: unreadData } = useUnreadNotificationCount();
+  const unreadCount = unreadData?.unreadCount ?? 0;
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -129,8 +132,13 @@ function ConsumerHeader() {
             asChild
             className="h-9 w-9 rounded-full text-emerald-100/90 hover:bg-white/12 hover:text-white"
           >
-            <Link href="/notifications">
+            <Link href="/notifications" className="relative inline-flex">
               <Bell className="size-[15px]" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-2 -top-0 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-lime-300 px-1 text-[10px] font-bold leading-none text-emerald-950">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </Link>
           </Button>
           <DropdownMenu>
@@ -224,7 +232,7 @@ function ConsumerHeader() {
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
             >
-              Notifications
+              Notifications{unreadCount > 0 ? ` (${unreadCount})` : ''}
             </Link>
             <Link
               href="/preferences"

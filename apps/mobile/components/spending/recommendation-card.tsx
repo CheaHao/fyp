@@ -55,6 +55,7 @@ export function RecommendationCard({ recommendation }: { recommendation: Recomme
   const config = TYPE_CONFIG[recommendation.type];
   const Icon = config.icon;
   const impact = formatImpact(recommendation);
+  const popularityCount = recommendation.metadata?.popularityCount as number | undefined;
 
   return (
     <Card
@@ -82,6 +83,12 @@ export function RecommendationCard({ recommendation }: { recommendation: Recomme
         <Text style={[typography.body, { color: theme.colors.textSecondary }]}>
           {recommendation.description}
         </Text>
+
+        {popularityCount != null && popularityCount > 0 ? (
+          <Text style={[typography.caption, { color: '#059669' }]}>
+            Popular — {popularityCount} {popularityCount === 1 ? 'buyer' : 'buyers'}
+          </Text>
+        ) : null}
       </View>
     </Card>
   );

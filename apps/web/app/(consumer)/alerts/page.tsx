@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BellOff, Package, Trash2 } from 'lucide-react';
+import { Bell, BellOff, Package, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PriceAlertDialog, normalizeAlertDirection } from '@/components/consumer/price-alert-dialog';
 import {
@@ -15,11 +15,17 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAlertRules, useDeleteAlertRule, useUpdateAlertRule } from '@/hooks/use-alerts';
+import {
+  useAlertEvents,
+  useAlertRules,
+  useDeleteAlertRule,
+  useUpdateAlertRule,
+} from '@/hooks/use-alerts';
 import { useProductsByIds } from '@/hooks/use-products';
 import { cn, formatPrice } from '@/lib/utils';
-import type { AlertRule } from '@/types';
+import type { AlertEvent, AlertRule } from '@/types';
 
 function formatCooldown(minutes: number) {
   if (minutes < 60) {
@@ -48,16 +54,51 @@ function resolveTargetPrice(value: number | string) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function resolveEventPrice(event: AlertEvent): number | null {
+  const raw = (event as AlertEvent & { observedPrice?: number | string; actualPrice?: number | string })
+    .observedPrice ?? (event as AlertEvent & { actualPrice?: number | string }).actualPrice;
+  if (raw == null) return null;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  const parsed = Number.parseFloat(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function resolveEventTimestamp(event: AlertEvent): string | null {
+  const raw = (
+    event as AlertEvent & { triggeredAt?: string | null; createdAt?: string | null }
+  ).triggeredAt ?? event.createdAt;
+  return raw ?? null;
+}
+
+function formatEventDate(value: string | null): string {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleDateString('en-MY', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export default function AlertsPage() {
   const { data, isLoading } = useAlertRules({ page: 1, limit: 100 });
   const updateRule = useUpdateAlertRule();
   const deleteRule = useDeleteAlertRule();
   const [editingRule, setEditingRule] = useState<AlertRule | null>(null);
   const [deletingRule, setDeletingRule] = useState<AlertRule | null>(null);
+  const [historyRule, setHistoryRule] = useState<AlertRule | null>(null);
 
   const rules = data?.data ?? [];
   const productIds = rules.map((rule) => rule.productId);
   const { data: productsById } = useProductsByIds(productIds);
+  const { data: historyEventsData, isLoading: isHistoryLoading } = useAlertEvents(
+    historyRule?.alertRuleId ?? '',
+    { page: 1, limit: 100 },
+  );
+  const historyEvents = historyEventsData?.data ?? [];
 
   async function handleToggle(rule: AlertRule) {
     try {
@@ -81,6 +122,18 @@ export default function AlertsPage() {
       toast.error(error instanceof Error ? error.message : 'Failed to remove alert');
     }
   }
+
+  const historyProduct = historyRule ? productsById.get(historyRule.productId) : undefined;
+  const historyProductName =
+    historyRule?.productName ??
+    historyRule?.product?.name ??
+    historyProduct?.name ??
+    'Alert History';
+  const historyConditionLabel = historyRule
+    ? normalizeAlertDirection(historyRule.direction) === 'below'
+      ? `Notify below ${formatPrice(resolveTargetPrice(historyRule.targetPrice))}`
+      : `Notify above ${formatPrice(resolveTargetPrice(historyRule.targetPrice))}`
+    : null;
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_right,rgba(132,204,22,0.16),transparent_45%),radial-gradient(circle_at_top_left,rgba(13,102,104,0.12),transparent_40%),linear-gradient(180deg,#f2fbf8_0%,#f7f8f4_46%,#f4f6f5_100%)]">
@@ -130,7 +183,11 @@ export default function AlertsPage() {
                     className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.05)] sm:p-5"
                   >
                     <div className="flex min-w-0 items-start justify-between gap-3">
-                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setHistoryRule(rule)}
+                        className="flex min-w-0 flex-1 items-start gap-3 rounded-xl p-1 -m-1 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                      >
                         <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                           {productImage ? (
                             <img
@@ -162,9 +219,12 @@ export default function AlertsPage() {
                             <p className="text-xs text-slate-500">
                               Created {formatCreatedDate(rule.createdAt)}
                             </p>
+                            <p className="text-xs font-medium text-emerald-700">
+                              View trigger history
+                            </p>
                           </div>
                         </div>
-                      </div>
+                      </button>
                       <div className="flex shrink-0 items-center gap-2">
                         <button
                           type="button"
@@ -215,6 +275,60 @@ export default function AlertsPage() {
           )}
         </div>
       </div>
+
+      <Dialog
+        open={!!historyRule}
+        onOpenChange={(open) => {
+          if (!open) setHistoryRule(null);
+        }}
+      >
+        <DialogContent className="w-[calc(100%-1.5rem)] max-w-2xl p-0 sm:max-w-2xl">
+          <DialogHeader className="border-b border-slate-200 px-5 pt-5 pb-3">
+            <DialogTitle className="pr-8 text-lg text-slate-900">{historyProductName}</DialogTitle>
+            <DialogDescription className="text-xs text-slate-600">
+              {historyConditionLabel ?? 'Alert trigger history'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
+            {isHistoryLoading ? (
+              <div className="space-y-2.5">
+                <Skeleton className="h-14 w-full rounded-xl" />
+                <Skeleton className="h-14 w-full rounded-xl" />
+                <Skeleton className="h-14 w-full rounded-xl" />
+              </div>
+            ) : historyEvents.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-10 text-center">
+                <Bell className="mx-auto size-10 text-slate-400" />
+                <h2 className="mt-3 text-lg font-semibold text-slate-900">No Events Yet</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  You&apos;ll see events here when the alert triggers.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {historyEvents.map((event) => {
+                  const eventPrice = resolveEventPrice(event);
+                  const eventTime = formatEventDate(resolveEventTimestamp(event));
+                  return (
+                    <article
+                      key={event.alertEventId}
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-3"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-rose-600">
+                          {eventPrice != null ? formatPrice(eventPrice) : 'Price unavailable'}
+                        </p>
+                        <p className="text-xs text-slate-500">{eventTime}</p>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <PriceAlertDialog
         key={`edit-alert-${editingRule?.alertRuleId ?? 'none'}-${editingRule ? 'open' : 'closed'}`}

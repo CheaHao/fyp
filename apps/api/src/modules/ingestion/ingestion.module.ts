@@ -7,6 +7,7 @@ import { RetailersModule } from '@modules/retailers/retailers.module';
 import { ProductsModule } from '@modules/products/products.module';
 import { PricingModule } from '@modules/pricing/pricing.module';
 import { ApprovalsModule } from '@modules/approvals/approvals.module';
+import { AlertsModule } from '@modules/alerts/alerts.module';
 import { IngestionController, DiscoveredProductsController } from './controllers';
 import { IRetailerAdapter } from './interfaces';
 import {
@@ -15,6 +16,7 @@ import {
   ScraperPlaywrightService,
   ProductSeedingService,
   CategoryHintMapService,
+  DietaryTagInferenceService,
   DiscoveredProductConversionService,
 } from './services';
 import { DiscoveredProductsRepository } from './repositories';
@@ -57,12 +59,14 @@ import {
     ProductsModule,
     PricingModule,
     ApprovalsModule,
+    AlertsModule,
   ],
   controllers: [IngestionController, DiscoveredProductsController],
   providers: [
     IngestionService,
     ProductSeedingService,
     CategoryHintMapService,
+    DietaryTagInferenceService,
     DiscoveredProductConversionService,
     ScraperHttpService,
     ScraperPlaywrightService,
