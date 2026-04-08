@@ -109,6 +109,7 @@ export default function ImportsPage() {
           <span className="text-muted-foreground text-sm">
             {i.rowsLoaded ?? 0} / {i.rowsRead ?? 0}
             {i.rowsRejected ? ` (${i.rowsRejected} rejected)` : ''}
+            {i.rowsSkipped ? ` (${i.rowsSkipped} skipped)` : ''}
           </span>
         );
       },

@@ -248,6 +248,7 @@ export interface OpendosmImport {
   rowsRead: number | null;
   rowsLoaded: number | null;
   rowsRejected: number | null;
+  rowsSkipped: number | null;
   uploadedAt: string;
   startedAt: string | null;
   finishedAt: string | null;

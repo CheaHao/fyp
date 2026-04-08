@@ -89,6 +89,7 @@ export const opendosmImports = pgTable('opendosm_imports', {
   rowsRead: integer('rows_read'),
   rowsLoaded: integer('rows_loaded'),
   rowsRejected: integer('rows_rejected'),
+  rowsSkipped: integer('rows_skipped'),
   uploadedAt: timestamp('uploaded_at', { withTimezone: true }).notNull().defaultNow(),
   startedAt: timestamp('started_at', { withTimezone: true }),
   finishedAt: timestamp('finished_at', { withTimezone: true }),

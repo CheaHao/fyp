@@ -63,6 +63,7 @@ export class ImportsService {
     if (dto.rowsRead !== undefined) updateData.rowsRead = dto.rowsRead;
     if (dto.rowsLoaded !== undefined) updateData.rowsLoaded = dto.rowsLoaded;
     if (dto.rowsRejected !== undefined) updateData.rowsRejected = dto.rowsRejected;
+    if (dto.rowsSkipped !== undefined) updateData.rowsSkipped = dto.rowsSkipped;
     if (dto.errorSummary !== undefined) updateData.errorSummary = dto.errorSummary;
 
     const updated = await this.importsRepo.update(id, updateData);
@@ -100,6 +101,7 @@ export class ImportsService {
       rowsRead: record.rowsRead,
       rowsLoaded: record.rowsLoaded,
       rowsRejected: record.rowsRejected,
+      rowsSkipped: record.rowsSkipped,
       uploadedAt: record.uploadedAt,
       startedAt: record.startedAt,
       finishedAt: record.finishedAt,
@@ -181,6 +183,7 @@ export class ImportsService {
     let rowsRead = 0;
     let rowsLoaded = 0;
     let rowsRejected = 0;
+    let rowsSkipped = 0;
 
     try {
       // Pre-load valid item codes to filter out FK violations
@@ -210,9 +213,10 @@ export class ImportsService {
         try {
           const inserted = await this.opendosmPricesRepo.createBatch(prices);
           rowsLoaded += inserted;
+          rowsSkipped += prices.length - inserted;
         } catch (err) {
           this.logger.warn(`Batch insert failed for import ${importId}: ${(err as Error).message}`);
-          rowsRejected += batch.length;
+          rowsRejected += prices.length;
         }
 
         // Update progress periodically
@@ -220,6 +224,7 @@ export class ImportsService {
           rowsRead,
           rowsLoaded,
           rowsRejected,
+          rowsSkipped,
         } as any);
       }
 
@@ -228,6 +233,7 @@ export class ImportsService {
         rowsRead,
         rowsLoaded,
         rowsRejected,
+        rowsSkipped,
         finishedAt: new Date(),
       } as any);
 
@@ -240,6 +246,7 @@ export class ImportsService {
         rowsRead,
         rowsLoaded,
         rowsRejected,
+        rowsSkipped,
         finishedAt: new Date(),
         errorSummary: (error as Error).message,
       } as any);

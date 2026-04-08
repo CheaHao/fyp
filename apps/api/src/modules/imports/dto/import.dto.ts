@@ -39,6 +39,11 @@ export class UpdateOpendosmImportDto {
   @Min(0)
   rowsRejected?: number;
 
+  @IsInt()
+  @IsOptional()
+  @Min(0)
+  rowsSkipped?: number;
+
   @IsString()
   @IsOptional()
   errorSummary?: string;
@@ -57,6 +62,7 @@ export class OpendosmImportResponseDto {
   rowsRead!: number | null;
   rowsLoaded!: number | null;
   rowsRejected!: number | null;
+  rowsSkipped!: number | null;
   uploadedAt!: Date;
   startedAt!: Date | null;
   finishedAt!: Date | null;
