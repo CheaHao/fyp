@@ -15,14 +15,14 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "dev.valuetrack.mobile",
+      "bundleIdentifier": "com.valuetrack.app",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "ValueTrack uses your location to find nearby stores.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "dev.valuetrack.mobile",
+      "package": "com.valuetrack.app",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#2B8A3E",
