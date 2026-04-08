@@ -40,8 +40,8 @@ export async function registerForPushNotifications(): Promise<string | null> {
     });
   }
 
-  const tokenData = await Notifications.getExpoPushTokenAsync();
-  return tokenData.data;
+  const tokenData = await Notifications.getDevicePushTokenAsync();
+  return tokenData.data as string;
 }
 
 export async function registerDeviceToken(pushToken: string): Promise<void> {

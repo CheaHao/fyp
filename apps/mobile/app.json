@@ -23,6 +23,7 @@
     },
     "android": {
       "package": "dev.valuetrack.mobile",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#2B8A3E",
         "foregroundImage": "./assets/android-icon-foreground.png",

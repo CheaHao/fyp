@@ -7,6 +7,7 @@ import {
   timestamp,
   text,
   index,
+  uniqueIndex,
   unique,
 } from 'drizzle-orm/pg-core';
 import { products } from './products';
@@ -60,7 +61,7 @@ export const opendosmPrices = pgTable(
     loadedAt: timestamp('loaded_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    index('idx_opendosm_prices_item_date').on(table.itemCode, table.date),
+    uniqueIndex('idx_opendosm_prices_item_date_price').on(table.itemCode, table.date, table.price),
     index('idx_opendosm_prices_batch').on(table.sourceBatchId),
   ],
 );

@@ -54,15 +54,12 @@ export function useUploadLookupItem() {
 export function useUploadPricecatcher() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, datasetVersion }: { file: File; datasetVersion?: string }) => {
-      const formData = new FormData();
-      formData.append('file', file);
-      if (datasetVersion) formData.append('datasetVersion', datasetVersion);
-      return apiClient.post<ApiResponse<OpendosmImport>>(
+    mutationFn: ({ file, datasetVersion }: { file: File; datasetVersion?: string }) =>
+      apiClient.upload<ApiResponse<OpendosmImport>>(
         '/imports/opendosm/pricecatcher',
-        formData,
-      );
-    },
+        file,
+        datasetVersion ? { datasetVersion } : undefined,
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: importKeys.lists() }),
   });
 }

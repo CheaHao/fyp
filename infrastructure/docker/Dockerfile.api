@@ -67,6 +67,13 @@ COPY --from=builder /app/packages/config ./packages/config
 COPY --from=builder /app/packages/shared-types ./packages/shared-types
 COPY --from=builder /app/apps/api/src/database/migrations ./dist/database/migrations
 
+# ESM-only packages (hyparquet) ignore NODE_PATH — resolution walks up from
+# /app/dist/ to /app/node_modules/. Symlink into the .pnpm virtual store so
+# ESM realpath resolution finds transitive deps (fzstd, hysnappy) as siblings.
+RUN rm -f node_modules/hyparquet node_modules/hyparquet-compressors \
+ && ln -s .pnpm/hyparquet@1.25.1/node_modules/hyparquet node_modules/hyparquet \
+ && ln -s .pnpm/hyparquet-compressors@1.1.1/node_modules/hyparquet-compressors node_modules/hyparquet-compressors
+
 RUN mkdir -p /app/uploads
 
 EXPOSE 3000

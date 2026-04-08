@@ -121,13 +121,15 @@ export class ImportsService {
 
     const rows = await this.parquetParser.parseLookupItem(file.path);
 
-    const items = rows.map((row) => ({
-      itemCode: String(row.item_code),
-      item: row.item,
-      unit: row.unit ?? null,
-      itemGroup: row.item_group ?? null,
-      itemCategory: row.item_category ?? null,
-    }));
+    const items = rows
+      .filter((row) => row.item_code > 0 && row.item)
+      .map((row) => ({
+        itemCode: String(row.item_code),
+        item: row.item,
+        unit: row.unit ?? null,
+        itemGroup: row.item_group ?? null,
+        itemCategory: row.item_category ?? null,
+      }));
 
     const upserted = await this.opendosmItemsRepo.upsertBatch(items);
     this.logger.log(`Lookup item upload complete: ${upserted} items upserted`);
@@ -145,10 +147,11 @@ export class ImportsService {
   ): Promise<OpendosmImportResponseDto> {
     const record = await this.importsRepo.create({
       userId,
+      status: 'processing',
       filePath: file.path,
       fileName: file.originalname,
       datasetVersion: datasetVersion ?? null,
-    });
+    } as any);
 
     await this.importQueue.add('opendosm-pricecatcher', {
       importId: record.opendosmImportId,
@@ -180,15 +183,29 @@ export class ImportsService {
     let rowsRejected = 0;
 
     try {
+      // Pre-load valid item codes to filter out FK violations
+      const allItems = await this.opendosmItemsRepo.findAll();
+      const validItemCodes = new Set(allItems.map((i) => i.itemCode));
+      this.logger.log(`Loaded ${validItemCodes.size} valid item codes for FK filtering`);
+
       for await (const batch of this.parquetParser.parsePricecatcher(record.filePath)) {
         rowsRead += batch.length;
 
-        const prices = batch.map((row) => ({
-          itemCode: String(row.item_code),
-          date: row.date,
-          price: String(row.price),
-          sourceBatchId: batchId,
-        }));
+        const prices = batch
+          .filter((row) => validItemCodes.has(String(row.item_code)))
+          .map((row) => ({
+            itemCode: String(row.item_code),
+            date: row.date instanceof Date ? row.date.toISOString().slice(0, 10) : String(row.date),
+            price: String(row.price),
+            sourceBatchId: batchId,
+          }));
+
+        const skipped = batch.length - prices.length;
+        if (skipped > 0) {
+          rowsRejected += skipped;
+        }
+
+        if (prices.length === 0) continue;
 
         try {
           const inserted = await this.opendosmPricesRepo.createBatch(prices);

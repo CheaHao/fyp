@@ -12,7 +12,8 @@
       "Bash(find /d/dev/valuetrack -name Dockerfile* -type f)",
       "Bash(find /d/dev/valuetrack -path *migrations* -name *.sql)",
       "Bash(grep -l \"price_predictions\" /d/dev/valuetrack/infrastructure/migrations/*.sql)",
-      "Bash(docker exec:*)"
+      "Bash(docker exec:*)",
+      "Bash(ls -la /d/dev/valuetrack/*.md /d/dev/valuetrack/README*)"
     ]
   }
 }

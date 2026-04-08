@@ -91,8 +91,8 @@ async function asyncBufferFromFile(filename: string) {
 
 /** A single row from a pricecatcher_YYYY-MM.parquet file */
 export interface PricecatcherRow {
-  /** Observation date in YYYY-MM-DD format */
-  date: string;
+  /** Observation date (Date object from parquet, or string in YYYY-MM-DD format) */
+  date: Date | string;
   /** Unique code identifying the retail premise (store location) */
   premise_code: number;
   /** Product identifier that maps to lookup_item.item_code */

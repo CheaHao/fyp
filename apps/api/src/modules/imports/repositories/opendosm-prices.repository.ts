@@ -25,6 +25,7 @@ export class OpendosmPricesRepository {
     const result = await this.db
       .insert(opendosmPrices)
       .values(prices)
+      .onConflictDoNothing()
       .returning({ id: opendosmPrices.opendosmPriceId });
 
     return result.length;

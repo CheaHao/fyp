@@ -156,7 +156,6 @@ export default function MappingsPage() {
             </SelectItem>
             <SelectItem value="approved">Approved</SelectItem>
             <SelectItem value="rejected">Rejected</SelectItem>
-            <SelectItem value="auto_matched">Auto-Matched</SelectItem>
           </SelectContent>
         </Select>
       </div>
