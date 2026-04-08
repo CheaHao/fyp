@@ -4,6 +4,10 @@
 **/.pytest_cache
 \*\*/**pycache**
 
+# Prebuilt native directories (CNG — EAS runs expo prebuild on server)
+apps/mobile/android
+apps/mobile/ios
+
 # Node / build junk
 
 node_modules
