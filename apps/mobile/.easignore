@@ -1,0 +1,9 @@
+# Exclude prebuilt native directories — EAS runs expo prebuild fresh
+/android
+/ios
+
+node_modules
+.expo
+.expo-shared
+.DS_Store
+Thumbs.db
