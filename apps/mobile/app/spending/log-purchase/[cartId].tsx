@@ -60,7 +60,7 @@ export default function LogPurchaseScreen() {
   const [itemPrices, setItemPrices] = useState<Record<string, DraftPrice>>({});
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  const bestRetailer = compData?.retailers?.[0];
+  const bestRetailer = compData?.cheapest;
   const items = cartData?.items ?? [];
   const { data: productMap, isLoading: productsLoading } = useProductsByIds(
     items.map((item) => item.productId),
@@ -78,10 +78,10 @@ export default function LogPurchaseScreen() {
     if (!bestRetailer || Object.keys(itemPrices).length > 0) return;
 
     const prices: Record<string, DraftPrice> = {};
-    for (const comparisonItem of bestRetailer.items) {
+    for (const comparisonItem of bestRetailer.assignments) {
       prices[comparisonItem.productId] = {
         qty: '1',
-        price: comparisonItem.available && comparisonItem.price != null ? String(comparisonItem.price) : '',
+        price: comparisonItem.price !== '' ? comparisonItem.price : '',
       };
     }
     setItemPrices(prices);
@@ -216,7 +216,7 @@ export default function LogPurchaseScreen() {
                   numberOfLines={2}
                   style={[typography.bodyMedium, { color: theme.colors.text }]}
                 >
-                  {bestRetailer?.supermarketName ?? 'Unknown'}
+                  {bestRetailer?.stores[0]?.supermarketName ?? 'Unknown'}
                 </Text>
               </View>
             </View>

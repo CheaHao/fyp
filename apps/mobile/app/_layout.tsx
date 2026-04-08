@@ -15,8 +15,8 @@ function RootLayoutNav() {
   const router = useRouter();
   const segments = useSegments();
   const theme = useTheme();
-  const notificationListener = useRef<Notifications.EventSubscription>();
-  const responseListener = useRef<Notifications.EventSubscription>();
+  const notificationListener = useRef<Notifications.EventSubscription | undefined>(undefined);
+  const responseListener = useRef<Notifications.EventSubscription | undefined>(undefined);
 
   useEffect(() => {
     if (isLoading) return;
@@ -53,9 +53,7 @@ function RootLayoutNav() {
       <Stack
         screenOptions={{
           headerShown: false,
-          headerBackTitleVisible: false,
           headerBackButtonDisplayMode: 'minimal',
-          headerBackTitle: '',
         }}
       >
         <Stack.Screen name="(auth)" />
