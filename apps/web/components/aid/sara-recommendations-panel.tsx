@@ -308,7 +308,7 @@ export function SaraRecommendationsPanel({ programId }: SaraRecommendationsPanel
               Smart basket
             </div>
             <h2 className="mt-2 font-display text-[1.5rem] font-semibold leading-tight tracking-tight text-slate-950">
-              Basket Builder
+              MyKasih Basket Builder
             </h2>
           </div>
           <div className="min-w-[180px] rounded-xl bg-white/85 px-4 py-3">

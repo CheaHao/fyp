@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Text, View } from 'react-native';
-import { ShoppingBag } from 'lucide-react-native';
+import { ShoppingBag, ShoppingCart, Tag } from 'lucide-react-native';
 import { useAidEligibleSupermarkets, useSaraRecommendations } from '@/hooks/use-aid';
 import { useCategories } from '@/hooks/use-categories';
 import { useEnsureCart, useAddCartItem } from '@/hooks/use-carts';
@@ -102,9 +102,12 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
       <View className="mb-3 rounded-2xl bg-primary-500/10 px-4 py-4">
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-[14px] font-semibold text-primary-600 dark:text-primary-400">
-              Suggested basket
-            </Text>
+            <View className="flex-row items-center gap-2">
+              <Tag size={14} color={theme.colors.primary} />
+              <Text className="text-[14px] font-semibold text-primary-600 dark:text-primary-400">
+                Suggested basket
+              </Text>
+            </View>
             <Text className="mt-1 text-[12px] leading-[17px] text-gray-500 dark:text-gray-400">
               {products.length} item{products.length !== 1 ? 's' : ''} selected
             </Text>
@@ -126,7 +129,7 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
       <Card elevated style={{ backgroundColor: theme.colors.surface }}>
         <View className="flex-row items-center justify-between">
           <Text className="text-lg font-semibold text-gray-900 dark:text-gray-50">
-            Basket Builder
+            MyKasih Basket Builder
           </Text>
           <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-500/10">
             <ShoppingBag size={18} color={theme.colors.primary} />
@@ -183,12 +186,13 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
                 contentContainerStyle={{ paddingTop: 4 }}
               />
               <Button
-                title="Add All to New Cart"
+                title="Add All to Cart"
                 onPress={handleAddAllToCart}
                 loading={addingToCart}
                 disabled={addingToCart}
                 fullWidth
                 style={{ marginTop: 4 }}
+                icon={<ShoppingCart size={16} color="#FFFFFF" />}
               />
             </View>
           )

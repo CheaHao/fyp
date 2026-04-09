@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Heart, Lightbulb, Package, TrendingDown, TrendingUp } from 'lucide-react-native';
+import { Heart, Package, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { Card, Badge } from '@/components/ui';
 import { formatPrice, resolveImageUri } from '@/lib/utils';
 import type { SaraBasketProduct } from '@/types';
@@ -101,18 +101,6 @@ export function SaraProductCard({ product }: SaraProductCardProps) {
             at {product.supermarketName}
           </Text>
         </View>
-
-        {/* Reasoning */}
-        {product.reasons.length > 0 ? (
-          <View className="mt-2 pt-2 border-t border-gray-100 dark:border-slate-800">
-            <View className="flex-row items-start gap-[6px]">
-              <Lightbulb size={12} color="#F59E0B" style={{ marginTop: 2 }} />
-              <Text className="text-[12px] leading-[17px] text-gray-600 dark:text-gray-400 flex-1">
-                {product.reasons[0]}
-              </Text>
-            </View>
-          </View>
-        ) : null}
       </Card>
     </TouchableOpacity>
   );

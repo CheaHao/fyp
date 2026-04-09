@@ -54,10 +54,10 @@ export default function SearchScreen() {
 
   const activeFilterCount = Number(Boolean(selectedCategory)) + Number(Boolean(selectedAidProgram));
   const selectedCategoryLabel = selectedCategory
-    ? categoryMap.get(selectedCategory) ?? 'Selected category'
+    ? (categoryMap.get(selectedCategory) ?? 'Selected category')
     : 'All categories';
   const selectedAidProgramLabel = selectedAidProgram
-    ? aidProgramMap.get(selectedAidProgram) ?? 'Selected program'
+    ? (aidProgramMap.get(selectedAidProgram) ?? 'Selected program')
     : 'Any program';
 
   const handleQueryChange = useCallback((text: string) => {
@@ -72,7 +72,15 @@ export default function SearchScreen() {
     aidProgramId: selectedAidProgram || undefined,
   });
 
-  const results = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
+  const results = useMemo(() => {
+    const all = data?.pages.flatMap((p) => p.data) ?? [];
+    const seen = new Set<string>();
+    return all.filter((item) => {
+      if (seen.has(item.productId)) return false;
+      seen.add(item.productId);
+      return true;
+    });
+  }, [data]);
 
   const renderItem = useCallback(
     ({ item }: { item: SearchResult }) => (
@@ -162,6 +170,9 @@ export default function SearchScreen() {
             if (hasNextPage) fetchNextPage();
           }}
           onEndReachedThreshold={0.5}
+          windowSize={5}
+          maxToRenderPerBatch={10}
+          removeClippedSubviews
           ListHeaderComponent={
             <Text
               className="text-[13px] leading-[18px] text-gray-500 dark:text-gray-400 pb-2"
@@ -181,5 +192,4 @@ export default function SearchScreen() {
   );
 }
 
-const styles = {
-} as const;
+const styles = {} as const;

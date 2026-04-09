@@ -2,6 +2,7 @@ import React from 'react';
 import {
   TouchableOpacity,
   Text,
+  View,
   ActivityIndicator,
   type ViewStyle,
   type TextStyle,
@@ -17,6 +18,7 @@ interface ButtonProps {
   style?: ViewStyle;
   textStyle?: TextStyle;
   fullWidth?: boolean;
+  icon?: React.ReactNode;
 }
 
 const variantClasses = {
@@ -57,6 +59,7 @@ export function Button({
   style,
   textStyle,
   fullWidth = false,
+  icon,
 }: ButtonProps) {
   return (
     <TouchableOpacity
@@ -72,12 +75,15 @@ export function Button({
           color={variant === 'primary' || variant === 'destructive' ? '#fff' : '#6B7280'}
         />
       ) : (
-        <Text
-          className={`${textVariantClasses[variant]} ${textSizeClasses[size]}`}
-          style={textStyle}
-        >
-          {title}
-        </Text>
+        <View className="flex-row items-center gap-2">
+          {icon}
+          <Text
+            className={`${textVariantClasses[variant]} ${textSizeClasses[size]}`}
+            style={textStyle}
+          >
+            {title}
+          </Text>
+        </View>
       )}
     </TouchableOpacity>
   );

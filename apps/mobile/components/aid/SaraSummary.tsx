@@ -1,30 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 import { ChevronDown, ChevronRight, MapPinned, Store, Wallet } from 'lucide-react-native';
 
-import { useAuth } from '@/contexts/auth-context';
 import { useAidEligibleSupermarkets } from '@/hooks/use-aid';
 import { useSupermarkets } from '@/hooks/use-retailers';
 import { getSupermarketImage } from '@/lib/supermarket-branding';
 import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import { formatPrice } from '@/lib/utils';
-import { Button, Card, EmptyState, Input } from '@/components/ui';
+import { Card, EmptyState } from '@/components/ui';
 import { SaraRecommendations } from './SaraRecommendations';
 import type { AidProgram } from '@/types';
-
-function parseBalance(value: string | number | null | undefined): number {
-  if (value == null) return Number.NaN;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : Number.NaN;
-
-  const normalized = value.trim().replace(/[^0-9.-]/g, '');
-  if (!normalized || normalized === '-' || normalized === '.' || normalized === '-.') {
-    return Number.NaN;
-  }
-
-  const parsed = Number.parseFloat(normalized);
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
-}
 
 interface SaraSummaryProps {
   program: AidProgram | null;
@@ -80,7 +65,6 @@ export function SaraSummary({
   onOpenMap,
 }: SaraSummaryProps) {
   const theme = useTheme();
-  const { user } = useAuth();
   const { data: supermarketsData, isLoading: supermarketsLoading } = useSupermarkets();
 
   const programId = program?.aidProgramId ?? '';
@@ -99,13 +83,6 @@ export function SaraSummary({
   );
   const eligibleCount = eligibleSupermarkets.length;
 
-  const balanceStorageKey = useMemo(
-    () => `aid-balance:${user?.userId ?? 'guest'}:${programId || 'sara'}`,
-    [programId, user?.userId],
-  );
-  const [balanceInput, setBalanceInput] = useState('0.00');
-  const [currentBalance, setCurrentBalance] = useState(0);
-  const [savingBalance, setSavingBalance] = useState(false);
   const [isSupermarketsExpanded, setIsSupermarketsExpanded] = useState(false);
 
   const supermarketPreview = useMemo(() => {
@@ -122,62 +99,6 @@ export function SaraSummary({
     return `${names.join(', ')} +${eligibleCount - 2} more`;
   }, [eligibleCount, eligibleSupermarkets, supermarketNameById]);
 
-  useEffect(() => {
-    let active = true;
-
-    async function loadBalance() {
-      let storedBalance: string | null = null;
-
-      try {
-        storedBalance = await SecureStore.getItemAsync(balanceStorageKey);
-      } catch {
-        storedBalance = null;
-      }
-
-      if (!active) return;
-
-      const initialBalance =
-        storedBalance ?? (program?.balance != null ? String(program.balance) : '0.00');
-      const parsedValue = parseBalance(initialBalance);
-      const parsedBalance = Number.isFinite(parsedValue) ? parsedValue : 0;
-      setCurrentBalance(parsedBalance);
-      setBalanceInput(parsedBalance.toFixed(2));
-    }
-
-    loadBalance();
-
-    return () => {
-      active = false;
-    };
-  }, [balanceStorageKey, program?.balance]);
-
-  const saveBalance = async (nextBalance: number) => {
-    const normalizedBalance = nextBalance.toFixed(2);
-    setCurrentBalance(nextBalance);
-    setBalanceInput(normalizedBalance);
-
-    try {
-      await SecureStore.setItemAsync(balanceStorageKey, normalizedBalance);
-    } catch {
-      // Keep the updated value in-memory even if device storage is unavailable.
-    }
-  };
-
-  const handleSaveBalance = async () => {
-    const nextBalance = parseBalance(balanceInput);
-    if (!Number.isFinite(nextBalance)) {
-      setBalanceInput(currentBalance.toFixed(2));
-      return;
-    }
-
-    try {
-      setSavingBalance(true);
-      await saveBalance(nextBalance);
-    } finally {
-      setSavingBalance(false);
-    }
-  };
-
   if (loading || !program || eligibilityLoading || supermarketsLoading) {
     return (
       <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
@@ -188,47 +109,6 @@ export function SaraSummary({
 
   return (
     <View style={styles.wrapper}>
-      <Card style={[styles.balanceCard, { backgroundColor: theme.colors.surface }]}>
-        <View style={styles.compactSectionHeader}>
-          <View style={[styles.sectionIcon, { backgroundColor: theme.colors.primary + '12' }]}>
-            <Wallet size={16} color={theme.colors.primary} />
-          </View>
-          <View style={styles.sectionCopy}>
-            <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
-              Current balance
-            </Text>
-            <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
-              Saved on this device
-            </Text>
-          </View>
-        </View>
-        <Text style={[styles.balanceValue, { color: theme.colors.text }]}>
-          {formatPrice(currentBalance)}
-        </Text>
-        <Text
-          style={[typography.small, { color: theme.colors.textSecondary, marginTop: spacing.xs }]}
-        >
-          Update the amount below before your next grocery run.
-        </Text>
-
-        <View style={styles.balanceControlsRow}>
-          <Input
-            value={balanceInput}
-            onChangeText={setBalanceInput}
-            placeholder="0.00"
-            keyboardType="decimal-pad"
-            containerStyle={styles.balanceInput}
-          />
-          <Button
-            title="Save"
-            onPress={handleSaveBalance}
-            loading={savingBalance}
-            size="md"
-            style={styles.balanceButton}
-          />
-        </View>
-      </Card>
-
       <Card style={[styles.supermarketCard, { backgroundColor: theme.colors.surface }]}>
         <View style={styles.sectionTitleRow}>
           <View style={styles.sectionHeadingRow}>
@@ -257,9 +137,7 @@ export function SaraSummary({
                 style={[styles.mapButton, { backgroundColor: theme.colors.primary }]}
               >
                 <MapPinned size={14} color="#FFFFFF" />
-                <Text style={[typography.small, { color: '#FFFFFF', fontWeight: '700' }]}>
-                  Map
-                </Text>
+                <Text style={[typography.small, { color: '#FFFFFF', fontWeight: '700' }]}>Map</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -438,27 +316,6 @@ const styles = StyleSheet.create({
   },
   heroCopy: {
     flex: 1,
-  },
-  balanceCard: {
-    padding: spacing.lg,
-  },
-  balanceValue: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '700',
-    marginTop: spacing.md,
-  },
-  balanceControlsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  balanceInput: {
-    flex: 1,
-  },
-  balanceButton: {
-    minWidth: 88,
   },
   supermarketCard: {
     padding: spacing.lg,

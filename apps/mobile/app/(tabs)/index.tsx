@@ -16,7 +16,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius, shadows } from '@/lib/theme';
 import { useCategories } from '@/hooks/use-categories';
 import { useMyCart, useCart } from '@/hooks/use-carts';
-import { useSpending } from '@/hooks/use-spending';
 import { useFeaturedProducts } from '@/hooks/use-search';
 import { useUnreadNotificationCount } from '@/hooks/use-notifications';
 import { SearchBar, Skeleton } from '@/components/ui';
@@ -305,7 +304,6 @@ export default function HomeScreen() {
   } = useCategories();
   const { data: myCart } = useMyCart();
   const { data: cartDetail } = useCart(myCart?.cartId ?? '');
-  const { data: spendingData, refetch: refetchSpending } = useSpending({ limit: 5 });
   const { data: featuredData, refetch: refetchFeatured } = useFeaturedProducts(10);
   const [refreshing, setRefreshing] = React.useState(false);
   const [carouselIndex, setCarouselIndex] = useState(0);
@@ -340,27 +338,6 @@ export default function HomeScreen() {
   }, [categories]);
 
   const recentItems: RecentItem[] = useMemo(() => {
-    const transactions = spendingData?.data ?? [];
-    const items: RecentItem[] = [];
-    for (const tx of transactions) {
-      if (tx.items) {
-        for (const item of tx.items) {
-          items.push({
-            id: item.spendingItemId,
-            name: item.product?.name ?? 'Product',
-            price: Number(item.unitPrice).toFixed(2),
-            productId: item.productId,
-            imageUrl: item.product?.imageUrl ?? null,
-            emoji: getProductEmoji(item.product?.name ?? ''),
-            categoryName: item.product?.categoryName ?? null,
-            isAidEligible: item.product?.isAidEligible ?? false,
-          });
-          if (items.length >= 5) return items;
-        }
-      }
-    }
-    if (items.length > 0) return items;
-
     const categoryMap = new Map(categories.map((c) => [c.categoryId, c.categoryName]));
     const featured = (featuredData?.data ?? []).filter((p) => p.imageUrl);
     if (featured.length > 0) {
@@ -378,7 +355,7 @@ export default function HomeScreen() {
     }
 
     return DEFAULT_RECENT_ITEMS;
-  }, [spendingData, featuredData, categories]);
+  }, [featuredData, categories]);
 
   const carouselItems = useMemo(() => {
     if (recentItems.length <= 1) return recentItems;
@@ -434,7 +411,7 @@ export default function HomeScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([refetchCategories(), refetchSpending(), refetchFeatured()]);
+    await Promise.all([refetchCategories(), refetchFeatured()]);
     setRefreshing(false);
   };
 
@@ -576,16 +553,16 @@ export default function HomeScreen() {
                   ]}
                 >
                   <Text style={[styles.recentSectionBadgeText, { color: theme.colors.primary }]}>
-                    Recently bought
+                    Popular items
                   </Text>
                 </View>
                 <Text style={[styles.recentSectionTitle, { color: theme.colors.text }]}>
-                  Jump back into your last basket
+                  Trending products
                 </Text>
                 <Text
                   style={[styles.recentSectionDescription, { color: theme.colors.textSecondary }]}
                 >
-                  {recentItems.length} products ready to reopen
+                  {recentItems.length} popular products to explore
                 </Text>
               </View>
             </View>

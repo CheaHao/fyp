@@ -11,7 +11,6 @@ import {
   Search,
   Settings,
   ShoppingCart,
-  TrendingDown,
   UserRound,
   X,
 } from 'lucide-react';
@@ -73,7 +72,6 @@ function ConsumerHeader() {
       <div className="mx-auto flex h-[64px] w-full max-w-[1280px] items-center gap-6 px-5 sm:px-8">
         <div className="flex shrink-0 items-center gap-5">
           <Link href="/home" className="flex shrink-0 items-center gap-2">
-            <TrendingDown className="size-[18px] text-lime-300" />
             <span className="font-sans text-sm font-semibold tracking-tight text-emerald-50">
               ValueTrack
             </span>
@@ -278,7 +276,6 @@ function ConsumerFooter() {
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-4">
           <div className="col-span-2 sm:col-span-1">
             <Link href="/home" className="flex items-center gap-2">
-              <TrendingDown className="size-5 text-lime-300" />
               <span className="font-display text-base font-semibold text-emerald-50">
                 ValueTrack
               </span>

@@ -462,7 +462,7 @@ export class CartItemsService {
     // ── Build cheapest option (always present) ──────────────────────────────
     const cheapestTags: ('cheapest' | 'nearest' | 'fewest_stops')[] = ['cheapest'];
     if (cheapestIsNearest) cheapestTags.push('nearest');
-    if (cheapestIsFewest) cheapestTags.push('fewest_stops');
+    if (cheapestIsFewest && !nearestIsFewest) cheapestTags.push('fewest_stops');
 
     const cheapestOption = buildOption(
       cheapestSubset,
@@ -477,7 +477,7 @@ export class CartItemsService {
     let nearestOption: ComparisonOptionDto | null = null;
     if (!cheapestIsNearest) {
       const nearestTags: ('cheapest' | 'nearest' | 'fewest_stops')[] = ['nearest'];
-      if (nearestIsFewest) nearestTags.push('fewest_stops');
+      if (nearestIsFewest && !cheapestIsFewest) nearestTags.push('fewest_stops');
 
       nearestOption = buildOption(
         nearestSubset,

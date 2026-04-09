@@ -9,7 +9,17 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Check, ChevronDown, X } from 'lucide-react-native';
+import {
+  Check,
+  ChevronDown,
+  Leaf,
+  LayoutGrid,
+  Sparkles,
+  Store,
+  Wallet,
+  X,
+  Zap,
+} from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { formatPrice } from '@/lib/utils';
 import type { DietaryTag, RecommendationPriority, SaraBasketFilters, Category } from '@/types';
@@ -53,12 +63,14 @@ function FilterRow({
   label,
   value,
   filled,
+  icon,
   onPress,
 }: {
   label: string;
   value: string;
   filled: boolean;
   required?: boolean;
+  icon?: React.ReactNode;
   onPress: () => void;
 }) {
   return (
@@ -71,17 +83,26 @@ function FilterRow({
         }`}
       >
         <View className="flex-row items-center justify-between">
-          <View className="flex-1">
-            <Text className="text-[11px] font-bold uppercase tracking-[0.6px] text-gray-400 dark:text-gray-500">
-              {label}
-            </Text>
-            <Text
-              className={`mt-1 text-[15px] font-semibold ${
-                filled ? 'text-gray-900 dark:text-gray-50' : 'text-gray-400 dark:text-gray-500'
-              }`}
-            >
-              {value}
-            </Text>
+          <View className="flex-row items-center flex-1 gap-3">
+            {icon ? (
+              <View
+                className={`h-9 w-9 items-center justify-center rounded-xl ${filled ? 'bg-primary-500/15' : 'bg-gray-100 dark:bg-slate-800'}`}
+              >
+                {icon}
+              </View>
+            ) : null}
+            <View className="flex-1">
+              <Text className="text-[11px] font-bold uppercase tracking-[0.6px] text-gray-400 dark:text-gray-500">
+                {label}
+              </Text>
+              <Text
+                className={`mt-1 text-[15px] font-semibold ${
+                  filled ? 'text-gray-900 dark:text-gray-50' : 'text-gray-400 dark:text-gray-500'
+                }`}
+              >
+                {value}
+              </Text>
+            </View>
           </View>
           <View className="flex-row items-center gap-2">
             {filled ? <Check size={16} color="#2B8A3E" /> : null}
@@ -366,6 +387,12 @@ export function SaraFilterBar({
           value={filters.budget ? formatPrice(filters.budget) : 'Set budget'}
           filled={filters.budget != null && filters.budget > 0}
           required
+          icon={
+            <Wallet
+              size={18}
+              color={filters.budget != null && filters.budget > 0 ? '#2B8A3E' : '#9CA3AF'}
+            />
+          }
           onPress={openBudgetSheet}
         />
 
@@ -374,6 +401,7 @@ export function SaraFilterBar({
           value={supermarketLabel}
           filled={!!filters.supermarketId}
           required
+          icon={<Store size={18} color={filters.supermarketId ? '#2B8A3E' : '#9CA3AF'} />}
           onPress={() => setShowSupermarketSheet(true)}
         />
 
@@ -382,6 +410,7 @@ export function SaraFilterBar({
           value={priorityLabel}
           filled={!!filters.priority}
           required
+          icon={<Zap size={18} color={filters.priority ? '#2B8A3E' : '#9CA3AF'} />}
           onPress={() => setShowPrioritySheet(true)}
         />
 
@@ -389,6 +418,12 @@ export function SaraFilterBar({
           label="Dietary"
           value={dietaryLabel}
           filled={(filters.dietaryTags?.length ?? 0) > 0}
+          icon={
+            <Leaf
+              size={18}
+              color={(filters.dietaryTags?.length ?? 0) > 0 ? '#2B8A3E' : '#9CA3AF'}
+            />
+          }
           onPress={() => setShowDietarySheet(true)}
         />
 
@@ -396,6 +431,12 @@ export function SaraFilterBar({
           label="Categories"
           value={categoryLabel}
           filled={(filters.categoryIds?.length ?? 0) > 0}
+          icon={
+            <LayoutGrid
+              size={18}
+              color={(filters.categoryIds?.length ?? 0) > 0 ? '#2B8A3E' : '#9CA3AF'}
+            />
+          }
           onPress={() => setShowCategorySheet(true)}
         />
 
@@ -409,13 +450,16 @@ export function SaraFilterBar({
               allFilled && !isPending ? 'bg-primary-500' : 'bg-gray-200 dark:bg-slate-700'
             }`}
           >
-            <Text
-              className={`text-[15px] font-semibold ${
-                allFilled && !isPending ? 'text-white' : 'text-gray-400 dark:text-gray-500'
-              }`}
-            >
-              {isPending ? 'Finding the best basket...' : 'Get Recommendations'}
-            </Text>
+            <View className="flex-row items-center gap-2">
+              <Sparkles size={16} color={allFilled && !isPending ? '#FFFFFF' : '#9CA3AF'} />
+              <Text
+                className={`text-[15px] font-semibold ${
+                  allFilled && !isPending ? 'text-white' : 'text-gray-400 dark:text-gray-500'
+                }`}
+              >
+                {isPending ? 'Finding the best basket...' : 'Get Recommendations'}
+              </Text>
+            </View>
           </View>
         </TouchableOpacity>
       </View>
