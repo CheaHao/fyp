@@ -4,9 +4,7 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "base": {
-      "prebuildCommand": "cp \"$GOOGLE_SERVICES_JSON\" google-services.json"
-    },
+    "base": {},
     "development": {
       "extends": "base",
       "developmentClient": true,

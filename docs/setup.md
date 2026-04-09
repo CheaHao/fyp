@@ -273,6 +273,20 @@ pnpm --filter @valuetrack/mobile run type-check
 
 ### Build for production (EAS)
 
+Before building for Android, upload your `google-services.json` as an EAS file secret (one-time setup):
+
+```bash
+cd apps/mobile
+eas env:create --scope project --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json
+```
+
+> If it already exists, update it with:
+> ```bash
+> eas env:update --scope project --name GOOGLE_SERVICES_JSON --value ./google-services.json
+> ```
+
+Then trigger a build:
+
 ```bash
 # Android
 pnpm --filter @valuetrack/mobile run build:android
@@ -280,6 +294,8 @@ pnpm --filter @valuetrack/mobile run build:android
 # iOS
 pnpm --filter @valuetrack/mobile run build:ios
 ```
+
+The `eas-build-post-install` script in `package.json` automatically copies the secret file into place before `expo prebuild` runs.
 
 ### Key details
 
