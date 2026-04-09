@@ -369,11 +369,10 @@ export default function ProductDetailScreen() {
     );
   };
 
-  const firstListingId = listings[0]?.productListingId;
   const thirtyDaysAgo = useMemo(() => subDays(new Date(), 30).toISOString().split('T')[0], []);
   const today = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { data: historyRes } = useDailyPriceHistory({
-    productListingId: firstListingId,
+    productId: id,
     startDate: thirtyDaysAgo,
     endDate: today,
   });

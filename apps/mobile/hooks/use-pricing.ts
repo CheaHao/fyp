@@ -75,20 +75,21 @@ const dailyHistoryKeys = {
 };
 
 export function useDailyPriceHistory(
-  params: { productListingId?: string; startDate?: string; endDate?: string } = {},
+  params: { productId?: string; productListingId?: string; startDate?: string; endDate?: string } = {},
 ) {
-  const { productListingId, startDate, endDate } = params;
+  const { productId, productListingId, startDate, endDate } = params;
   return useQuery({
-    queryKey: dailyHistoryKeys.list({ productListingId, startDate, endDate }),
+    queryKey: dailyHistoryKeys.list({ productId, productListingId, startDate, endDate }),
     queryFn: () => {
       const qs = new URLSearchParams();
+      if (productId) qs.set('productId', productId);
       if (productListingId) qs.set('productListingId', productListingId);
       if (startDate) qs.set('startDate', startDate);
       if (endDate) qs.set('endDate', endDate);
       return apiClient.get<{ data: DailyPriceHistory[] }>(`/price-histories/daily?${qs}`);
     },
     staleTime: STALE_TIME_LIST,
-    enabled: !!productListingId && !!startDate && !!endDate,
+    enabled: (!!productId || !!productListingId) && !!startDate && !!endDate,
   });
 }
 

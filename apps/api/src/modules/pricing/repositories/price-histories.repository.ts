@@ -314,6 +314,32 @@ export class PriceHistoriesRepository {
     return rows.rows;
   }
 
+  /**
+   * Get daily-aggregated price history for ALL listings of a product within a date range.
+   * Returns one row per day with the lowest price observed across all listings that day.
+   * Used by product detail chart APIs to show a complete price trend.
+   */
+  async findDailyByProductIdAndDateRange(
+    productId: string,
+    startDate: Date,
+    endDate: Date,
+  ): Promise<{ date: string; price: string; currency: string }[]> {
+    const rows = await this.db.execute<{ date: string; price: string; currency: string }>(sql`
+      SELECT
+        DATE(ph.observed_at AT TIME ZONE 'UTC') AS date,
+        MIN(ph.price)::text AS price,
+        (array_agg(ph.currency ORDER BY ph.observed_at DESC))[1] AS currency
+      FROM price_histories ph
+      INNER JOIN product_listings pl ON pl.product_listing_id = ph.product_listing_id
+      WHERE pl.product_id = ${productId}
+        AND ph.observed_at >= ${startDate}
+        AND ph.observed_at <= ${endDate}
+      GROUP BY DATE(ph.observed_at AT TIME ZONE 'UTC')
+      ORDER BY date ASC
+    `);
+    return rows.rows;
+  }
+
   async delete(priceHistoryId: string): Promise<boolean> {
     const result = await this.db
       .delete(priceHistories)

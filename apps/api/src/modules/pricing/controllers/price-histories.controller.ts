@@ -75,9 +75,17 @@ export class PriceHistoriesController {
   @Get('daily')
   async findDaily(
     @Query('productListingId') productListingId: string,
+    @Query('productId') productId: string,
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
   ) {
+    if (productId) {
+      return this.priceHistoriesService.findDailyByProductIdAndDateRange(
+        productId,
+        startDate,
+        endDate,
+      );
+    }
     return this.priceHistoriesService.findDailyByListingIdAndDateRange(
       productListingId,
       startDate,

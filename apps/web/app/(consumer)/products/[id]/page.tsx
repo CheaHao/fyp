@@ -455,8 +455,6 @@ export default function ProductDetailPage() {
       .slice(0, 20);
   }, [selectedNearbyStore, storesRes?.data, supermarketNameById]);
 
-  const historyListingId =
-    cheapest?.listingId ?? listingsRes?.data?.[0]?.productListingId ?? undefined;
   const historyStartDate = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() - 60);
@@ -465,7 +463,7 @@ export default function ProductDetailPage() {
   const historyEndDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const { data: historyRes, isLoading: historyLoading } = useDailyPriceHistory({
-    productListingId: historyListingId,
+    productId: productId,
     startDate: historyStartDate,
     endDate: historyEndDate,
   });

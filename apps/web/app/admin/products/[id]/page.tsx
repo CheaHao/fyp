@@ -61,8 +61,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const supermarkets = supermarketsRes?.data ?? [];
   const supermarketMap = new Map(supermarkets.map((s) => [s.supermarketId, s.name]));
 
-  // Get price history for the first listing (if any)
-  const firstListingId = listings[0]?.productListingId;
+  // Get price history for the product (across all listings)
   const thirtyDaysAgo = useMemo(() => {
     const date = new Date();
     date.setDate(date.getDate() - 30);
@@ -70,7 +69,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   }, []);
   const today = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { data: priceHistoryRes } = useDailyPriceHistory({
-    productListingId: firstListingId,
+    productId: id,
     startDate: thirtyDaysAgo,
     endDate: today,
   });
@@ -237,9 +236,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               Price History
             </CardTitle>
             <CardDescription>
-              {firstListingId
-                ? `Showing history for first listing · ${chartData.length} data points`
-                : 'No listings linked to this product'}
+              {`Showing history across all listings · ${chartData.length} data points`}
             </CardDescription>
           </CardHeader>
           <CardContent>

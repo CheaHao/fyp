@@ -118,6 +118,19 @@ export class PriceHistoriesService {
     return { data: rows };
   }
 
+  async findDailyByProductIdAndDateRange(
+    productId: string,
+    startDate: string,
+    endDate: string,
+  ): Promise<{ data: DailyPriceHistoryDto[] }> {
+    const rows = await this.priceHistoriesRepository.findDailyByProductIdAndDateRange(
+      productId,
+      new Date(startDate),
+      new Date(endDate),
+    );
+    return { data: rows };
+  }
+
   async findAll(page: number = 1, limit: number = 20) {
     const { data, total } = await this.priceHistoriesRepository.findAll(page, limit);
     return {
