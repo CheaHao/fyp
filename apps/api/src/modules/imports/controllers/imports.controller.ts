@@ -1,25 +1,43 @@
 // ─── OPENDOSM IMPORT PIPELINE — HTTP ENTRY POINTS ───────────────────────────
 //
-// ImportsController exposes two upload flows and one admin review workflow:
+// ImportsController exposes the full OpenDOSM import pipeline via HTTP:
 //
-//   1. Sync upload (lookup_item):
-//      POST /imports/opendosm/lookup-item
-//      Accepts lookup_item.parquet (≤50MB). Multer saves the file to disk,
-//      ImportsService.uploadLookupItem() parses it via ParquetParserService
-//      and upserts all rows into opendosm_items. Returns immediately with count.
+//   1A. Sync upload (lookup_item catalog):
+//       POST /imports/opendosm/lookup-item
+//       Accepts lookup_item.parquet (≤50MB). Multer saves the file to disk,
+//       ImportsService.uploadLookupItem() parses it via ParquetParserService
+//       and upserts all rows into opendosm_items. Returns immediately with count.
 //
-//   2. Async upload (pricecatcher):
-//      POST /imports/opendosm/pricecatcher
-//      Accepts pricecatcher_YYYY-MM.parquet (≤500MB). Multer saves the file,
-//      ImportsService.uploadPricecatcher() creates an opendosm_imports record
-//      and enqueues a BullMQ job. Returns 201 immediately; the worker streams
-//      the file in the background and writes to opendosm_prices (staging table).
+//   1B. Async upload (pricecatcher staging):
+//       POST /imports/opendosm/pricecatcher
+//       Accepts pricecatcher_YYYY-MM.parquet (≤500MB). Multer saves the file,
+//       ImportsService.uploadPricecatcher() creates an opendosm_imports record
+//       and enqueues a BullMQ job. Returns 201 immediately; the worker streams
+//       the file in the background and writes to opendosm_prices (staging table).
+//
+//   2. Async pipeline (Stage 2 + Stage 3 — primary UI entry point):
+//      POST /imports/opendosm/run-pipeline
+//      Queries all completed opendosm_imports uploads then enqueues a single
+//      'opendosm-pipeline' BullMQ job. The worker runs matchAll() followed
+//      immediately by importFromUploads(), guaranteeing matching completes
+//      before price import begins.
 //
 //   3. Mapping admin endpoints:
 //      GET  /imports/opendosm/mappings          → paginated pending_review items
 //      PATCH /imports/opendosm/mappings/:id     → approve or reject a mapping
 //      These support the human review step that gates which items flow into
-//      the canonical price_histories table during CLI Stage 3.
+//      the canonical price_histories table.
+//
+//   (Advanced — not exposed in the UI)
+//   4. Async matching only:
+//      POST /imports/opendosm/match
+//      Enqueues only Stage 2 (matchAll). Useful for re-running matching
+//      without triggering a price import.
+//
+//   5. Async price import only:
+//      POST /imports/opendosm/price-import
+//      Enqueues only Stage 3 (importFromUploads). Useful for re-running
+//      price import after approving additional mappings.
 //
 // File storage:
 //   Both upload endpoints use the shared opendosmStorage (Multer diskStorage)
@@ -56,12 +74,14 @@ import { extname, join } from 'path';
 import { randomUUID } from 'crypto';
 import { ImportsService } from '../services';
 import { CreateOpendosmImportDto, UpdateOpendosmImportDto, UploadOpendosmFileDto } from '../dto';
-import { ProductOpendosmMappingsRepository } from '../repositories';
+import { ProductOpendosmMappingsRepository, OpendosmImportsRepository } from '../repositories';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { QueueName, MappingStatus } from '@valuetrack/shared-types';
 import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
-import { MappingStatus } from '@valuetrack/shared-types';
 import { STAFF_AND_ABOVE } from '@common/constants/permissions';
 
 /**
@@ -105,6 +125,8 @@ export class ImportsController {
   constructor(
     private readonly importsService: ImportsService,
     private readonly mappingsRepo: ProductOpendosmMappingsRepository,
+    private readonly opendosmImportsRepo: OpendosmImportsRepository,
+    @InjectQueue(QueueName.IMPORT) private readonly importQueue: Queue,
   ) {}
 
   @Post()
@@ -245,8 +267,9 @@ export class ImportsController {
    * initial state set by the matching pipeline, not a valid transition target).
    * Optional adminNotes allows reviewers to document their reasoning.
    *
-   * Approving a mapping makes it eligible for the next CLI Stage 3 run,
-   * which imports price data from pricecatcher files into price_histories.
+   * Approving a mapping makes it eligible for the next
+   * POST /imports/opendosm/price-import run, which imports price data from
+   * pricecatcher files into price_histories.
    */
   @Patch('opendosm/mappings/:id')
   async updateMapping(
@@ -262,5 +285,109 @@ export class ImportsController {
       throw new BadRequestException(`Mapping ${id} not found`);
     }
     return updated;
+  }
+
+  // ─── OpenDOSM Pipeline Action Endpoints ─────────────────────────────────
+
+  /**
+   * Stage 2 + 3 — Run the full pipeline in one shot (primary UI entry point).
+   *
+   * Queries all completed opendosm_imports uploads, then enqueues a single
+   * 'opendosm-pipeline' BullMQ job. The worker runs these two steps in order:
+   *   1. matchAll()           — translate + fuzzy-match opendosm_items → mappings
+   *   2. importFromUploads()  — write approved prices into price_histories
+   *
+   * Sequential execution within one job guarantees that matching (and any new
+   * auto_approved mappings it creates) completes before the price import reads
+   * the mappings table.
+   *
+   * Resume-safe: files already imported are skipped by importFromUploads().
+   * Idempotent matching: items already mapped are skipped by matchAll().
+   */
+  @Post('opendosm/run-pipeline')
+  async triggerPipeline() {
+    const allUploads = [];
+    let page = 1;
+    const limit = 100;
+
+    // Fetch all completed uploads (paginated to avoid memory issues)
+    while (true) {
+      const result = await this.opendosmImportsRepo.findAll({ status: 'completed', page, limit });
+      allUploads.push(...result.data);
+      if (allUploads.length >= result.total) break;
+      page++;
+    }
+
+    if (allUploads.length === 0) {
+      throw new BadRequestException(
+        'No completed pricecatcher uploads found. Upload at least one pricecatcher file before running the pipeline.',
+      );
+    }
+
+    const uploads = allUploads.map((record) => ({
+      filePath: record.filePath,
+      fileName: record.fileName,
+      datasetVersion: record.datasetVersion ?? null,
+    }));
+
+    const job = await this.importQueue.add('opendosm-pipeline', { uploads });
+    return {
+      message: 'Pipeline job enqueued — matching then price import will run sequentially',
+      jobId: job.id,
+      filesQueued: uploads.length,
+    };
+  }
+
+  /**
+   * Stage 2 only — Translate + fuzzy-match (advanced, not exposed in the UI).
+   *
+   * Enqueues only matchAll(). Useful for re-running matching without
+   * triggering a full price import, e.g. after manually editing mappings.
+   */
+  @Post('opendosm/match')
+  async triggerMatch() {
+    const job = await this.importQueue.add('opendosm-match', {});
+    return { message: 'Matching job enqueued', jobId: job.id };
+  }
+
+  /**
+   * Stage 3 only — Price history import (advanced, not exposed in the UI).
+   *
+   * Enqueues only importFromUploads(). Useful for re-running price import
+   * after approving additional pending_review mappings.
+   *
+   * Resume-safe: files whose batchId already exists in price_histories are
+   * skipped automatically by importFromUploads().
+   */
+  @Post('opendosm/price-import')
+  async triggerPriceImport() {
+    const allUploads = [];
+    let page = 1;
+    const limit = 100;
+
+    // Fetch all completed uploads (paginated to avoid memory issues)
+    while (true) {
+      const result = await this.opendosmImportsRepo.findAll({ status: 'completed', page, limit });
+      allUploads.push(...result.data);
+      if (allUploads.length >= result.total) break;
+      page++;
+    }
+
+    if (allUploads.length === 0) {
+      throw new BadRequestException('No completed imports found to process');
+    }
+
+    const uploads = allUploads.map((record) => ({
+      filePath: record.filePath,
+      fileName: record.fileName,
+      datasetVersion: record.datasetVersion ?? null,
+    }));
+
+    const job = await this.importQueue.add('opendosm-price-import', { uploads });
+    return {
+      message: 'Price import job enqueued',
+      jobId: job.id,
+      filesQueued: uploads.length,
+    };
   }
 }

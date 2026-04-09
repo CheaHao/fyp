@@ -1,10 +1,14 @@
 // ─── PRICECATCHER PRICE IMPORT SERVICE ─────────────────────────────────────────
 //
-// Step 3 (final step) of the OpenDOSM import pipeline. Responsible for:
-//   1. Reading monthly pricecatcher_YYYY-MM.parquet files
+// Stage 3 (final stage) of the OpenDOSM import pipeline. Responsible for:
+//   1. Reading uploaded pricecatcher_YYYY-MM.parquet files (stored in opendosm_imports)
 //   2. Looking up approved product mappings for each item
 //   3. Creating product_listings under the virtual "OpenDOSM (DOSM)" supermarket
 //   4. Inserting price observations into the price_histories table
+//
+// Entry point: POST /imports/opendosm/price-import
+//   → enqueues BullMQ 'opendosm-price-import' job
+//   → OpendosmImportProcessor calls importFromUploads()
 //
 // Key design decisions:
 //   - Resume support: uses sourceBatchId ("opendosm-YYYY-MM") to detect and
@@ -49,7 +53,7 @@ const OPENDOSM_SUPERMARKET_NAME = 'OpenDOSM (DOSM)';
 
 /**
  * Summary statistics returned after processing all files.
- * Used by the CLI script to display a final report.
+ * Used by the caller to display a final report.
  */
 export interface PriceImportSummary {
   /** Number of parquet files processed (including skipped/resumed) */
@@ -73,6 +77,103 @@ export class PricecatcherPriceImportService {
     private readonly productListingsRepo: ProductListingsRepository,
     private readonly supermarketsRepo: SupermarketsRepository,
   ) {}
+
+  /**
+   * Import prices from all completed opendosm_imports uploads into price_histories.
+   *
+   * Called by OpendosmImportProcessor for the 'opendosm-price-import' job, which is
+   * enqueued by POST /imports/opendosm/price-import. The controller passes all
+   * opendosm_imports records with status='completed' as the uploads array.
+   *
+   * Pipeline:
+   *   1. Ensure virtual "OpenDOSM (DOSM)" supermarket exists
+   *   2. Pre-load all approved mappings into an in-memory Map<itemCode, mapping>
+   *   3. For each upload record:
+   *      a. Derive batchId from datasetVersion (preferred) or fileName pattern
+   *      b. Check resume status via countBySourceBatchId (skip if already imported)
+   *      c. Call importFile() to stream parquet and insert price_histories
+   *
+   * BatchId derivation (for resume compatibility with historical data):
+   *   datasetVersion "2024-12"        → "opendosm-2024-12"
+   *   fileName "pricecatcher_2024-12" → "opendosm-2024-12"
+   *   fallback                        → "opendosm-{fileName}"
+   *
+   * @param uploads  List of completed opendosm_imports records to process
+   * @returns Summary with counts of files processed, prices inserted, skipped, and errors
+   */
+  async importFromUploads(
+    uploads: Array<{ filePath: string; fileName: string; datasetVersion: string | null }>,
+  ): Promise<PriceImportSummary> {
+    const summary: PriceImportSummary = {
+      filesProcessed: 0,
+      pricesInserted: 0,
+      pricesSkippedNoMapping: 0,
+      errors: 0,
+    };
+
+    const supermarketId = await this.ensureOpendosmSupermarket();
+
+    const approvedMappings = await this.mappingsRepo.findAllApproved();
+    const mappingsByItemCode = new Map<string, ProductOpendosmMapping>();
+    for (const m of approvedMappings) {
+      mappingsByItemCode.set(m.itemCode, m);
+    }
+    this.logger.log(`Loaded ${approvedMappings.length} approved mappings`);
+
+    if (approvedMappings.length === 0) {
+      this.logger.warn('No approved mappings found — no prices will be imported');
+      return summary;
+    }
+
+    const listingCache = new Map<string, string>();
+
+    for (const upload of uploads) {
+      // Derive batchId for resume detection. Prefer datasetVersion (explicit, admin-provided)
+      // over filename parsing (heuristic). The "opendosm-YYYY-MM" format is the canonical
+      // batchId used throughout price_histories for OpenDOSM data lineage.
+      const monthMatch = upload.fileName.match(/pricecatcher_(\d{4}-\d{2})/);
+      const batchId = upload.datasetVersion
+        ? `opendosm-${upload.datasetVersion}`
+        : monthMatch
+          ? `opendosm-${monthMatch[1]}`
+          : `opendosm-${upload.fileName}`;
+
+      const existingCount = await this.priceHistoriesRepo.countBySourceBatchId(batchId);
+      if (existingCount > 0) {
+        summary.filesProcessed++;
+        this.logger.log(
+          `[${summary.filesProcessed}/${uploads.length}] ${upload.fileName}: SKIPPED (${existingCount} records already imported)`,
+        );
+        continue;
+      }
+
+      const fileSummary = await this.importFile(
+        upload.filePath,
+        upload.fileName,
+        supermarketId,
+        mappingsByItemCode,
+        listingCache,
+      );
+
+      summary.filesProcessed++;
+      summary.pricesInserted += fileSummary.inserted;
+      summary.pricesSkippedNoMapping += fileSummary.skipped;
+      summary.errors += fileSummary.errors;
+
+      this.logger.log(
+        `[${summary.filesProcessed}/${uploads.length}] ${upload.fileName}: ` +
+          `${fileSummary.inserted} inserted, ${fileSummary.skipped} skipped`,
+      );
+    }
+
+    this.logger.log(
+      `Import complete: ${summary.filesProcessed} files, ` +
+        `${summary.pricesInserted} prices inserted, ` +
+        `${summary.pricesSkippedNoMapping} skipped (no mapping)`,
+    );
+
+    return summary;
+  }
 
   /**
    * Import all pricecatcher_YYYY-MM.parquet files from a directory.

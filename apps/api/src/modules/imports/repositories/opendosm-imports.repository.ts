@@ -20,9 +20,8 @@
 //   - Created by ImportsService.uploadPricecatcher() with status='processing'
 //   - Updated periodically by ImportsService.processImportJob() for progress
 //   - Final update sets status='completed' or 'failed' with finishedAt
-//
-// Note: This table tracks API uploads only. The CLI script (import-pricecatcher.ts)
-// does not create opendosm_imports records — it writes directly to price_histories.
+//   - Completed records are queried by POST /imports/opendosm/price-import
+//     to build the uploads list for Stage 3 (price_histories backfill)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Inject, Injectable, Logger } from '@nestjs/common';

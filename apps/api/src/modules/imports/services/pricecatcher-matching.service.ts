@@ -55,7 +55,7 @@ const PRICE_DEVIATION_THRESHOLD_PCT = 50;
 
 /**
  * Summary statistics returned after running the full matching pipeline.
- * Used by the CLI script to display a human-readable report.
+ * Used by the caller to display a human-readable report.
  */
 export interface MatchingSummary {
   /** Total number of OpenDOSM items in the database */

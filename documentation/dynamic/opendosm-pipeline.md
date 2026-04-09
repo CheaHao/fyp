@@ -4,23 +4,26 @@
 
 The OpenDOSM import pipeline ingests Malaysia's open government price data from the [Department of Statistics Malaysia (DOSM)](https://open.dosm.gov.my/data-catalogue/pricecatcher) into ValueTrack's price history infrastructure.
 
-The pipeline has **two entry points** and **three sequential stages**:
+The pipeline has **one entry point** (the Admin UI HTTP API) and **three sequential stages**:
 
-| Entry Point | Stage Coverage | Use Case |
-|---|---|---|
-| `POST /imports/opendosm/lookup-item` | Stage 1 only (sync) | Upload product catalog |
-| `POST /imports/opendosm/pricecatcher` | Stage 1 raw staging (async) | Upload monthly prices to staging |
-| CLI: `npx ts-node scripts/import-pricecatcher.ts` | Stages 1 → 2 → 3 (sequential) | Full historical backfill |
+| Entry Point                           | Stage Coverage               | Use Case                                               |
+| ------------------------------------- | ---------------------------- | ------------------------------------------------------ |
+| `POST /imports/opendosm/lookup-item`  | Stage 1A (sync)              | Upload product catalog                                 |
+| `POST /imports/opendosm/pricecatcher` | Stage 1B raw staging (async) | Upload monthly prices to staging                       |
+| `POST /imports/opendosm/run-pipeline` | Stage 2 + 3 (async)          | Run matching then price import in sequence (UI button) |
+
+> **Advanced endpoints** (not exposed in the UI): `POST /imports/opendosm/match` and `POST /imports/opendosm/price-import` trigger Stage 2 and Stage 3 individually. Useful for re-running a single stage after manual mapping changes.
 
 ### Pipeline Stages
 
-| Stage | Service | Input | Output | Trigger |
-|---|---|---|---|---|
-| **1 — Item Catalog** | `ImportsService.uploadLookupItem()` | `lookup_item.parquet` (~756 rows) | `opendosm_items` table | API or CLI |
-| **2 — Translate & Match** | `PricecatcherMatchingService.matchAll()` | `opendosm_items` (Malay names) | `product_opendosm_mappings` table | CLI only |
-| **3 — Price Backfill** | `PricecatcherPriceImportService.importAll()` | `pricecatcher_YYYY-MM.parquet` files (1.5–2.7M rows each) | `price_histories` table | CLI only |
+| Stage                     | Service                                              | Input                                | Output                            | Trigger                               |
+| ------------------------- | ---------------------------------------------------- | ------------------------------------ | --------------------------------- | ------------------------------------- |
+| **1A — Item Catalog**     | `ImportsService.uploadLookupItem()`                  | `lookup_item.parquet` (~756 rows)    | `opendosm_items` table            | `POST /imports/opendosm/lookup-item`  |
+| **1B — Price Staging**    | `ImportsService.processImportJob()`                  | `pricecatcher_YYYY-MM.parquet`       | `opendosm_prices` staging table   | `POST /imports/opendosm/pricecatcher` |
+| **2 — Translate & Match** | `PricecatcherMatchingService.matchAll()`             | `opendosm_items` (Malay names)       | `product_opendosm_mappings` table | `POST /imports/opendosm/run-pipeline` |
+| **3 — Price Backfill**    | `PricecatcherPriceImportService.importFromUploads()` | completed `opendosm_imports` uploads | `price_histories` table           | `POST /imports/opendosm/run-pipeline` |
 
-> **Staging vs canonical prices**: The API's async pricecatcher upload writes to the `opendosm_prices` staging table. The CLI's Stage 3 writes to the canonical `price_histories` table. They serve different purposes: staging holds raw government data; price_histories holds matched, product-linked price observations used by the app.
+> **Staging vs canonical prices**: The async pricecatcher upload (Stage 1B) writes to the `opendosm_prices` staging table. Stage 3 writes to the canonical `price_histories` table. They serve different purposes: staging holds raw government data; price_histories holds matched, product-linked price observations used by the app.
 
 ---
 
@@ -108,164 +111,147 @@ sequenceDiagram
 
 ---
 
-### Diagram 2 — CLI Import Pipeline (import-pricecatcher.ts)
+### Diagram 2 — Stage 2: Async Matching Flow (POST /imports/opendosm/match)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor CLI as CLI Script<br/>(import-pricecatcher.ts)
-    participant NestCtx as NestJS App Context<br/>(headless, no HTTP server)
-    participant Parser as ParquetParserService
-    participant ItemsRepo as OpendosmItemsRepo
+    actor Admin
+    participant Ctrl as ImportsController
+    participant Queue as BullMQ import queue<br/>(Redis)
+    participant Proc as OpendosmImportProcessor
     participant MatchSVC as PricecatcherMatchingService
     participant TransSVC as TranslationService
     participant Gemini as Google Gemini API<br/>(gemini-2.5-flash-lite)
+    participant ItemsRepo as OpendosmItemsRepo
     participant ProdRepo as ProductsRepository
     participant MappingRepo as ProductOpendosmMappingsRepo
+    participant DB as PostgreSQL
+
+    Admin->>+Ctrl: POST /imports/opendosm/match
+    Ctrl->>+Queue: add('opendosm-match', {})
+    Queue-->>-Ctrl: job enqueued
+    Ctrl-->>-Admin: { message: 'Matching job enqueued', jobId }
+
+    Note over Proc,DB: Worker picks up job asynchronously
+    Proc->>+MatchSVC: matchAll()
+    MatchSVC->>+ItemsRepo: findAll()
+    DB-->>ItemsRepo: ~756 items
+    ItemsRepo-->>-MatchSVC: allItems[]
+    MatchSVC->>MatchSVC: untranslated = items.filter(i => !i.translatedName)
+
+    alt untranslated.length > 0 AND TranslationService.isAvailable()
+        MatchSVC->>+TransSVC: translateBatch(malay_names[])
+        loop For each 50-item chunk (rate limit: 15 RPM)
+            TransSVC->>+Gemini: POST generateContent<br/>prompt: "Translate Malay product names, return JSON array"
+            Gemini-->>-TransSVC: JSON array of English translations
+            Note over TransSVC: 5s pause between chunks to stay under 15 RPM limit
+        end
+        TransSVC-->>-MatchSVC: translations[]
+        MatchSVC->>+ItemsRepo: updateTranslatedNameBatch(updates[])
+        ItemsRepo->>DB: UPDATE opendosm_items SET translated_name (txn)
+        ItemsRepo-->>-MatchSVC: ok
+    end
+
+    MatchSVC->>+ItemsRepo: findAll() — reload with translations
+    ItemsRepo-->>-MatchSVC: items[]
+
+    loop For each item (~756 iterations)
+        MatchSVC->>+MappingRepo: findByItemCode(itemCode)
+        MappingRepo-->>-MatchSVC: existingMapping?
+        alt no existing mapping
+            MatchSVC->>+ProdRepo: findBySimilarName(searchName, 0.3)
+            ProdRepo->>DB: pg_trgm similarity query
+            ProdRepo-->>-MatchSVC: candidates[]
+            alt candidates found
+                MatchSVC->>+ProdRepo: findBySimilarName(searchName, 0.6)
+                ProdRepo-->>-MatchSVC: highCandidates[]
+                MatchSVC->>+MappingRepo: upsert({ productId, itemCode, confidence, status })
+                MappingRepo->>DB: INSERT INTO product_opendosm_mappings<br/>ON CONFLICT DO UPDATE
+                MappingRepo-->>-MatchSVC: mapping
+            end
+        end
+    end
+
+    MatchSVC-->>-Proc: MatchingSummary
+```
+
+---
+
+### Diagram 3 — Stage 3: Async Price Import Flow (POST /imports/opendosm/price-import)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin
+    participant Ctrl as ImportsController
+    participant ImportsRepo as OpendosmImportsRepo
+    participant Queue as BullMQ import queue<br/>(Redis)
+    participant Proc as OpendosmImportProcessor
     participant ImportSVC as PricecatcherPriceImportService
+    participant MappingRepo as ProductOpendosmMappingsRepo
     participant SuperRepo as SupermarketsRepository
     participant ListingRepo as ProductListingsRepository
+    participant Parser as ParquetParserService
     participant PriceHistRepo as PriceHistoriesRepository
     participant DB as PostgreSQL
 
-    CLI->>+NestCtx: NestFactory.createApplicationContext(AppModule)
-    NestCtx-->>-CLI: app (full DI container, no HTTP server)
+    Admin->>+Ctrl: POST /imports/opendosm/price-import
+    Ctrl->>+ImportsRepo: findAll({ status: 'completed' })
+    ImportsRepo->>DB: SELECT FROM opendosm_imports WHERE status='completed'
+    DB-->>ImportsRepo: records[]
+    ImportsRepo-->>-Ctrl: { data: records[], total }
+    Ctrl->>Ctrl: extract { filePath, fileName, datasetVersion } per record
+    Ctrl->>+Queue: add('opendosm-price-import', { uploads })
+    Queue-->>-Ctrl: job enqueued
+    Ctrl-->>-Admin: { message: 'Price import job enqueued', jobId, filesQueued }
 
-    rect rgb(230, 248, 230)
-        Note over CLI,DB: Stage 1 — Upsert lookup_item catalog
-        CLI->>+Parser: parseLookupItem(lookup_item.parquet)
-        Parser->>Parser: loadHyparquet() + asyncBufferFromFile()
-        Parser->>Parser: parquetReadObjects() — full load (~756 rows)
-        Parser->>Parser: validateColumns(row, LOOKUP_ITEM_COLUMNS)
-        Parser-->>-CLI: LookupItemRow[]
-        CLI->>CLI: filter(item_code != null && item != null)
-        CLI->>+ItemsRepo: upsertBatch(items[])
-        ItemsRepo->>DB: INSERT INTO opendosm_items<br/>ON CONFLICT(item_code) DO UPDATE SET item, unit, ...
-        DB-->>ItemsRepo: N rows
-        ItemsRepo-->>-CLI: count
+    Note over Proc,DB: Worker picks up job asynchronously
+    Proc->>+ImportSVC: importFromUploads(uploads)
+
+    ImportSVC->>+SuperRepo: findByName("OpenDOSM (DOSM)")
+    alt supermarket not found
+        SuperRepo->>DB: INSERT INTO supermarkets (virtual retailer)
     end
+    SuperRepo-->>-ImportSVC: supermarketId
 
-    rect rgb(230, 235, 255)
-        Note over CLI,DB: Stage 2 — Translate Malay names & fuzzy-match products
-        CLI->>+MatchSVC: matchAll()
-        MatchSVC->>+ItemsRepo: findAll()
-        DB-->>ItemsRepo: ~756 items
-        ItemsRepo-->>-MatchSVC: allItems[]
-        MatchSVC->>MatchSVC: untranslated = items.filter(i => !i.translatedName)
+    ImportSVC->>+MappingRepo: findAllApproved()
+    MappingRepo->>DB: SELECT WHERE status='approved'
+    DB-->>MappingRepo: ~96 mappings
+    MappingRepo-->>-ImportSVC: approvedMappings[]
+    ImportSVC->>ImportSVC: mappingsByItemCode = Map<itemCode, mapping>
 
-        alt untranslated.length > 0 AND TranslationService.isAvailable()
-            MatchSVC->>+TransSVC: translateBatch(malay_names[])
-            loop For each 50-item chunk (rate limit: 15 RPM)
-                TransSVC->>+Gemini: POST generateContent<br/>prompt: "Translate Malay product names, return JSON array"
-                Gemini-->>-TransSVC: JSON array of English translations
-                TransSVC->>TransSVC: parse JSON, validate length, fill gaps with originals
-                Note over TransSVC: 5s pause between chunks to stay under 15 RPM limit
-            end
-            TransSVC-->>-MatchSVC: translations[] (same order as input)
-            MatchSVC->>+ItemsRepo: updateTranslatedNameBatch(updates[])
-            ItemsRepo->>DB: UPDATE opendosm_items SET translated_name<br/>(inside transaction for atomicity)
-            ItemsRepo-->>-MatchSVC: ok
-        else Gemini unavailable or all items already translated
-            Note over MatchSVC: Use original Malay names as fallback
-        end
+    loop For each upload record
+        ImportSVC->>ImportSVC: derive batchId (opendosm-YYYY-MM)
+        ImportSVC->>+PriceHistRepo: countBySourceBatchId(batchId)
+        PriceHistRepo-->>-ImportSVC: count
 
-        MatchSVC->>+ItemsRepo: findAll() — reload to pick up new translations
-        ItemsRepo-->>-MatchSVC: items[] (with translated_name populated)
+        alt count > 0 (already imported)
+            Note over ImportSVC: skip — resume support
+        else not yet imported
+            loop For each 1000-row batch (async generator)
+                ImportSVC->>+Parser: parsePricecatcher(filePath)
+                Parser-->>-ImportSVC: PricecatcherRow[1000]
 
-        loop For each item (~756 iterations)
-            MatchSVC->>+MappingRepo: findByItemCode(itemCode) — idempotency check
-            MappingRepo->>DB: SELECT FROM product_opendosm_mappings LIMIT 1
-            DB-->>MappingRepo: mapping or null
-            MappingRepo-->>-MatchSVC: existingMapping?
-
-            alt existingMapping found
-                Note over MatchSVC: already_mapped — skip (idempotent)
-            else no existing mapping
-                MatchSVC->>MatchSVC: searchName = translatedName ?? item (Malay fallback)
-                MatchSVC->>+ProdRepo: findBySimilarName(searchName, threshold=0.3)
-                ProdRepo->>DB: SELECT * FROM products<br/>WHERE similarity(name, $1) >= 0.3<br/>ORDER BY similarity DESC LIMIT 5
-                DB-->>ProdRepo: candidates[]
-                ProdRepo-->>-MatchSVC: candidates[]
-
-                alt candidates.length === 0
-                    Note over MatchSVC: skipped — similarity < 0.3 for all products
-                else has candidates (similarity >= 0.3)
-                    MatchSVC->>+ProdRepo: findBySimilarName(searchName, threshold=0.6)
-                    ProdRepo->>DB: SELECT * FROM products<br/>WHERE similarity(name, $1) >= 0.6<br/>ORDER BY similarity DESC LIMIT 5
-                    DB-->>ProdRepo: highCandidates[]
-                    ProdRepo-->>-MatchSVC: highCandidates[]
-                    MatchSVC->>MatchSVC: isHighConf = highCandidates[0]?.productId === candidates[0].productId
-                    Note over MatchSVC: confidence = "0.80" if high, "0.45" if medium
-                    MatchSVC->>+MappingRepo: upsert({ productId, itemCode, confidence, status })
-                    MappingRepo->>DB: INSERT INTO product_opendosm_mappings<br/>ON CONFLICT(product_id, item_code) DO UPDATE
-                    MappingRepo-->>-MatchSVC: mapping
-                end
-            end
-        end
-
-        MatchSVC-->>-CLI: MatchingSummary { autoApproved, pendingReview, skipped, ... }
-    end
-
-    alt --match-only flag
-        Note over CLI: Exit after Stage 2 — inspect mappings before committing prices
-    else full import
-        rect rgb(255, 248, 220)
-            Note over CLI,DB: Stage 3 — Import pricecatcher files → price_histories
-            CLI->>+ImportSVC: importAll(pricecatcher_directory)
-
-            ImportSVC->>+SuperRepo: findByName("OpenDOSM (DOSM)")
-            SuperRepo->>DB: SELECT FROM supermarkets WHERE name = 'OpenDOSM (DOSM)'
-            alt supermarket not found
-                SuperRepo->>DB: INSERT INTO supermarkets (virtual retailer)
-            end
-            SuperRepo-->>-ImportSVC: supermarketId
-
-            ImportSVC->>+MappingRepo: findAllApproved()
-            MappingRepo->>DB: SELECT FROM product_opendosm_mappings WHERE status = 'approved'
-            DB-->>MappingRepo: ~96 approved mappings
-            MappingRepo-->>-ImportSVC: approvedMappings[]
-            ImportSVC->>ImportSVC: mappingsByItemCode = new Map() — build O(1) lookup
-
-            loop For each pricecatcher_YYYY-MM.parquet file (50+ files)
-                ImportSVC->>+PriceHistRepo: countBySourceBatchId("opendosm-YYYY-MM")
-                PriceHistRepo->>DB: SELECT count(*) WHERE source_batch_id = 'opendosm-YYYY-MM'
-                DB-->>PriceHistRepo: existingCount
-                PriceHistRepo-->>-ImportSVC: count
-
-                alt count > 0 (already imported)
-                    Note over ImportSVC: skip file — resume support after crash
-                else not yet imported
-                    loop For each 1000-row batch (async generator)
-                        ImportSVC->>+Parser: parsePricecatcher(filePath)
-                        Parser-->>-ImportSVC: PricecatcherRow[1000]
-
-                        loop For each row in batch
-                            ImportSVC->>ImportSVC: mapping = mappingsByItemCode.get(itemCode) — O(1)
-                            alt no approved mapping
-                                Note over ImportSVC: skip (~87% of rows)
-                            else approved mapping found
-                                alt productId not in listingCache
-                                    ImportSVC->>+ListingRepo: findOrCreateForOpendosm(productId, supermarketId, itemCode)
-                                    ListingRepo->>DB: INSERT INTO product_listings<br/>ON CONFLICT DO NOTHING
-                                    ListingRepo-->>-ImportSVC: productListingId
-                                    ImportSVC->>ImportSVC: listingCache.set(productId, listingId)
-                                end
-                                ImportSVC->>ImportSVC: push NewPriceHistory { productListingId, price, date,<br/>source: OPENDOSM, currency: MYR, sourceBatchId }
-                            end
+                loop For each row in batch
+                    ImportSVC->>ImportSVC: mapping = mappingsByItemCode.get(itemCode)
+                    alt approved mapping found
+                        alt productId not in listingCache
+                            ImportSVC->>+ListingRepo: findOrCreateForOpendosm(productId, supermarketId)
+                            ListingRepo-->>-ImportSVC: productListingId
                         end
-
-                        ImportSVC->>+PriceHistRepo: createBatch(priceRows[])
-                        PriceHistRepo->>DB: INSERT INTO price_histories (batch)
-                        PriceHistRepo-->>-ImportSVC: inserted count
+                        ImportSVC->>ImportSVC: push NewPriceHistory record
                     end
                 end
-            end
 
-            ImportSVC-->>-CLI: PriceImportSummary { filesProcessed, pricesInserted, ... }
+                ImportSVC->>+PriceHistRepo: createBatch(priceRows[])
+                PriceHistRepo->>DB: INSERT INTO price_histories (batch)
+                PriceHistRepo-->>-ImportSVC: inserted count
+            end
         end
     end
 
-    CLI->>NestCtx: app.close()
+    ImportSVC-->>-Proc: PriceImportSummary
 ```
 
 ---
@@ -274,11 +260,14 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A([Admin or CLI]) --> B{Entry point?}
+    A([Admin]) --> UI[Admin UI\nOpenDOSM Import Page]
+    UI --> BTN_A[Upload Lookup Item button]
+    UI --> BTN_B[Upload Pricecatcher button]
+    UI --> BTN_RUN[Run Pipeline button]
 
-    B -->|"POST /imports/opendosm/lookup-item\n(≤50MB, sync)"| C[Multer saves\nuploads/opendosm/]
-    B -->|"POST /imports/opendosm/pricecatcher\n(≤500MB, async)"| D[Multer saves\nuploads/opendosm/]
-    B -->|"CLI: npx ts-node\nimport-pricecatcher.ts"| E[Bootstrap NestJS\napp context headless]
+    BTN_A -->|"POST /imports/opendosm/lookup-item\n(≤50MB, sync)"| C[Multer saves\nuploads/opendosm/]
+    BTN_B -->|"POST /imports/opendosm/pricecatcher\n(≤500MB, async)"| D[Multer saves\nuploads/opendosm/]
+    BTN_RUN -->|"POST /imports/opendosm/run-pipeline\n(async)"| PI_QUERY[Query completed\nopendosm_imports]
 
     %% ── Flow A: lookup_item sync ────────────────────────────────────────────
     C --> F[ParquetParserService\nparseLookupItem]
@@ -305,13 +294,11 @@ flowchart TD
     W -->|Yes| Q
     W -->|No| X[Update status=completed\nrowsRead/Loaded/Rejected]
 
-    %% ── CLI Stage 1 ─────────────────────────────────────────────────────────
-    E --> S1["Stage 1\nParse lookup_item.parquet"]
-    S1 --> S1A[ParquetParserService\nparseLookupItem]
-    S1A --> S1B[OpendosmItemsRepo\nupsertBatch]
-    S1B --> S2["Stage 2\nPricecatcherMatchingService\nmatchAll"]
-
-    %% ── CLI Stage 2 ─────────────────────────────────────────────────────────
+    %% ── Stage 2+3: Pipeline (async) ───────────────────────────────────────
+    PI_QUERY --> PIPELINE_ENQUEUE[importQueue.add\nopendosm-pipeline job\nwith uploads array]
+    PIPELINE_ENQUEUE --> PIPELINE_RESP([202 Pipeline job enqueued])
+    PIPELINE_ENQUEUE --> MATCH_WORKER[Worker: OpendosmImportProcessor\npicks up opendosm-pipeline job]
+    MATCH_WORKER --> S2[PricecatcherMatchingService\nmatchAll]
     S2 --> S2A{Untranslated items\nAND Gemini key set?}
     S2A -->|Yes| S2B[TranslationService\ntranslateBatch 50 items/chunk\n5s delay between chunks]
     S2B --> S2C[Gemini gemini-2.5-flash-lite\nMalay → English]
@@ -336,15 +323,11 @@ flowchart TD
     S2R -->|Yes| S2G
     S2R -->|No| S2S[MatchingSummary\n~96 approved ~419 pending ~241 skipped]
 
-    S2S --> S2T{--match-only flag?}
-    S2T -->|Yes| S2U([Done: review mappings\nbefore price import])
-    S2T -->|No| S3["Stage 3\nPricecatcherPriceImportService\nimportAll"]
-
-    %% ── CLI Stage 3 ─────────────────────────────────────────────────────────
+    %% ── Stage 3 runs immediately after Stage 2 within same job ────────────────
+    S2S --> S3[PricecatcherPriceImportService\nimportFromUploads]
     S3 --> S3A[Ensure virtual supermarket\nOpenDOSM DOSM exists]
     S3A --> S3B[Load all approved mappings\nMap<itemCode,mapping>\nO1 lookup]
-    S3B --> S3C[Scan pricecatcher_YYYY-MM.parquet\nfiles sorted chronologically]
-    S3C --> S3D[For each file]
+    S3B --> S3D[For each upload record]
     S3D --> S3E{countBySourceBatchId\nopendosm-YYYY-MM > 0?}
     S3E -->|Yes| S3F[Skip: already imported\nresume support]
     S3E -->|No| S3G[parsePricecatcher\n1000-row batches]
@@ -361,7 +344,7 @@ flowchart TD
     S3P -->|No| S3G
     S3I --> S3P
     S3P -->|Yes| S3Q[PriceHistoriesRepo\ncreateBatch\nINSERT price_histories]
-    S3Q --> S3R{More files?}
+    S3Q --> S3R{More uploads?}
     S3F --> S3R
     S3R -->|Yes| S3D
     S3R -->|No| S3S([PriceImportSummary\nfilesProcessed / pricesInserted])
@@ -380,6 +363,7 @@ flowchart TD
 The `ParquetParserService` resolves this with a `Function('return import(...)')()` ESM-import workaround that bypasses TypeScript's static `import()` → `require()` rewrite. It implements a custom `AsyncBuffer` adapter using Node's `createReadStream` with byte-range parameters to support hyparquet's random-access read model without loading the entire file into memory.
 
 **Two file types handled differently:**
+
 - `lookup_item.parquet` — small (~756 rows), loaded entirely into memory via `parseLookupItem()`
 - `pricecatcher_YYYY-MM.parquet` — large (1.5–2.7M rows), yielded as an async generator in 1000-row batches via `parsePricecatcher()`
 
@@ -434,11 +418,11 @@ The two-query approach is a workaround because `ProductsRepository.findBySimilar
 
 **Three-tier outcome:**
 
-| Similarity | Status | Confidence | Effect |
-|---|---|---|---|
-| ≥ 0.6 | `approved` | `0.80` | Price data imported in Stage 3 |
-| 0.3 – 0.6 | `pending_review` | `0.45` | Queued for admin review |
-| < 0.3 | `skipped` | — | No mapping created |
+| Similarity | Status           | Confidence | Effect                         |
+| ---------- | ---------------- | ---------- | ------------------------------ |
+| ≥ 0.6      | `approved`       | `0.80`     | Price data imported in Stage 3 |
+| 0.3 – 0.6  | `pending_review` | `0.45`     | Queued for admin review        |
+| < 0.3      | `skipped`        | —          | No mapping created             |
 
 **Current statistics:** ~96 auto-approved, ~419 pending review, ~241 skipped (raw ingredients, cooked food, fresh produce that don't exist as packaged products).
 
@@ -451,6 +435,7 @@ The upsert uses `ON CONFLICT(product_id, item_code) DO UPDATE` making the matchi
 **Files involved:** `ImportsController.getMappings()`, `ImportsController.updateMapping()`, `ProductOpendosmMappingsRepository`
 
 Admins can review `pending_review` mappings via:
+
 - `GET /imports/opendosm/mappings?status=pending_review` — returns paginated mappings with JOINed `itemName` and `productName` for context
 - `PATCH /imports/opendosm/mappings/:id` — update status to `approved` or `rejected` with optional admin notes
 
@@ -458,13 +443,13 @@ Approved mappings become eligible for Stage 3 price import. Rejected mappings ar
 
 ---
 
-### Phase 5 — Pricecatcher Raw Staging (API async flow)
+### Phase 5 — Pricecatcher Raw Staging (Stage 1B async flow)
 
 **Files involved:** `ImportsService.processImportJob()`, `OpendosmImportProcessor`, `OpendosmPricesRepository`
 
 **Tables written:** `opendosm_prices` (staging), `opendosm_imports` (status tracking)
 
-When an admin uploads a pricecatcher file via the API (not CLI), the file is saved and a BullMQ job is enqueued. `OpendosmImportProcessor` picks up the job and delegates to `ImportsService.processImportJob()`.
+When an admin uploads a pricecatcher file via `POST /imports/opendosm/pricecatcher`, the file is saved and a BullMQ job is enqueued. `OpendosmImportProcessor` picks up the job and delegates to `ImportsService.processImportJob()`.
 
 This method streams the parquet file in 1000-row batches and writes to the `opendosm_prices` staging table — **not** to `price_histories`. This is raw government price data keyed on `item_code`, not yet linked to canonical `products` or `product_listings`.
 
@@ -474,19 +459,22 @@ This method streams the parquet file in 1000-row batches and writes to the `open
 
 ---
 
-### Phase 6 — Price History Backfill (CLI Stage 3)
+### Phase 6 — Price History Backfill (Stage 3)
 
-**Files involved:** `PricecatcherPriceImportService.importAll()`, `PricecatcherPriceImportService.importFile()`
+**Files involved:** `PricecatcherPriceImportService.importFromUploads()`, `PricecatcherPriceImportService.importFile()`
 
 **Tables written:** `price_histories`, `product_listings`, `supermarkets` (once)
 
-The final stage bridges OpenDOSM government data into the canonical price history schema used by the app.
+**Trigger:** `POST /imports/opendosm/price-import` → enqueues BullMQ `'opendosm-price-import'` job
+
+The final stage bridges OpenDOSM government data into the canonical price history schema used by the app. The controller queries all `opendosm_imports` records with `status='completed'`, extracts `{ filePath, fileName, datasetVersion }` from each, and passes them as the job payload.
 
 **Virtual supermarket:** OpenDOSM is not a real retailer, but the data model requires a `supermarket` record as the FK anchor for `product_listings`. On first run, `ensureOpendosmSupermarket()` creates a virtual supermarket named `"OpenDOSM (DOSM)"` with `websiteUrl = 'https://open.dosm.gov.my'`. Subsequent runs reuse it.
 
 **Approved-only filtering:** Only `approved` mappings generate price history records. With ~96 approved mappings out of ~756 items, approximately 87% of pricecatcher rows are skipped — they belong to items with no high-confidence product match.
 
 **Three memory optimizations:**
+
 1. **Mapping pre-load:** All approved mappings are loaded into `Map<itemCode, mapping>` once before the file loop. O(1) item_code lookup per row.
 2. **Listing cache:** `Map<productId, productListingId>` is shared across all files. A product that appears in every monthly file only triggers one `findOrCreateForOpendosm()` call.
 3. **Resume support:** Each file generates a `sourceBatchId = "opendosm-YYYY-MM"`. Before processing a file, `countBySourceBatchId()` checks whether records with this ID already exist. Files with existing records are skipped, allowing the multi-hour import to resume from the point of a crash.
@@ -506,16 +494,16 @@ sourceBatchId     → "opendosm-YYYY-MM" (for dedup/resume)
 
 ## Key Design Decisions
 
-| Decision | Rationale |
-|---|---|
-| **ESM dynamic import workaround** | `hyparquet` and `hyparquet-compressors` are ESM-only. TypeScript compiles `import()` to `require()` in CJS output, breaking ESM loading. `Function('return import(...)')()` bypasses static analysis. |
-| **Staging table vs price_histories** | API upload writes to `opendosm_prices` (raw, staging). CLI Stage 3 writes to `price_histories` (canonical, app-facing). Staging allows operators to load raw data before mappings are finalized. |
-| **Gemini for translation** | pg_trgm matching works best with same-language input. Malay→English translation before fuzzy match improves match quality from ~40% to ~96% coverage for packaged goods. |
-| **Two-query matching** | `findBySimilarName()` doesn't return the actual similarity score, only uses it for filtering. Two queries (0.3 threshold, 0.6 threshold) let the matching service determine confidence tier without changing the repository contract. |
-| **Approved-only price import** | Importing `pending_review` items would risk linking incorrect products to government price data. Admin review is the gate for data quality. |
-| **Virtual supermarket** | Reusing the `product_listings → price_histories` schema for government data avoids a parallel data model. OpenDOSM prices appear in the same price chart as retailer scraping data. |
-| **listingCache** | With 50+ monthly files, the same ~96 approved products would trigger `findOrCreateForOpendosm()` thousands of times without caching. The cache is shared across the entire import run. |
-| **sourceBatchId for resume** | Importing 50+ parquet files takes hours. Without resume support, a crash near the end would require restarting from scratch. The batch ID pattern `opendosm-YYYY-MM` provides per-file idempotency. |
+| Decision                             | Rationale                                                                                                                                                                                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ESM dynamic import workaround**    | `hyparquet` and `hyparquet-compressors` are ESM-only. TypeScript compiles `import()` to `require()` in CJS output, breaking ESM loading. `Function('return import(...)')()` bypasses static analysis.                                 |
+| **Staging table vs price_histories** | Stage 1B writes to `opendosm_prices` (raw, staging). Stage 3 writes to `price_histories` (canonical, app-facing). Staging allows operators to load raw data before mappings are finalized.                                            |
+| **Gemini for translation**           | pg_trgm matching works best with same-language input. Malay→English translation before fuzzy match improves match quality from ~40% to ~96% coverage for packaged goods.                                                              |
+| **Two-query matching**               | `findBySimilarName()` doesn't return the actual similarity score, only uses it for filtering. Two queries (0.3 threshold, 0.6 threshold) let the matching service determine confidence tier without changing the repository contract. |
+| **Approved-only price import**       | Importing `pending_review` items would risk linking incorrect products to government price data. Admin review is the gate for data quality.                                                                                           |
+| **Virtual supermarket**              | Reusing the `product_listings → price_histories` schema for government data avoids a parallel data model. OpenDOSM prices appear in the same price chart as retailer scraping data.                                                   |
+| **listingCache**                     | With 50+ monthly files, the same ~96 approved products would trigger `findOrCreateForOpendosm()` thousands of times without caching. The cache is shared across the entire import run.                                                |
+| **sourceBatchId for resume**         | Importing 50+ parquet files takes hours. Without resume support, a crash near the end would require restarting from scratch. The batch ID pattern `opendosm-YYYY-MM` provides per-file idempotency.                                   |
 
 ---
 
@@ -571,8 +559,13 @@ Import each block separately into draw.io via **Extras → Edit Diagram → Merm
 ```
 %% OpenDOSM HTTP Upload Flows
 flowchart TD
-    UPLOAD_A["POST /imports/opendosm/lookup-item\nmultipart .parquet ≤50MB"] --> MA[Multer DiskStorage\nuploads/opendosm/]
-    UPLOAD_B["POST /imports/opendosm/pricecatcher\nmultipart .parquet ≤500MB"] --> MB[Multer DiskStorage\nuploads/opendosm/]
+    UI([Admin UI\nOpenDOSM Import Page])
+    UI --> BTN_A[Upload Lookup Item button]
+    UI --> BTN_B[Upload Pricecatcher button]
+    BTN_A --> UPLOAD_A["POST /imports/opendosm/lookup-item\nmultipart .parquet ≤50MB"]
+    BTN_B --> UPLOAD_B["POST /imports/opendosm/pricecatcher\nmultipart .parquet ≤500MB"]
+    UPLOAD_A --> MA[Multer DiskStorage\nuploads/opendosm/]
+    UPLOAD_B --> MB[Multer DiskStorage\nuploads/opendosm/]
 
     MA --> PA[ParquetParserService\nparseLookupItem\nBROTLI decode full load]
     PA --> FA{item_code > 0\nAND item != null?}
@@ -595,28 +588,31 @@ flowchart TD
     MORE_BATCHES -->|Yes| STREAM
     MORE_BATCHES -->|No| COMPLETE[Update status=completed\nfinishedAt + final counts]
 
+    classDef ui fill:#e8e8e8
     classDef sync fill:#c8f0c8
     classDef async fill:#d0d8ff
     classDef worker fill:#fff0c0
+    class UI,BTN_A,BTN_B ui
     class UPLOAD_A,MA,PA,FA,UPSERT_ITEM,SYNC_RESP sync
     class UPLOAD_B,MB,CREATE_REC,ENQUEUE,ASYNC_RESP async
     class WORKER,FK_GUARD,STREAM,FK_CHECK,REJECT,STAGE,PROGRESS,MORE_BATCHES,COMPLETE worker
 ```
 
-### B — CLI Stage 1 & 2 (Catalog + Matching)
+### B — Stage 2 + 3: Pipeline (Async)
 
 ```
-%% OpenDOSM CLI Stage 1 and Stage 2
+%% OpenDOSM Pipeline — Stage 2 (Matching) then Stage 3 (Price Import) in one job
 flowchart TD
-    CLI([CLI: npx ts-node\nimport-pricecatcher.ts]) --> BOOT[NestFactory.createApplicationContext\nheadless no HTTP]
+    UI([Admin UI\nOpenDOSM Import Page]) --> BTN[Run Pipeline button]
+    BTN --> TRIGGER(["POST /imports/opendosm/run-pipeline"])
+    TRIGGER --> QUERY[Query opendosm_imports\nstatus=completed]
+    QUERY --> ENQUEUE[importQueue.add\nopendosm-pipeline job\nwith uploads array]
+    ENQUEUE --> RESP([202 Pipeline job enqueued])
+    ENQUEUE --> WORKER[Worker: OpendosmImportProcessor\npicks up opendosm-pipeline job]
 
-    BOOT --> S1[Stage 1: parseLookupItem\n~756 rows]
-    S1 --> S1_UPSERT[OpendosmItemsRepo\nupsertBatch\nopendosm_items]
-
-    S1_UPSERT --> S2[Stage 2: matchAll\nPricecatcherMatchingService]
+    WORKER --> S2[Step 1: matchAll\nPricecatcherMatchingService]
     S2 --> FIND_ALL[findAll from opendosm_items]
     FIND_ALL --> TRANSLATE{Untranslated items\nAND Gemini key?}
-
     TRANSLATE -->|Yes| GEMINI[TranslationService.translateBatch\n50 items per chunk 5s delay\nGemini gemini-2.5-flash-lite]
     GEMINI --> PERSIST_TRANS[updateTranslatedNameBatch\nDB transaction]
     TRANSLATE -->|No| FALLBACK[Use Malay names\nas fallback]
@@ -639,21 +635,10 @@ flowchart TD
     NEXT -->|Yes| MATCH_LOOP
     NEXT -->|No| SUMMARY[MatchingSummary\n~96 approved ~419 pending ~241 skipped]
 
-    classDef s1 fill:#c8f0c8
-    classDef s2 fill:#d0d8ff
-    class S1,S1_UPSERT s1
-    class S2,FIND_ALL,TRANSLATE,GEMINI,PERSIST_TRANS,FALLBACK,RELOAD,MATCH_LOOP,IDEMPOTENT,ALREADY,LOW_TRGM,ANY_CANDIDATES,HIGH_TRGM,IS_HIGH,APPROVED,PENDING,UPSERT_MAP,NEXT,SUMMARY s2
-```
-
-### C — CLI Stage 3 (Price Backfill)
-
-```
-%% OpenDOSM CLI Stage 3 — Price History Backfill
-flowchart TD
-    S3([Stage 3: importAll\nPricecatcherPriceImportService]) --> ENSURE_SM[ensureOpendosmSupermarket\nOpenDOSM DOSM virtual retailer]
+    SUMMARY --> S3[Step 2: importFromUploads\nPricecatcherPriceImportService]
+    S3 --> ENSURE_SM[ensureOpendosmSupermarket\nOpenDOSM DOSM virtual retailer]
     ENSURE_SM --> LOAD_MAP[findAllApproved mappings\nbuild Map<itemCode,mapping>\nO1 lookup]
-    LOAD_MAP --> SCAN[Scan directory for\npricecatcher_YYYY-MM.parquet\nsorted chronologically]
-    SCAN --> FILE_LOOP[For each file]
+    LOAD_MAP --> FILE_LOOP[For each upload record]
     FILE_LOOP --> RESUME{countBySourceBatchId\nopendosm-YYYY-MM > 0?}
     RESUME -->|Yes| SKIP_FILE[Skip file\nresume support after crash]
     RESUME -->|No| PARSE[parsePricecatcher\n1000-row batches\nasync generator]
@@ -671,11 +656,17 @@ flowchart TD
     ACCUM --> BATCH_DONE
     BATCH_DONE -->|No| ROW_LOOP
     BATCH_DONE -->|Yes| INSERT[PriceHistoriesRepo\ncreateBatch\nINSERT price_histories]
-    INSERT --> MORE_FILES{More files?}
+    INSERT --> MORE_FILES{More uploads?}
     SKIP_FILE --> MORE_FILES
     MORE_FILES -->|Yes| FILE_LOOP
     MORE_FILES -->|No| DONE([PriceImportSummary\nfilesProcessed pricesInserted])
 
+    classDef ui fill:#e8e8e8
+    classDef trigger fill:#c8f0c8
+    classDef s2 fill:#d0d8ff
     classDef s3 fill:#fff0c0
-    class S3,ENSURE_SM,LOAD_MAP,SCAN,FILE_LOOP,RESUME,SKIP_FILE,PARSE,ROW_LOOP,MAP_LOOKUP,SKIP_ROW,CACHE_CHECK,FIND_CREATE,CACHE_SET,USE_CACHE,BUILD_ROW,ACCUM,BATCH_DONE,INSERT,MORE_FILES,DONE s3
+    class UI,BTN ui
+    class TRIGGER,QUERY,ENQUEUE,RESP trigger
+    class S2,FIND_ALL,TRANSLATE,GEMINI,PERSIST_TRANS,FALLBACK,RELOAD,MATCH_LOOP,IDEMPOTENT,ALREADY,LOW_TRGM,ANY_CANDIDATES,HIGH_TRGM,IS_HIGH,APPROVED,PENDING,UPSERT_MAP,NEXT,SUMMARY s2
+    class S3,ENSURE_SM,LOAD_MAP,FILE_LOOP,RESUME,SKIP_FILE,PARSE,ROW_LOOP,MAP_LOOKUP,SKIP_ROW,CACHE_CHECK,FIND_CREATE,CACHE_SET,USE_CACHE,BUILD_ROW,ACCUM,BATCH_DONE,INSERT,MORE_FILES,DONE s3
 ```

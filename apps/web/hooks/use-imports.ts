@@ -72,6 +72,17 @@ export function useDeleteImport() {
   });
 }
 
+export function useTriggerPipeline() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiClient.post<{ message: string; jobId: string; filesQueued: number }>(
+        '/imports/opendosm/run-pipeline',
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: importKeys.lists() }),
+  });
+}
+
 // ── OpenDOSM Mappings ──
 
 const mappingKeys = {

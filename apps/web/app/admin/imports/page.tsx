@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react';
 import { ColumnDef } from '@tanstack/react-table';
-import { Upload, Trash2, FileSpreadsheet, MoreHorizontal } from 'lucide-react';
+import { Upload, Trash2, FileSpreadsheet, MoreHorizontal, Play } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 
@@ -32,6 +32,7 @@ import {
   useUploadLookupItem,
   useUploadPricecatcher,
   useDeleteImport,
+  useTriggerPipeline,
 } from '@/hooks/use-imports';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants';
 import type { OpendosmImport } from '@/types';
@@ -52,6 +53,16 @@ export default function ImportsPage() {
   const uploadLookup = useUploadLookupItem();
   const uploadPc = useUploadPricecatcher();
   const deleteMutation = useDeleteImport();
+  const triggerPipeline = useTriggerPipeline();
+
+  async function handleRunPipeline() {
+    try {
+      const result = await triggerPipeline.mutateAsync();
+      toast.success(`Pipeline started — matching then importing ${result.filesQueued} file(s)`);
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Failed to start pipeline');
+    }
+  }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -174,9 +185,13 @@ export default function ImportsPage() {
               <FileSpreadsheet className="mr-2 size-4" />
               Upload Lookup Item
             </Button>
-            <Button onClick={() => setUploadType('pricecatcher')}>
+            <Button variant="outline" onClick={() => setUploadType('pricecatcher')}>
               <Upload className="mr-2 size-4" />
               Upload Pricecatcher
+            </Button>
+            <Button onClick={handleRunPipeline} disabled={triggerPipeline.isPending}>
+              <Play className="mr-2 size-4" />
+              {triggerPipeline.isPending ? 'Starting…' : 'Run Pipeline'}
             </Button>
           </div>
         }

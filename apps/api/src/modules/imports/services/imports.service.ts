@@ -13,7 +13,8 @@
 // Note on staging vs canonical data:
 //   processImportJob() writes to opendosm_prices (raw staging table), NOT to
 //   price_histories. The canonical price_histories backfill happens separately
-//   via PricecatcherPriceImportService.importAll() called from the CLI script.
+//   via PricecatcherPriceImportService.importFromUploads(), triggered by
+//   POST /imports/opendosm/price-import.
 //   This two-table separation keeps raw government data distinct from the
 //   app-facing price history that requires approved product mappings.
 // ─────────────────────────────────────────────────────────────────────────────

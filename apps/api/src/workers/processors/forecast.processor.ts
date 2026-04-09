@@ -1,3 +1,10 @@
+import { Logger } from '@nestjs/common';
+import { Processor } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+import { QueueName } from '@valuetrack/shared-types';
+import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
+import { BaseWorkerProcessor } from '../base-worker.processor';
+
 // ─── FORECAST PIPELINE — NestJS PROCESSOR (STUB) ─────────────────────────────
 //
 // ForecastProcessor is registered as a BullMQ @Processor but intentionally

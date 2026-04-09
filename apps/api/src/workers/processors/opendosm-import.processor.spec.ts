@@ -3,6 +3,8 @@ import { Job } from 'bullmq';
 import { OpendosmImportProcessor } from './opendosm-import.processor';
 import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
 import { ImportsService } from '@modules/imports/services';
+import { PricecatcherMatchingService } from '@modules/imports/services/pricecatcher-matching.service';
+import { PricecatcherPriceImportService } from '@modules/imports/services/pricecatcher-price-import.service';
 
 describe('OpendosmImportProcessor', () => {
   let processor: OpendosmImportProcessor;
@@ -10,6 +12,8 @@ describe('OpendosmImportProcessor', () => {
   let jobStopRequestsService: jest.Mocked<JobStopRequestsService>;
   let jobLoggerService: jest.Mocked<JobLoggerService>;
   let importsService: jest.Mocked<ImportsService>;
+  let matchingService: jest.Mocked<PricecatcherMatchingService>;
+  let priceImportService: jest.Mocked<PricecatcherPriceImportService>;
 
   const importId = '550e8400-e29b-41d4-a716-446655440010';
 
@@ -46,11 +50,21 @@ describe('OpendosmImportProcessor', () => {
       findByJobRunId: jest.fn().mockResolvedValue([]),
     } as any;
 
+    matchingService = {
+      matchAll: jest.fn().mockResolvedValue(undefined),
+    } as any;
+
+    priceImportService = {
+      importFromUploads: jest.fn().mockResolvedValue(undefined),
+    } as any;
+
     processor = new OpendosmImportProcessor(
       jobsService,
       jobStopRequestsService,
       jobLoggerService,
       importsService,
+      matchingService,
+      priceImportService,
     );
   });
 

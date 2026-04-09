@@ -4,7 +4,8 @@
 //
 // This table stores raw pricecatcher_YYYY-MM.parquet rows uploaded via the API
 // async flow. It is NOT the canonical price data used by the app — that lives in
-// `price_histories` (populated by PricecatcherPriceImportService, CLI only).
+// `price_histories` (populated by PricecatcherPriceImportService via
+// POST /imports/opendosm/price-import).
 //
 // Schema:
 //   opendosm_price_id  PK UUID
@@ -16,8 +17,8 @@
 // Purpose of the staging table:
 //   The API upload flow writes raw government price data here before any product
 //   matching has occurred. Operators can inspect the staged data (row counts,
-//   price distributions) before deciding to run the full CLI import pipeline
-//   (Steps 2 + 3) that writes to price_histories.
+//   price distributions) before triggering Stage 2 (POST /imports/opendosm/match)
+//   and Stage 3 (POST /imports/opendosm/price-import) which write to price_histories.
 //
 // createBatch() uses ON CONFLICT DO NOTHING to handle re-uploads of the same
 // monthly file without causing errors. Duplicate rows are silently skipped and
