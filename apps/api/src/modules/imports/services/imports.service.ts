@@ -1,3 +1,23 @@
+// ─── OPENDOSM IMPORT PIPELINE — CORE SERVICE ─────────────────────────────────
+//
+// ImportsService is the domain service for the OpenDOSM pricecatcher import
+// pipeline. It handles:
+//
+//   A. Sync lookup_item flow (called directly by controller):
+//        uploadLookupItem() → parseLookupItem() → upsertBatch(opendosm_items)
+//
+//   B. Async pricecatcher flow (controller creates record + enqueues, worker calls):
+//        uploadPricecatcher() → create(opendosm_imports) → enqueue BullMQ job
+//        processImportJob()   → stream parquet → batch insert opendosm_prices
+//
+// Note on staging vs canonical data:
+//   processImportJob() writes to opendosm_prices (raw staging table), NOT to
+//   price_histories. The canonical price_histories backfill happens separately
+//   via PricecatcherPriceImportService.importAll() called from the CLI script.
+//   This two-table separation keeps raw government data distinct from the
+//   app-facing price history that requires approved product mappings.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -113,7 +133,16 @@ export class ImportsService {
   // ─── OpenDOSM Upload Flows ──────────────────────────────────────────────
 
   /**
-   * Sync flow: parse lookup_item parquet and upsert all items immediately.
+   * Stage 1 (sync): parse lookup_item.parquet and upsert all catalog items.
+   *
+   * Called directly by ImportsController.uploadLookupItem() — no job queue.
+   * The entire operation (parse + upsert) happens within the HTTP request.
+   *
+   * Row filtering: items where item_code ≤ 0 or item is falsy are excluded.
+   * These represent null/placeholder rows in the OpenDOSM catalog.
+   *
+   * The upsert uses ON CONFLICT(item_code) DO UPDATE so re-uploading an updated
+   * catalog refreshes names and categories without duplicating rows.
    */
   async uploadLookupItem(
     userId: string,
@@ -140,7 +169,18 @@ export class ImportsService {
   }
 
   /**
-   * Async flow: save pricecatcher file, create import record, enqueue job.
+   * Stage 1 async variant: save pricecatcher file and enqueue background job.
+   *
+   * This method returns immediately (202-style) after creating the import record
+   * and enqueueing the BullMQ job. The actual file processing happens asynchronously
+   * in OpendosmImportProcessor → processImportJob().
+   *
+   * The record is created with status='processing' rather than 'pending' because
+   * the job is enqueued in the same transaction-free call — there's no meaningful
+   * window where it's pending but not yet enqueued.
+   *
+   * The optional datasetVersion field (e.g. "2024-12") is for admin reference;
+   * it tags the import record so operators know which monthly dataset was uploaded.
    */
   async uploadPricecatcher(
     userId: string,
@@ -169,7 +209,33 @@ export class ImportsService {
   }
 
   /**
-   * Called by the worker processor. Streams pricecatcher parquet in batches.
+   * Worker handler: stream pricecatcher parquet and write to opendosm_prices.
+   *
+   * Called by OpendosmImportProcessor.process() — never called directly from HTTP.
+   * Writes to the opendosm_prices STAGING table, not price_histories.
+   *
+   * Two-pass design:
+   *   Pass 1 (pre-load): Load all valid item_codes from opendosm_items into a Set.
+   *     This acts as a FK safety guard — any parquet row whose item_code is not in
+   *     this Set would violate the opendosm_prices.item_code FK and fail on insert.
+   *     Pre-loading the set avoids per-row DB lookups and makes the filter O(1).
+   *
+   *   Pass 2 (stream): parsePricecatcher() yields 1000-row batches (async generator).
+   *     Each batch is filtered against validItemCodes, then batch-inserted with
+   *     ON CONFLICT DO NOTHING (duplicate rows are silently skipped as rowsSkipped).
+   *
+   * Counter semantics:
+   *   rowsRead     — all rows yielded by the parquet generator
+   *   rowsLoaded   — rows successfully inserted (after FK filter + ON CONFLICT)
+   *   rowsRejected — rows whose item_code wasn't in validItemCodes (FK violations)
+   *   rowsSkipped  — rows that were valid but already existed (ON CONFLICT DO NOTHING)
+   *
+   * Progress is written to opendosm_imports after every batch so the admin UI
+   * can show real-time progress for large files.
+   *
+   * On any thrown error: the record is updated to status='failed' with an
+   * errorSummary and the error is re-thrown so BullMQ marks the job as failed
+   * and BaseWorkerProcessor.onFailed() can write the failure to job_runs.
    */
   async processImportJob(importId: string): Promise<void> {
     const record = await this.getOrThrow(importId);
@@ -186,7 +252,10 @@ export class ImportsService {
     let rowsSkipped = 0;
 
     try {
-      // Pre-load valid item codes to filter out FK violations
+      // Pre-load valid item codes to filter out FK violations before insert.
+      // opendosm_prices.item_code is a FK to opendosm_items.item_code.
+      // Any row with an unknown item_code would cause a constraint violation.
+      // With typically ~756 valid item codes, this Set is trivially small.
       const allItems = await this.opendosmItemsRepo.findAll();
       const validItemCodes = new Set(allItems.map((i) => i.itemCode));
       this.logger.log(`Loaded ${validItemCodes.size} valid item codes for FK filtering`);
@@ -194,6 +263,9 @@ export class ImportsService {
       for await (const batch of this.parquetParser.parsePricecatcher(record.filePath)) {
         rowsRead += batch.length;
 
+        // Filter rows to only those with known item_codes.
+        // row.date may be a Date object (hyparquet parses DATE columns as Date)
+        // or a string — normalize to YYYY-MM-DD string for the DB decimal column.
         const prices = batch
           .filter((row) => validItemCodes.has(String(row.item_code)))
           .map((row) => ({
@@ -213,13 +285,15 @@ export class ImportsService {
         try {
           const inserted = await this.opendosmPricesRepo.createBatch(prices);
           rowsLoaded += inserted;
+          // rows in prices[] that weren't inserted = duplicates (ON CONFLICT DO NOTHING)
           rowsSkipped += prices.length - inserted;
         } catch (err) {
           this.logger.warn(`Batch insert failed for import ${importId}: ${(err as Error).message}`);
           rowsRejected += prices.length;
         }
 
-        // Update progress periodically
+        // Persist progress after each batch so the admin UI stays current
+        // during long-running imports (large files can take several minutes).
         await this.importsRepo.update(importId, {
           rowsRead,
           rowsLoaded,
@@ -241,6 +315,8 @@ export class ImportsService {
         `Import ${importId} completed: ${rowsLoaded} loaded, ${rowsRejected} rejected of ${rowsRead} read`,
       );
     } catch (error) {
+      // Persist failure state before re-throwing so the DB record reflects the
+      // actual outcome even if BullMQ retries the job or the worker crashes.
       await this.importsRepo.update(importId, {
         status: 'failed',
         rowsRead,

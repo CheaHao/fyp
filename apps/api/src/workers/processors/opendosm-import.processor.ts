@@ -1,3 +1,30 @@
+// ─── OPENDOSM IMPORT PIPELINE — ASYNC WORKER ────────────────────────────────
+//
+// OpendosmImportProcessor is the worker-side entry point for the pricecatcher
+// async upload flow. It sits in the IMPORT BullMQ queue and is triggered
+// when an admin uploads a pricecatcher_YYYY-MM.parquet file via the API.
+//
+// Pipeline position:
+//   POST /imports/opendosm/pricecatcher
+//     → ImportsService.uploadPricecatcher() (saves file, creates DB record)
+//       → importQueue.add('opendosm-pricecatcher', { importId })  [enqueue]
+//         → HERE: OpendosmImportProcessor.process()              [worker]
+//           → ImportsService.processImportJob(importId)          [delegate]
+//             → streams parquet in 1000-row batches
+//               → writes to opendosm_prices staging table
+//
+// This processor is intentionally thin. All heavy logic lives in ImportsService:
+//   - Parquet streaming via ParquetParserService (async generator)
+//   - FK safety filtering (pre-loaded validItemCodes Set)
+//   - Batch inserts into opendosm_prices (ON CONFLICT DO NOTHING)
+//   - Progress tracking (opendosm_imports.rows_read / rows_loaded / rows_rejected)
+//
+// Lifecycle tracking (job_runs table) is handled by the base class:
+//   BaseWorkerProcessor.onActive()    → stopStaleRuns → startRun
+//   BaseWorkerProcessor.onCompleted() → completeRun
+//   BaseWorkerProcessor.onFailed()    → failRun or stopRun
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Logger } from '@nestjs/common';
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
@@ -6,16 +33,10 @@ import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/
 import { ImportsService } from '@modules/imports/services';
 import { BaseWorkerProcessor } from '../base-worker.processor';
 
-// Worker processor for import jobs sourced from OpenDOSM datasets. It plugs
-// import-specific execution into the shared worker lifecycle tracking.
 @Processor(QueueName.IMPORT)
 export class OpendosmImportProcessor extends BaseWorkerProcessor {
-  // Using a processor-specific logger makes it easy to separate import worker
-  // activity from ingestion or alert traffic in shared logs.
   protected readonly logger = new Logger(OpendosmImportProcessor.name);
 
-  // The processor stays thin by delegating dataset-specific work to the imports
-  // service while inheriting run tracking from the base worker processor.
   constructor(
     jobsService: JobsService,
     jobStopRequestsService: JobStopRequestsService,
@@ -26,18 +47,26 @@ export class OpendosmImportProcessor extends BaseWorkerProcessor {
   }
 
   /**
-   * Execute one queued import by passing the import id through to the imports
-   * domain service.
+   * Execute a queued pricecatcher import job.
+   *
+   * The job payload contains only the importId (a UUID). All other context
+   * (file path, dataset version, status tracking) is loaded from the
+   * opendosm_imports table by ImportsService.processImportJob().
+   *
+   * The small payload is intentional: it keeps BullMQ job data lean and
+   * separates job identity (importId) from mutable job state (the DB record).
+   *
+   * @param job  BullMQ job with { importId: string } payload
    */
   async process(job: Job<{ importId: string }>): Promise<void> {
-    // The queued payload is intentionally small; the imports service loads the
-    // rest of the context from persistent storage using this id.
     this.logger.log(`Processing OpenDOSM import: ${job.data.importId}`);
     await this.importsService.processImportJob(job.data.importId);
   }
 
-  // Used by the shared base processor when it writes job-run metadata.
-  // This job type becomes the durable category stored in the job-runs table.
+  /**
+   * Returns the job type tag stored in job_runs.job_type.
+   * Used by BaseWorkerProcessor to categorise this job in the DB.
+   */
   protected getJobType(): string {
     return JobType.IMPORT;
   }

@@ -1,29 +1,36 @@
 """
-BullMQ consumer for the forecast queue - orchestrates the full pipeline.
-
-This module is the core orchestrator of the forecast worker. It connects to
-Redis via the BullMQ Python SDK, listens on the "forecast" queue, and when a
-job arrives it coordinates the three-stage pipeline:
-
-    1. DATA EXTRACTION  (data.py)     - pull price histories from PostgreSQL
-    2. MODEL TRAINING   (models/)     - run Prophet per product
-    3. DB WRITE-BACK    (writer.py)   - batch-insert predictions into price_predictions
-
-Pipeline position:  data.py  ->  [worker.py]  ->  models/  ->  writer.py
-
-The job is enqueued by the NestJS API at:
-    POST /api/v1/price-predictions/forecast/trigger
-
-or by the NestJS cron scheduler (FORECAST_CRON env var, default: weekly Sunday 2 AM).
-
-Model selection strategy per tier:
-    rich     (>= 90 pts)  -> Prophet                          = 3 rows/product
-    moderate (>= 20 pts)  -> Prophet                          = 3 rows/product
-    sparse   (>= 5 pts)   -> Prophet                          = 3 rows/product
-    insufficient (< 5)    -> skipped
-
-A product is only counted as "failed" if Prophet errors out and zero rows are
-produced.
+# ─── FORECAST PIPELINE — ORCHESTRATOR ────────────────────────────────────────
+#
+# worker.py is the Python BullMQ job handler and pipeline orchestrator. It is
+# the SOLE consumer of the 'forecast' BullMQ queue — the NestJS ForecastEventsListener
+# only observes queue events via pub/sub and does NOT consume jobs.
+#
+# Pipeline position (Python side):
+#   data.py → [worker.py] → models/prophet_model.py → writer.py
+#
+# Full pipeline position (cross-language):
+#   NestJS API (POST /forecast/trigger)
+#     → forecastQueue.add('forecast-manual', { jobRunId, productIds })
+#       → HERE: process_forecast_job()                      ← Python consumes
+#           Stage 1: data.py.extract_all_products()         ← psycopg2 SQL
+#           Stage 2: prophet_model.train_prophet() per product ← Prophet MCMC
+#           Stage 3: writer.write_predictions()             ← psycopg2 batch INSERT
+#       → ForecastEventsListener.onCompleted()              ← NestJS observes
+#           → jobsService.completeRun(jobRunId)             ← job_runs updated
+#
+# Concurrency: 1 (set in start_worker()). Prophet is CPU + memory intensive;
+# running two jobs concurrently risks OOM inside the container.
+#
+# Lock duration: 2 hours. A full run over all products takes 40+ minutes;
+# BullMQ's default 30s lock would cause the job to be marked stalled.
+#
+# Stop mechanism: Admin sets Redis key "jobs:stop-request:forecast:{jobId}".
+# ensure_job_not_stopped() checks this key at three checkpoints and raises
+# StopRequestedError if found, causing the job to fail with a stop reason.
+#
+# Progress reporting: job.updateProgress(0-100) at milestones so the admin
+# dashboard can show a real-time progress bar.
+# ─────────────────────────────────────────────────────────────────────────────
 """
 
 import asyncio

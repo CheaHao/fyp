@@ -1,19 +1,34 @@
 """
-Data extraction for ALL active products via products → product_listings → price_histories.
-
-This module is responsible for the first stage of the forecast pipeline:
-pulling raw price observations out of PostgreSQL and shaping them into
-per-product time-series DataFrames that the model layer can consume.
-
-Pipeline position:  [data.py]  →  worker.py  →  models/  →  writer.py
-
-Key concepts:
-  - A *product* can have multiple *listings* across different retailers.
-  - Each listing accumulates *price_histories* rows over time.
-  - We aggregate across all retailers by taking the **daily median** price
-    (PERCENTILE_CONT 0.5) so each product has one canonical price per day.
-  - Products are classified into data-sufficiency **tiers** (rich / moderate /
-    sparse / insufficient) which determine whether forecasting can run.
+# ─── FORECAST PIPELINE — STAGE 1: DATA EXTRACTION ───────────────────────────
+#
+# data.py is the first stage of the forecast pipeline. It pulls all active
+# product price histories from PostgreSQL and assembles them into per-product
+# time-series DataFrames ready for Prophet to consume.
+#
+# Pipeline position:  [data.py]  →  worker.py  →  models/  →  writer.py
+#
+# Key design decisions:
+#
+#   1. Single round-trip SQL: EXTRACTION_QUERY fetches ALL products in one query.
+#      The result is split into per-product DataFrames in Python using groupby().
+#      Per-product queries would multiply DB round-trips by the number of products.
+#
+#   2. Daily median aggregation: A product can be listed at multiple retailers.
+#      PERCENTILE_CONT(0.5) gives one canonical daily price per product.
+#      This prevents outlier retailer prices from skewing the training data.
+#
+#   3. DATE(ph.observed_at): Collapses multiple same-day scrapes (a retailer may
+#      be scraped several times per day) into a single daily observation.
+#
+#   4. Data sufficiency tiers: Products are classified by how many unique daily
+#      observations they have. The tier determines which model is applied:
+#        rich     (>= 90 days): Prophet + yearly seasonality
+#        moderate (>= 20 days): Prophet, no yearly seasonality
+#        sparse   (>= 5 days):  Prophet, no yearly seasonality
+#        insufficient (< 5):    Skipped entirely
+#
+#   5. base_price: The most recent day's median price. Used as the denominator
+#      for all percentage-change calculations in prophet_model.py.
 """
 
 import logging

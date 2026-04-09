@@ -73,6 +73,15 @@ export class IngestionService {
    * Run ingestion for a specific supermarket, or all registered adapters.
    * When multiple adapters are targeted, they run in PARALLEL for speed.
    * Rate limiting is handled at the HTTP layer (shared p-queue in ScraperHttpService).
+   *
+   * Called by IngestionProcessor.process() — never directly from the API container.
+   *
+   * @param supermarketId  If provided, only scrape that retailer. Omit for all adapters.
+   * @param options.assertCanContinue  Async callback checked before each adapter and
+   *   between slow-path products. Throws StopRequestedError when an admin has
+   *   issued a stop via POST /api/v1/ingestion/stop.
+   * @param options.jobId  BullMQ job ID — used as the key for scrapeCache so the
+   *   auto-chained seed job can retrieve raw scrape results from the same process.
    */
   async runIngestion(
     supermarketId?: string,
@@ -90,7 +99,12 @@ export class IngestionService {
     }
 
     // Run adapters in parallel — each adapter scrapes a different website
-    // so there's no contention. The shared p-queue rate-limits HTTP requests.
+    // so there's no contention. The shared p-queue rate-limits HTTP requests
+    // per hostname, so parallel adapters don't amplify load on any single site.
+    //
+    // Promise.allSettled rather than Promise.all — one adapter failing (e.g. AEON
+    // DataDome ban) must not cancel all other retailers. Rejected adapters are
+    // logged but do not prevent the remaining summaries from being returned.
     const results = await Promise.allSettled(
       targets.map(async (adapter) => {
         await options?.assertCanContinue?.();
@@ -175,10 +189,12 @@ export class IngestionService {
 
     this.logger.log(`[${adapter.name}] Scrape returned ${scrapeResult.products.length} products`);
 
-    // ── DEDUP SCRAPED PRODUCTS ─────────────────────────────────────────
+    // ── DEDUP SCRAPED PRODUCTS ─────────────────────────────────────────────
     // Adapters that iterate categories (Lotus, Mydin) may return the same
-    // retailerSku multiple times. Deduplicate by SKU — last occurrence wins
-    // (later categories often have more specific breadcrumb/category hints).
+    // retailerSku multiple times because a product appears in multiple
+    // category pages (e.g. "Dairy" and "Promotions"). Deduplicate by SKU —
+    // last occurrence wins because later categories often carry more specific
+    // breadcrumb/category hints that improve CategoryHintMapService accuracy.
     const deduplicatedMap = new Map<string, ScrapedProduct>();
     for (const product of scrapeResult.products) {
       deduplicatedMap.set(product.retailerSku, product);
@@ -227,8 +243,10 @@ export class IngestionService {
       currency: string;
     }[] = [];
     const unmatchedProducts: ScrapedProduct[] = [];
-    // Track listing IDs already queued for batch write to prevent
-    // duplicate price_history rows from within the same scrape run.
+    // Track listing IDs already queued for batch write to prevent duplicate
+    // price_history rows within a single scrape run. This guards against the
+    // rare case where an adapter returns the same SKU twice (e.g. a product
+    // in two promotions) after category-level dedup above.
     const batchSeenListings = new Set<string>();
 
     for (const product of uniqueProducts) {
@@ -255,13 +273,19 @@ export class IngestionService {
       }
     }
 
-    // Batch write all SKU-matched prices (2 bulk queries instead of N*2)
+    // Batch write all SKU-matched prices (2 bulk queries instead of N*2).
+    // batchWritePrices() runs upsertBatch(current_prices) and createBatch(price_histories)
+    // in parallel via Promise.all — both are independent writes to different tables.
     if (batchPriceWrites.length > 0) {
       try {
         await this.batchWritePrices(batchPriceWrites, batchId, now);
         pricesUpdated += batchPriceWrites.length;
 
-        // Check alert rules for all batch-written products (async, non-blocking)
+        // Trigger alert evaluation for every batch-written price.
+        // AlertCheckerService does a single lightweight SELECT...LIMIT 1 and only
+        // enqueues an alert job when active rules exist — so this loop is cheap
+        // for most products (no rules). Kept sequential to avoid flooding the
+        // alert queue all at once.
         for (const write of batchPriceWrites) {
           await this.alertCheckerService.checkPrice(write.productId, write.price, now);
         }
@@ -411,10 +435,10 @@ export class IngestionService {
         (!scrapedBrand && !bestBrand) || (scrapedBrand && bestBrand && scrapedBrand === bestBrand);
 
       if (brandMatch) {
-        // High confidence: auto-link by finding or creating a listing for this supermarket.
-        // Uses findOrCreateBySkuAndSupermarket with ON CONFLICT DO NOTHING for
-        // race-condition safety — prevents duplicate listings if the same SKU
-        // appears multiple times in one scrape batch.
+        // High confidence: brand matches (or both null) → auto-link.
+        // findOrCreateBySkuAndSupermarket uses INSERT ... ON CONFLICT DO NOTHING
+        // to handle the race where two parallel adapter runs both see the same
+        // new SKU for the first time; only one INSERT succeeds, both get the row.
         const listing = await this.productListingsRepository.findOrCreateBySkuAndSupermarket({
           productId: best.productId,
           supermarketId,
@@ -425,7 +449,11 @@ export class IngestionService {
         return this.upsertPrice(listing.productListingId, best.productId, product, batchId, observedAt);
       }
 
-      // Medium confidence: stage as discovered with match candidate for admin review
+      // Medium confidence: fuzzy name matched but brands differ.
+      // Rather than auto-linking (could be a different product with a similar name),
+      // stage as discovered with the best candidate attached.
+      // The admin sees the candidate pre-filled in the review UI and can
+      // confirm or reject the link with one click.
       await this.discoveredProductsRepository.upsert({
         supermarketId,
         retailerSku: product.retailerSku,

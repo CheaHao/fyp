@@ -1,3 +1,29 @@
+// ─── OPENDOSM PRICES REPOSITORY ──────────────────────────────────────────────
+//
+// Data-access layer for the `opendosm_prices` STAGING table.
+//
+// This table stores raw pricecatcher_YYYY-MM.parquet rows uploaded via the API
+// async flow. It is NOT the canonical price data used by the app — that lives in
+// `price_histories` (populated by PricecatcherPriceImportService, CLI only).
+//
+// Schema:
+//   opendosm_price_id  PK UUID
+//   item_code          FK → opendosm_items.item_code
+//   date               price observation date (YYYY-MM-DD)
+//   price              MYR decimal value
+//   source_batch_id    e.g. "pricecatcher-{opendosm_import_id}"
+//
+// Purpose of the staging table:
+//   The API upload flow writes raw government price data here before any product
+//   matching has occurred. Operators can inspect the staged data (row counts,
+//   price distributions) before deciding to run the full CLI import pipeline
+//   (Steps 2 + 3) that writes to price_histories.
+//
+// createBatch() uses ON CONFLICT DO NOTHING to handle re-uploads of the same
+// monthly file without causing errors. Duplicate rows are silently skipped and
+// counted as rowsSkipped in the import record.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { DRIZZLE, DrizzleDB } from '@database/database.providers';

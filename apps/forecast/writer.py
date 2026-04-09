@@ -1,24 +1,38 @@
 """
-Batch writer for prediction results into the price_predictions table.
-
-This is the final stage of the forecast pipeline. It takes the flat list of
-PredictionRow objects produced by Prophet, and writes them to PostgreSQL in a
-single transaction.
-
-Pipeline position:  data.py  →  worker.py  →  models/  →  [writer.py]
-
-Write strategy: DELETE-then-INSERT (not upsert)
-  - For each unique (product_id, model_name) pair, all existing rows are
-    deleted before the new rows are inserted.
-  - This means each forecast run fully replaces the previous predictions
-    for that product/model combination. No historical predictions are kept.
-  - The entire operation runs in a single transaction, so either all rows
-    are written or none are (atomicity via conn.commit / conn.rollback).
-
-Why delete-then-insert instead of upsert?
-  - Horizons may change between runs (e.g. adding a 60-day horizon), so
-    old rows with horizons that no longer exist would become stale.
-  - A clean delete ensures the table always reflects the latest run exactly.
+# ─── FORECAST PIPELINE — STAGE 3: DB WRITE-BACK ──────────────────────────────
+#
+# writer.py is the final stage of the forecast pipeline. It takes the flat list
+# of PredictionRow objects from prophet_model.py and writes them to the
+# price_predictions table in a single PostgreSQL transaction.
+#
+# Pipeline position:  data.py  →  worker.py  →  models/  →  [writer.py]
+#
+# Write strategy: DELETE-then-INSERT (NOT upsert)
+#
+#   For each unique (product_id, model_name) pair in the predictions list:
+#     1. DELETE FROM price_predictions WHERE product_id = X AND model_name = Y
+#     2. Batch INSERT all new rows via psycopg2.execute_values() (single multi-row INSERT)
+#     3. COMMIT on success / ROLLBACK on exception
+#
+#   Why DELETE-then-INSERT instead of upsert?
+#     - HORIZONS may change between runs (e.g. adding a 60-day horizon).
+#       An upsert would leave old horizon rows that no longer exist in the config.
+#     - price_predictions always reflects the latest run ONLY — no historical
+#       predictions accumulate. This simplifies read queries (no need to filter by
+#       predicted_at to get the most recent forecast).
+#
+#   Why execute_values() instead of executemany()?
+#     - execute_values() sends a single multi-row INSERT statement to PostgreSQL
+#       rather than N individual INSERT statements. Significantly faster for
+#       batches of ~200+ rows (typical output: ~72 products × 3 horizons).
+#
+#   Atomicity: The entire DELETE+INSERT block runs in one transaction. If any
+#   INSERT fails (constraint violation, type error, etc.), all changes are rolled
+#   back. The price_predictions table never ends up in a partial state.
+#
+#   Connection: A fresh psycopg2 connection is opened per write_predictions() call
+#   and closed in the finally block. Avoids holding a connection during the long
+#   model-training phase (Stage 2).
 """
 
 import logging

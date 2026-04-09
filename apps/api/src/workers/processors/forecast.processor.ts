@@ -1,31 +1,41 @@
-import { Logger } from '@nestjs/common';
-import { Processor } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
-import { QueueName } from '@valuetrack/shared-types';
-import { JobLoggerService, JobStopRequestsService, JobsService } from '@modules/jobs/services';
-import { BaseWorkerProcessor } from '../base-worker.processor';
-
-// FORECAST FLOW - Worker Processor Stub
+// ─── FORECAST PIPELINE — NestJS PROCESSOR (STUB) ─────────────────────────────
 //
-// Architecture: The forecast feature uses a split-worker pattern:
+// ForecastProcessor is registered as a BullMQ @Processor but intentionally
+// does NO meaningful work. It exists because BaseWorkerProcessor's @OnWorkerEvent
+// hooks (onActive/onCompleted/onFailed) require a @Processor class to be wired.
 //
-//   NestJS API (this codebase)         Python Forecast Worker (apps/forecast/)
-//   ┌──────────────────────┐            ┌─────────────────────────────────────┐
-//   │ Controller enqueues  │  BullMQ    │ worker.py consumes job              │
-//   │ job to Redis queue   ├───────────▶│ → data.py extracts prices           │
-//   │                      │  "forecast"│ → Prophet model runs               │
-//   │ This processor       │   queue    │ → writer.py writes to DB           │
-//   │ tracks job lifecycle │            └─────────────────────────────────────┘
+// IMPORTANT: As of WorkerModule, this class is NOT registered in providers.
+// Lifecycle tracking is handled instead by ForecastEventsListener (a
+// @QueueEventsListener that observes pub/sub events without consuming jobs).
+// This class remains for reference and for if the architecture changes.
 //
-// Both the NestJS worker and the Python worker listen on the same BullMQ queue.
-// BullMQ dispatches a copy of each job to BOTH consumers:
-//   - Python worker: does the actual Prophet model training + DB writes
-//   - NestJS worker (this file): only tracks job lifecycle in the job_runs table
-//     via BaseWorkerProcessor hooks (onActive, onCompleted, onFailed, etc.)
+// Architecture overview (split-worker pattern):
+//
+//   NestJS API (PricePredictionsController)
+//     │  POST /forecast/trigger
+//     │  → creates job_runs (status='pending')
+//     │  → forecastQueue.add('forecast-manual', { jobRunId, productIds })
+//     ↓
+//   Redis (BullMQ forecast queue)
+//     ├──→ Python Worker (apps/forecast/worker.py)         ← SOLE JOB CONSUMER
+//     │      process_forecast_job():
+//     │        Stage 1: data.py  → extract price histories (psycopg2)
+//     │        Stage 2: prophet_model.py → train Prophet models (ProcessPoolExecutor)
+//     │        Stage 3: writer.py → DELETE+INSERT price_predictions (psycopg2)
+//     │
+//     └──→ ForecastEventsListener (NestJS Worker — QueueEvents pub/sub)
+//            @OnQueueEvent('active')    → jobsService.startRun()
+//            @OnQueueEvent('completed') → jobsService.completeRun()
+//            @OnQueueEvent('failed')    → jobsService.failRun() or stopRun()
+//
+// Stop mechanism:
+//   POST /forecast/stop → Redis key "jobs:stop-request:forecast:{jobId}"
+//   Python worker checks this key between product batches → raises StopRequestedError
 //
 // Trigger sources:
-//   1. Manual: POST /api/v1/price-predictions/forecast/trigger (admin only)
+//   1. Manual: POST /api/v1/price-predictions/forecast/trigger (Manager+ role)
 //   2. Cron:   FORECAST_CRON env var (default: "0 2 * * 0" = Sunday 2 AM)
+// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * Job data schema for forecast jobs.

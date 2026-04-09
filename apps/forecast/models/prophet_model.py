@@ -1,19 +1,41 @@
 """
-Prophet model training and prediction pipeline.
-
-Facebook Prophet is a Bayesian additive regression model that decomposes
-a time series into trend + seasonality + holidays. Under the hood it compiles
-a Stan model and runs MCMC sampling via CmdStanPy.
-
-This module is the forecasting model - it produces the best-quality
-predictions and is used for products with at least 5 daily data points.
-For products with fewer observations, no prediction is returned.
-
-Pipeline position:  data.py  ->  worker.py  ->  [prophet_model.py]  ->  writer.py
-
-Output: one PredictionRow per (product, horizon) with point forecast (yhat),
-        80% confidence interval (yhat_lower, yhat_upper), and % change from
-        base_price.
+# ─── FORECAST PIPELINE — STAGE 2: PROPHET MODEL ──────────────────────────────
+#
+# prophet_model.py is the model training stage. train_prophet() receives a
+# ProductData (from data.py) and trains a Facebook Prophet model to generate
+# price forecasts for the next 7, 14, and 30 days.
+#
+# Pipeline position:  data.py  →  worker.py  →  [prophet_model.py]  →  writer.py
+#
+# Prophet is a Bayesian additive regression model (trend + seasonality + holidays).
+# Under the hood it compiles a Stan model and runs MCMC sampling via CmdStanPy.
+# Each product's model is trained independently in a subprocess (ProcessPoolExecutor).
+#
+# Key configuration choices (in train_prophet()):
+#
+#   yearly_seasonality:   Only enabled for 'rich' tier (>= 90 days). Annual patterns
+#                         require at least a full year of data to estimate reliably.
+#                         Enabling it on sparse data causes overfitting.
+#
+#   weekly_seasonality:   Disabled — grocery prices in Malaysia don't have meaningful
+#                         day-of-week patterns (unlike retail foot traffic).
+#
+#   daily_seasonality:    Disabled — price observations are one-per-day aggregates.
+#
+#   add_country_holidays: 'MY' — Malaysian holidays (Hari Raya, CNY, Deepavali, etc.)
+#                         significantly impact grocery shopping and prices.
+#
+#   interval_width=0.80:  80% confidence interval. 95% CI tends to be too wide to be
+#                         actionable for price forecasting.
+#
+#   uncertainty_samples=200: Reduced from default 1000 — ~80% faster CI estimation
+#                         with <5% quality loss for 80% CI.
+#
+#   n_changepoints=15:    Reduced from default 25 — grocery prices have few genuine
+#                         structural breakpoints; overfitting is a bigger risk.
+#
+# Output: List[PredictionRow] — 3 rows per product (one per horizon: 7, 14, 30 days).
+#         Empty list if base_price == 0 (cannot compute meaningful % changes).
 """
 
 import logging
