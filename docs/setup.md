@@ -16,7 +16,7 @@
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/CHENGCHEAHAO/fyp.git
+git clone https://github.com/CheaHao/fyp.git
 cd valuetrack
 
 # 2. Install dependencies
