@@ -1,0 +1,187 @@
+name: Deploy Backend
+
+on:
+  push:
+    branches:
+      - master
+      - staging
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/valuetrack
+
+jobs:
+  # ── Stage 1: Lint ──────────────────────────────────────────────────────────
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint API
+        run: pnpm --filter @valuetrack/api lint
+
+  # ── Stage 2: Build Docker images for linux/arm64 ───────────────────────────
+  build:
+    name: Build Images
+    runs-on: ubuntu-latest
+    needs: lint
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image tag
+        id: meta
+        run: |
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          ENV_NAME=$([[ "${{ github.ref_name }}" == "master" ]] && echo "prod" || echo "staging")
+          echo "tag=${ENV_NAME}-${SHORT_SHA}" >> $GITHUB_OUTPUT
+          echo "env_name=${ENV_NAME}" >> $GITHUB_OUTPUT
+
+      - name: Set up QEMU (for ARM64 cross-compilation)
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/Dockerfile.api
+          platforms: linux/arm64
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-api:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build and push Worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/Dockerfile.worker
+          platforms: linux/arm64
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-worker:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,mode=max,scope=worker
+
+      - name: Build and push Forecast image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/Dockerfile.forecast
+          platforms: linux/arm64
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-forecast:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=forecast
+          cache-to: type=gha,mode=max,scope=forecast
+
+  # ── Stage 3: Deploy to target VM ──────────────────────────────────────────
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    needs: build
+    environment: ${{ github.ref_name == 'master' && 'production' || 'staging' }}
+    steps:
+      - name: Set deploy vars
+        id: vars
+        run: |
+          if [[ "${{ github.ref_name }}" == "master" ]]; then
+            echo "ssh_host=${{ secrets.PROD_HOST }}" >> $GITHUB_OUTPUT
+            echo "compose_override=docker-compose.prod.yml" >> $GITHUB_OUTPUT
+          else
+            echo "ssh_host=${{ secrets.STAGING_HOST }}" >> $GITHUB_OUTPUT
+            echo "compose_override=docker-compose.staging.yml" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ steps.vars.outputs.ssh_host }}
+          username: ubuntu
+          key: ${{ github.ref_name == 'master' && secrets.PROD_SSH_KEY || secrets.STAGING_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/valuetrack/repo
+
+            # Pull latest code
+            git fetch origin ${{ github.ref_name }}
+            git checkout ${{ github.ref_name }}
+            git pull origin ${{ github.ref_name }}
+
+            # Log in to GHCR
+            echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+            # Update image tags in environment
+            export API_IMAGE="${{ env.IMAGE_PREFIX }}-api:${{ needs.build.outputs.image_tag }}"
+            export WORKER_IMAGE="${{ env.IMAGE_PREFIX }}-worker:${{ needs.build.outputs.image_tag }}"
+            export FORECAST_IMAGE="${{ env.IMAGE_PREFIX }}-forecast:${{ needs.build.outputs.image_tag }}"
+
+            # Pull new images
+            docker pull $API_IMAGE
+            docker pull $WORKER_IMAGE
+            docker pull $FORECAST_IMAGE
+
+            # Bring up services with new images
+            docker compose \
+              -f infrastructure/docker/docker-compose.yml \
+              -f infrastructure/docker/${{ steps.vars.outputs.compose_override }} \
+              --env-file ~/valuetrack/.env \
+              up -d --no-build
+
+      - name: Run database migrations
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ steps.vars.outputs.ssh_host }}
+          username: ubuntu
+          key: ${{ github.ref_name == 'master' && secrets.PROD_SSH_KEY || secrets.STAGING_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/valuetrack/repo
+            docker compose \
+              -f infrastructure/docker/docker-compose.yml \
+              -f infrastructure/docker/${{ steps.vars.outputs.compose_override }} \
+              --env-file ~/valuetrack/.env \
+              run --rm api npx drizzle-kit migrate
+
+      - name: Health check
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ steps.vars.outputs.ssh_host }}
+          username: ubuntu
+          key: ${{ github.ref_name == 'master' && secrets.PROD_SSH_KEY || secrets.STAGING_SSH_KEY }}
+          script: |
+            # Wait up to 60s for the API to become healthy
+            for i in $(seq 1 12); do
+              if curl -sf http://localhost:3000/api/v1/health > /dev/null; then
+                echo "Health check passed."
+                exit 0
+              fi
+              echo "Waiting for API... ($i/12)"
+              sleep 5
+            done
+            echo "Health check failed after 60s." >&2
+            exit 1

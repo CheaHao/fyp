@@ -1,0 +1,56 @@
+# ─── Production Compose Override ─────────────────────────────────────────────
+#
+# Usage (from repo root):
+#   docker compose -f infrastructure/docker/docker-compose.yml \
+#                  -f infrastructure/docker/docker-compose.prod.yml up -d
+#
+# This file overrides the base docker-compose.yml for production:
+#   - Removes pgAdmin and RedisInsight (no admin UIs in prod)
+#   - Hides Postgres and Redis external ports (internal access only)
+#   - Sets production env vars (NODE_ENV, CORS, secrets)
+#   - Applies memory limits and resource constraints
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  postgres:
+    ports: !reset []  # Remove external port mapping (internal access only)
+
+  redis:
+    ports: !reset []  # Remove external port mapping (internal access only)
+
+  api:
+    environment:
+      NODE_ENV: production
+      CORS_ORIGINS: ${CORS_ORIGINS}          # e.g. https://valuetrack.vercel.app
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  worker:
+    environment:
+      NODE_ENV: production
+      SCRAPE_HEADLESS: "false"               # Keep headed mode — DataDome bypass via Xvfb
+      SCRAPE_CONCURRENCY: ${SCRAPE_CONCURRENCY:-5}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+    deploy:
+      resources:
+        limits:
+          memory: 10g                        # Node.js heap is 8192 MB (see Dockerfile.worker CMD)
+
+  forecast:
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+
+  pgadmin:
+    profiles:
+      - debug                                # Only starts with: docker compose --profile debug up
+
+  redisinsight:
+    profiles:
+      - debug                                # Only starts with: docker compose --profile debug up

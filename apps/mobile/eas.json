@@ -12,11 +12,17 @@
     },
     "preview": {
       "extends": "base",
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://valuetrack-staging.duckdns.org/api/v1"
+      }
     },
     "production": {
       "extends": "base",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://valuetrack.duckdns.org/api/v1"
+      }
     }
   },
   "submit": {

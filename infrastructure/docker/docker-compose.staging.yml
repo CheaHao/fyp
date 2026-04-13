@@ -1,0 +1,55 @@
+# ─── Staging Compose Override ─────────────────────────────────────────────────
+#
+# Usage (from repo root):
+#   docker compose -f infrastructure/docker/docker-compose.yml \
+#                  -f infrastructure/docker/docker-compose.staging.yml up -d
+#
+# This file overrides the base docker-compose.yml for staging:
+#   - Keeps pgAdmin and RedisInsight for debugging
+#   - Reduces worker memory and concurrency (1 OCPU / 6 GB VM)
+#   - Sets staging-specific env vars
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  postgres:
+    ports: !reset []  # Remove external port mapping (internal access only)
+
+  redis:
+    ports: !reset []  # Remove external port mapping (internal access only)
+
+  api:
+    environment:
+      NODE_ENV: production
+      CORS_ORIGINS: ${CORS_ORIGINS}          # e.g. https://valuetrack-staging.vercel.app
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  worker:
+    environment:
+      NODE_ENV: production
+      SCRAPE_HEADLESS: "false"               # Keep headed mode — DataDome bypass via Xvfb
+      SCRAPE_CONCURRENCY: "2"               # Reduced for 1-OCPU staging VM
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+    # Override CMD to reduce Node.js heap from 8192 MB to 3072 MB for staging
+    command: >
+      sh -c "rm -f /tmp/.X99-lock &&
+             Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
+             sleep 1 &&
+             DISPLAY=:99 node --max-old-space-size=3072 dist/worker.js"
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+
+  forecast:
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
+  # pgAdmin and RedisInsight remain enabled on staging for debugging
