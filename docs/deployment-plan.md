@@ -43,7 +43,7 @@ Deploy everything for **$0/month** using Oracle Cloud Always Free (backend), Ver
    - Shape: **VM.Standard.A1.Flex** (Always Free ARM)
    - OCPUs: `3`, Memory: `18 GB`
    - Boot volume: `50 GB` (minimum; can be expanded later without recreating the VM)
-   - Add your SSH public key (paste contents of `~/.ssh/id_rsa.pub`)
+   - Add your SSH public key (paste content of `~/.ssh/id_rsa.pub`)
 4. **Networking — VCN setup:**
    - If no VCN exists yet, select **"Create new virtual cloud network"**
      - VCN name: `valuetrack-vcn`
@@ -77,6 +77,7 @@ Deploy everything for **$0/month** using Oracle Cloud Always Free (backend), Ver
    - `valuetrack-staging` → paste the **public IP** of the staging VM
 
 You now have:
+
 - `https://valuetrack.duckdns.org` → prod
 - `https://valuetrack-staging.duckdns.org` → staging
 
@@ -232,7 +233,7 @@ curl https://valuetrack.duckdns.org/api/v1/health
 Already updated at [apps/web/next.config.ts](../apps/web/next.config.ts). The rewrite destination is now environment-aware:
 
 ```typescript
-destination: `${process.env.API_URL ?? 'http://localhost:3000'}/api/:path*`
+destination: `${process.env.API_URL ?? 'http://localhost:3000'}/api/:path*`;
 ```
 
 `localhost:3000` is the dev fallback — in production Vercel injects `API_URL`.
@@ -248,14 +249,15 @@ destination: `${process.env.API_URL ?? 'http://localhost:3000'}/api/:path*`
 
 In Vercel dashboard → your project → **Settings → Environment Variables**:
 
-| Variable | Environment | Value |
-|---|---|---|
-| `API_URL` | Production | `https://valuetrack.duckdns.org` |
-| `API_URL` | Preview | `https://valuetrack-staging.duckdns.org` |
-| `NEXT_PUBLIC_API_URL` | Production | `https://valuetrack.duckdns.org/api/v1` |
-| `NEXT_PUBLIC_API_URL` | Preview | `https://valuetrack-staging.duckdns.org/api/v1` |
+| Variable              | Environment | Value                                           |
+| --------------------- | ----------- | ----------------------------------------------- |
+| `API_URL`             | Production  | `https://valuetrack.duckdns.org`                |
+| `API_URL`             | Preview     | `https://valuetrack-staging.duckdns.org`        |
+| `NEXT_PUBLIC_API_URL` | Production  | `https://valuetrack.duckdns.org/api/v1`         |
+| `NEXT_PUBLIC_API_URL` | Preview     | `https://valuetrack-staging.duckdns.org/api/v1` |
 
 Both variables are required:
+
 - `API_URL` — used by the Next.js rewrite rule (server-side proxy, not exposed to browser)
 - `NEXT_PUBLIC_API_URL` — used by client components in [apps/web/lib/constants.ts](../apps/web/lib/constants.ts) that call the API directly
 
@@ -305,6 +307,7 @@ eas build --platform android --profile production
 When the build finishes, EAS prints a download link (e.g. `https://expo.dev/artifacts/eas/xxxx.apk`). Share this link to install on Android devices.
 
 Optional steps:
+
 - **Google Play** ($25 one-time): `eas submit --platform android`
 - **iOS** ($99/year Apple Developer): skip for FYP
 
@@ -316,14 +319,14 @@ Optional steps:
 
 In your GitHub repo: **Settings → Secrets and variables → Actions → New repository secret**
 
-| Secret | Value |
-|---|---|
-| `PROD_SSH_KEY` | Private key for prod VM (contents of `~/.ssh/valuetrack_deploy`) |
-| `PROD_HOST` | `valuetrack.duckdns.org` |
-| `STAGING_SSH_KEY` | Private key for staging VM |
-| `STAGING_HOST` | `valuetrack-staging.duckdns.org` |
-| `GHCR_TOKEN` | GitHub Personal Access Token with `write:packages` scope |
-| `EXPO_TOKEN` | From expo.dev → Account Settings → Access Tokens |
+| Secret            | Value                                                            |
+| ----------------- | ---------------------------------------------------------------- |
+| `PROD_SSH_KEY`    | Private key for prod VM (contents of `~/.ssh/valuetrack_deploy`) |
+| `PROD_HOST`       | `valuetrack.duckdns.org`                                         |
+| `STAGING_SSH_KEY` | Private key for staging VM                                       |
+| `STAGING_HOST`    | `valuetrack-staging.duckdns.org`                                 |
+| `GHCR_TOKEN`      | GitHub Personal Access Token with `write:packages` scope         |
+| `EXPO_TOKEN`      | From expo.dev → Account Settings → Access Tokens                 |
 
 Generate a dedicated deploy key pair (recommended over reusing your personal key):
 
@@ -346,14 +349,14 @@ Already created at [.github/workflows/deploy-backend.yml](../.github/workflows/d
 
 **Pipeline stages:**
 
-| Stage | Job | Depends on |
-|---|---|---|
-| 1 | Lint (`pnpm lint`) | — |
-| 2 | Build 3 Docker images for `linux/arm64` via QEMU | Stage 1 |
-| 3 | Push to GHCR as `ghcr.io/<owner>/valuetrack-<service>:<env>-<sha>` | Stage 2 |
-| 4 | SSH → `docker compose pull && up -d` on target VM | Stage 3 |
-| 5 | SSH → `docker compose run --rm api npx drizzle-kit migrate` | Stage 4 |
-| 6 | SSH → `curl localhost:3000/api/v1/health` (retries for 60s) | Stage 5 |
+| Stage | Job                                                                | Depends on |
+| ----- | ------------------------------------------------------------------ | ---------- |
+| 1     | Lint (`pnpm lint`)                                                 | —          |
+| 2     | Build 3 Docker images for `linux/arm64` via QEMU                   | Stage 1    |
+| 3     | Push to GHCR as `ghcr.io/<owner>/valuetrack-<service>:<env>-<sha>` | Stage 2    |
+| 4     | SSH → `docker compose pull && up -d` on target VM                  | Stage 3    |
+| 5     | SSH → `docker compose run --rm api npx drizzle-kit migrate`        | Stage 4    |
+| 6     | SSH → `curl localhost:3000/api/v1/health` (retries for 60s)        | Stage 5    |
 
 Push to `staging` deploys to the staging VM. Push to `master` deploys to the production VM.
 
@@ -420,16 +423,16 @@ chmod +x ~/valuetrack/backup.sh
 
 ## Cost Summary
 
-| Component | Service | Cost |
-|---|---|---|
-| API + Worker + Forecast + DB + Redis | Oracle Cloud Always Free | **$0** |
-| Web (Next.js) | Vercel Free | **$0** |
-| Mobile (APK) | Expo EAS Free (30 builds/mo) | **$0** |
-| CI/CD | GitHub Actions (2000 min/mo) | **$0** |
-| HTTPS | Let's Encrypt via Caddy | **$0** |
-| DNS | DuckDNS | **$0** |
-| Docker Registry | GHCR | **$0** |
-| **Total** | | **$0/month** |
+| Component                            | Service                      | Cost         |
+| ------------------------------------ | ---------------------------- | ------------ |
+| API + Worker + Forecast + DB + Redis | Oracle Cloud Always Free     | **$0**       |
+| Web (Next.js)                        | Vercel Free                  | **$0**       |
+| Mobile (APK)                         | Expo EAS Free (30 builds/mo) | **$0**       |
+| CI/CD                                | GitHub Actions (2000 min/mo) | **$0**       |
+| HTTPS                                | Let's Encrypt via Caddy      | **$0**       |
+| DNS                                  | DuckDNS                      | **$0**       |
+| Docker Registry                      | GHCR                         | **$0**       |
+| **Total**                            |                              | **$0/month** |
 
 Optional: custom domain ~$12/year, Google Play $25 one-time, Apple Developer $99/year.
 
@@ -437,18 +440,18 @@ Optional: custom domain ~$12/year, Google Play $25 one-time, Apple Developer $99
 
 ## Files Changed
 
-| File | Change |
-|---|---|
-| [apps/web/next.config.ts](../apps/web/next.config.ts) | Rewrite destination uses `API_URL` env var |
-| [apps/mobile/eas.json](../apps/mobile/eas.json) | Added `EXPO_PUBLIC_API_URL` env per build profile |
-| [apps/forecast/requirements.txt](../apps/forecast/requirements.txt) | Added `statsmodels>=0.14,<1` for ETS models |
-| [package.json](../package.json) | Added `pnpm.overrides` to pin `react`, `react-dom`, `@types/react` to `19.2.x` across the monorepo |
-| [infrastructure/docker/docker-compose.prod.yml](../infrastructure/docker/docker-compose.prod.yml) | Created — production overrides |
-| [infrastructure/docker/docker-compose.staging.yml](../infrastructure/docker/docker-compose.staging.yml) | Created — staging overrides |
-| [.env.production.example](../.env.production.example) | Created — prod env template |
-| [.env.staging.example](../.env.staging.example) | Created — staging env template |
-| [.github/workflows/deploy-backend.yml](../.github/workflows/deploy-backend.yml) | Created — CI/CD pipeline |
-| [.github/workflows/build-mobile.yml](../.github/workflows/build-mobile.yml) | Created — manual APK builder |
+| File                                                                                                    | Change                                                                                             |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [apps/web/next.config.ts](../apps/web/next.config.ts)                                                   | Rewrite destination uses `API_URL` env var                                                         |
+| [apps/mobile/eas.json](../apps/mobile/eas.json)                                                         | Added `EXPO_PUBLIC_API_URL` env per build profile                                                  |
+| [apps/forecast/requirements.txt](../apps/forecast/requirements.txt)                                     | Added `statsmodels>=0.14,<1` for ETS models                                                        |
+| [package.json](../package.json)                                                                         | Added `pnpm.overrides` to pin `react`, `react-dom`, `@types/react` to `19.2.x` across the monorepo |
+| [infrastructure/docker/docker-compose.prod.yml](../infrastructure/docker/docker-compose.prod.yml)       | Created — production overrides                                                                     |
+| [infrastructure/docker/docker-compose.staging.yml](../infrastructure/docker/docker-compose.staging.yml) | Created — staging overrides                                                                        |
+| [.env.production.example](../.env.production.example)                                                   | Created — prod env template                                                                        |
+| [.env.staging.example](../.env.staging.example)                                                         | Created — staging env template                                                                     |
+| [.github/workflows/deploy-backend.yml](../.github/workflows/deploy-backend.yml)                         | Created — CI/CD pipeline                                                                           |
+| [.github/workflows/build-mobile.yml](../.github/workflows/build-mobile.yml)                             | Created — manual APK builder                                                                       |
 
 ---
 
