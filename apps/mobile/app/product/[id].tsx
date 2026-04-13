@@ -493,6 +493,33 @@ export default function ProductDetailScreen() {
                   Across {supermarketCount}{' '}
                   {supermarketCount === 1 ? 'supermarket' : 'supermarkets'}
                 </Text>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    gap: 6,
+                    marginTop: spacing.sm,
+                    borderRadius: radius.md,
+                    backgroundColor: '#fffbeb',
+                    paddingHorizontal: spacing.sm,
+                    paddingVertical: spacing.xs,
+                  }}
+                >
+                  <Info size={13} color="#f59e0b" style={{ marginTop: 1, flexShrink: 0 }} />
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 10,
+                      lineHeight: 14,
+                      color: '#92400e',
+                    }}
+                  >
+                    <Text style={{ fontWeight: '600' }}>Disclaimer:</Text> Prices are sourced from
+                    online data and may differ from in-store prices or be delayed. Please verify at
+                    the store.
+                  </Text>
+                </View>
               </View>
             )}
           </Card>

@@ -154,6 +154,35 @@ export class SaraRecommendationService {
     this.cacheTtl = this.configService.get<number>('SARA_REC_CACHE_TTL_SECONDS', 300);
   }
 
+  async getEligibleCategories(
+    programId: string,
+  ): Promise<{ categoryId: string; categoryName: string; productCount: number }[]> {
+    const result = await this.db.execute<{
+      categoryId: string;
+      categoryName: string;
+      productCount: number;
+    }>(
+      sql.raw(`
+        SELECT
+          c.category_id AS "categoryId",
+          c.category_name AS "categoryName",
+          COUNT(DISTINCT p.product_id)::int AS "productCount"
+        FROM aid_product_eligibility ape
+        JOIN products p ON ape.product_id = p.product_id
+        JOIN categories c ON p.category_id = c.category_id
+        WHERE ape.aid_program_id = '${programId}'
+          AND ape.eligible = true
+          AND p.is_active = true
+          AND (ape.effective_from IS NULL OR ape.effective_from <= CURRENT_DATE)
+          AND (ape.effective_to IS NULL OR ape.effective_to >= CURRENT_DATE)
+        GROUP BY c.category_id, c.category_name
+        HAVING COUNT(DISTINCT p.product_id) > 0
+        ORDER BY c.category_name
+      `),
+    );
+    return result.rows ?? [];
+  }
+
   async getRecommendations(
     programId: string,
     userId: string,

@@ -16,6 +16,7 @@ import * as Location from 'expo-location';
 import {
   ChevronDown,
   ChevronUp,
+  Info,
   MapPin,
   Package,
   Store,
@@ -675,6 +676,35 @@ export default function CartCompareScreen() {
 
           {/* Option cards */}
           {options.map(renderOptionCard)}
+
+          {/* Disclaimer */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 8,
+              marginTop: spacing.lg,
+              paddingHorizontal: spacing.sm,
+              paddingVertical: spacing.sm,
+              borderRadius: radius.lg,
+              borderWidth: 1,
+              borderColor: '#fde68a',
+              backgroundColor: '#fffbeb',
+            }}
+          >
+            <Info size={16} color="#f59e0b" style={{ marginTop: 1, flexShrink: 0 }} />
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 11,
+                lineHeight: 16,
+                color: '#92400e',
+              }}
+            >
+              <Text style={{ fontWeight: '600' }}>Disclaimer:</Text> Prices are sourced from online
+              data and may differ from in-store prices or be delayed. Please verify at the store.
+            </Text>
+          </View>
         </ScrollView>
 
         {/* Footer */}

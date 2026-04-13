@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock3,
+  Info,
   MapPin,
   Minus,
   Store,
@@ -28,7 +29,13 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PriceAlertDialog } from '@/components/consumer/price-alert-dialog';
 import { apiClient } from '@/lib/api-client';
@@ -433,8 +440,12 @@ export default function ProductDetailPage() {
           store.storeId !== selectedNearbyStore.storeId &&
           store.lat != null &&
           store.lon != null &&
-          calculateDistanceKm(selectedNearbyStore.lat, selectedNearbyStore.lon, store.lat, store.lon) <=
-            NEARBY_STORE_RADIUS_KM,
+          calculateDistanceKm(
+            selectedNearbyStore.lat,
+            selectedNearbyStore.lon,
+            store.lat,
+            store.lon,
+          ) <= NEARBY_STORE_RADIUS_KM,
       )
       .map((store) => {
         const supermarketName = supermarketNameById.get(store.supermarketId) ?? 'Supermarket';
@@ -448,7 +459,12 @@ export default function ProductDetailPage() {
           openingHours: store.openingHours,
           lat: store.lat!,
           lon: store.lon!,
-          distanceKm: calculateDistanceKm(selectedNearbyStore.lat, selectedNearbyStore.lon, store.lat!, store.lon!),
+          distanceKm: calculateDistanceKm(
+            selectedNearbyStore.lat,
+            selectedNearbyStore.lon,
+            store.lat!,
+            store.lon!,
+          ),
         };
       })
       .sort((a, b) => a.distanceKm - b.distanceKm)
@@ -649,6 +665,15 @@ export default function ProductDetailPage() {
                     Current pricing is not available yet. Compare across stores once data updates.
                   </p>
                 )}
+              </div>
+
+              <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2">
+                <Info className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
+                <p className="text-[11px] leading-relaxed text-amber-700">
+                  <span className="font-semibold">Disclaimer:</span> Prices are sourced from online
+                  data and may differ from in-store prices or be delayed. Please verify at the
+                  store.
+                </p>
               </div>
 
               <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">

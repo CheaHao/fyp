@@ -184,15 +184,15 @@ export default function ApprovalsPage() {
             <SelectTrigger>
               <SelectValue placeholder="Filter by status" />
             </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="approved">Approved</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="approved">Approved</SelectItem>
+              <SelectItem value="rejected">Rejected</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
+      </div>
 
       <DataTable
         columns={columns}
@@ -261,14 +261,7 @@ export default function ApprovalsPage() {
                   <p className="mt-1 rounded-md bg-muted p-2">{selectedRequest.reviewNote}</p>
                 </div>
               )}
-              {selectedRequest.payload != null ? (
-                <div>
-                  <span className="text-muted-foreground">Payload</span>
-                  <pre className="mt-1 max-h-48 overflow-auto rounded-md bg-muted p-2 text-xs">
-                    {JSON.stringify(selectedRequest.payload as object, null, 2)}
-                  </pre>
-                </div>
-              ) : null}
+
               {isManager && selectedRequest.status === 'pending' && (
                 <DialogFooter className="pt-2">
                   <Button variant="outline" onClick={() => openReviewDialog(selectedRequest)}>

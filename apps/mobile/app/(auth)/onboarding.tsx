@@ -12,14 +12,15 @@ import { router } from 'expo-router';
 import { useTheme, typography, spacing } from '@/lib/theme';
 import { Button, Card } from '@/components/ui';
 import { useUpdatePreferences } from '@/hooks/use-preferences';
+import { MapPin } from 'lucide-react-native';
 import type { DietaryTag } from '@/types';
 
-const DIETARY_OPTIONS: { value: DietaryTag; label: string; description: string }[] = [
-  { value: 'halal', label: 'Halal', description: 'Halal certified products only' },
-  { value: 'no_pork', label: 'No Pork', description: 'Exclude pork products' },
-  { value: 'no_beef', label: 'No Beef', description: 'Exclude beef products' },
-  { value: 'vegetarian', label: 'Vegetarian', description: 'No meat, poultry, or seafood' },
-  { value: 'pescatarian', label: 'Pescatarian', description: 'No meat or poultry (fish OK)' },
+const DIETARY_OPTIONS: { value: DietaryTag; label: string }[] = [
+  { value: 'halal', label: 'Halal' },
+  { value: 'no_pork', label: 'No Pork' },
+  { value: 'no_beef', label: 'No Beef' },
+  { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'pescatarian', label: 'Pescatarian' },
 ];
 
 const RADIUS_OPTIONS = [5, 10, 20];
@@ -30,6 +31,7 @@ export default function OnboardingScreen() {
   const [selectedDietary, setSelectedDietary] = useState<DietaryTag[]>([]);
   const [selectedRadius, setSelectedRadius] = useState(10);
   const [customRadius, setCustomRadius] = useState('');
+  const [locationConsent, setLocationConsent] = useState(false);
 
   const toggleDietary = (tag: DietaryTag) => {
     setSelectedDietary((prev) =>
@@ -105,9 +107,6 @@ export default function OnboardingScreen() {
                 <View style={styles.optionText}>
                   <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
                     {opt.label}
-                  </Text>
-                  <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
-                    {opt.description}
                   </Text>
                 </View>
               </View>
@@ -193,11 +192,70 @@ export default function OnboardingScreen() {
         <Text style={[typography.bodyMedium, { color: theme.colors.textSecondary }]}>km</Text>
       </View>
 
+      {/* Location Consent */}
+      <Text
+        style={[
+          typography.h3,
+          { color: theme.colors.text, marginTop: spacing['2xl'], marginBottom: spacing.sm },
+        ]}
+      >
+        Location Access
+      </Text>
+      <Text
+        style={[
+          typography.caption,
+          { color: theme.colors.textSecondary, marginBottom: spacing.md },
+        ]}
+      >
+        We use your live location to find nearby stores and provide accurate price comparisons in
+        your area.
+      </Text>
+      <TouchableOpacity onPress={() => setLocationConsent((prev) => !prev)} activeOpacity={0.7}>
+        <Card
+          style={
+            [
+              styles.optionCard,
+              locationConsent && { borderColor: theme.colors.primary, borderWidth: 2 },
+            ] as any
+          }
+        >
+          <View style={styles.checkRow}>
+            <View
+              style={[
+                styles.checkbox,
+                { borderColor: theme.colors.border },
+                locationConsent && {
+                  backgroundColor: theme.colors.primary,
+                  borderColor: theme.colors.primary,
+                },
+              ]}
+            >
+              {locationConsent && (
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>✓</Text>
+              )}
+            </View>
+            <View style={styles.optionText}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <MapPin size={14} color={theme.colors.text} />
+                <Text style={[typography.bodyMedium, { color: theme.colors.text }]}>
+                  I agree to share my location
+                </Text>
+              </View>
+              <Text style={[typography.caption, { color: theme.colors.textSecondary }]}>
+                Your location data is only used to show nearby stores and will not be shared with
+                third parties.
+              </Text>
+            </View>
+          </View>
+        </Card>
+      </TouchableOpacity>
+
       {/* Actions */}
       <Button
         title="Save & Continue"
         onPress={handleSave}
         loading={updatePreferences.isPending}
+        disabled={!locationConsent}
         fullWidth
         style={{ marginTop: spacing['3xl'] }}
       />

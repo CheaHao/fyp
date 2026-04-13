@@ -17,14 +17,17 @@ import {
   Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAidEligibleSupermarkets, useSaraRecommendations } from '@/hooks/use-aid';
-import { useCategories } from '@/hooks/use-categories';
+import {
+  useAidEligibleSupermarkets,
+  useAidEligibleCategories,
+  useSaraRecommendations,
+} from '@/hooks/use-aid';
 import { useAddCartItem, useEnsureCart } from '@/hooks/use-carts';
 import { usePreferences } from '@/hooks/use-preferences';
 import { useSupermarkets } from '@/hooks/use-retailers';
 import { formatPrice, resolveImageUri } from '@/lib/utils';
+import type { EligibleCategory } from '@/hooks/use-aid';
 import type {
-  Category,
   DietaryTag,
   RecommendationPriority,
   SaraBasketFilters,
@@ -155,7 +158,14 @@ function classNames(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(' ');
 }
 
-function formatSelectedCategories(selectedIds: string[], categories: Category[]) {
+const EXCLUDED_CATEGORY_KEYWORDS = ['alcohol', 'beer', 'wine', 'liquor', 'spirit', 'arak'];
+
+function isExcludedCategory(name: string): boolean {
+  const lower = name.toLowerCase();
+  return EXCLUDED_CATEGORY_KEYWORDS.some((kw) => lower.includes(kw));
+}
+
+function formatSelectedCategories(selectedIds: string[], categories: EligibleCategory[]) {
   if (selectedIds.length === 0) return 'All eligible categories';
   const selectedNames = categories
     .filter((item) => selectedIds.includes(item.categoryId))
@@ -177,7 +187,7 @@ export function SaraRecommendationsPanel({ programId }: SaraRecommendationsPanel
   const { data: preferences } = usePreferences();
   const { data: eligibleData } = useAidEligibleSupermarkets(programId);
   const { data: supermarketsData } = useSupermarkets();
-  const { data: categoriesData } = useCategories({ page: 1, limit: 120 });
+  const { data: eligibleCategoriesData } = useAidEligibleCategories(programId);
   const recommendation = useSaraRecommendations(programId);
   const ensureCart = useEnsureCart();
   const addCartItem = useAddCartItem();
@@ -193,7 +203,10 @@ export function SaraRecommendationsPanel({ programId }: SaraRecommendationsPanel
 
   const result = recommendation.data as SaraBasketResponse | undefined;
   const products = useMemo(() => result?.products ?? [], [result?.products]);
-  const categories = categoriesData?.data ?? [];
+  const categories = useMemo(
+    () => (eligibleCategoriesData ?? []).filter((c) => !isExcludedCategory(c.categoryName)),
+    [eligibleCategoriesData],
+  );
 
   const supermarkets = useMemo(() => {
     if (result?.supermarkets?.length) {

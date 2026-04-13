@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   DollarSign,
+  Info,
   Loader2,
   MapPin,
   Navigation,
@@ -559,11 +560,8 @@ export default function CartComparisonPage() {
               option.label !== 'fewest_stops' &&
               option.tags.includes('fewest_stops') &&
               (option.label === 'nearest' || option.label === 'cheapest');
-            const combinedKey = hasFewestStopsMerge
-              ? `${option.label}_fewest_stops`
-              : option.label;
-            const display =
-              LABEL_DISPLAY[combinedKey] ??
+            const combinedKey = hasFewestStopsMerge ? `${option.label}_fewest_stops` : option.label;
+            const display = LABEL_DISPLAY[combinedKey] ??
               LABEL_DISPLAY[option.label] ?? { title: option.label, subtitle: '' };
             const color = OPTION_COLOR[option.label] ?? '#0d9488';
             const isSelected = selectedLabel === option.label;
@@ -581,8 +579,7 @@ export default function CartComparisonPage() {
                 `+${option.extraStopsVsFewest} stop${option.extraStopsVsFewest === 1 ? '' : 's'}`,
               );
             }
-            const tradeoffText =
-              tradeoffParts.length > 0 ? tradeoffParts.join('  ·  ') : null;
+            const tradeoffText = tradeoffParts.length > 0 ? tradeoffParts.join('  ·  ') : null;
 
             const icon =
               option.label === 'cheapest' ? (
@@ -754,6 +751,14 @@ export default function CartComparisonPage() {
             );
           })}
         </section>
+
+        <div className="mx-auto mt-6 flex max-w-2xl items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <Info className="mt-0.5 size-4 shrink-0 text-amber-500" />
+          <p className="text-xs leading-relaxed text-amber-700">
+            <span className="font-semibold">Disclaimer:</span> Prices are sourced from online data
+            and may differ from in-store prices or be delayed. Please verify at the store.
+          </p>
+        </div>
       </div>
 
       {expandedProductId && (

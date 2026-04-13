@@ -121,12 +121,21 @@ export function usePriceHistories(
 
 const dailyHistoryKeys = {
   all: ['daily-price-histories'] as const,
-  list: (params: { productId?: string; productListingId?: string; startDate?: string; endDate?: string }) =>
-    [...dailyHistoryKeys.all, params] as const,
+  list: (params: {
+    productId?: string;
+    productListingId?: string;
+    startDate?: string;
+    endDate?: string;
+  }) => [...dailyHistoryKeys.all, params] as const,
 };
 
 export function useDailyPriceHistory(
-  params: { productId?: string; productListingId?: string; startDate?: string; endDate?: string } = {},
+  params: {
+    productId?: string;
+    productListingId?: string;
+    startDate?: string;
+    endDate?: string;
+  } = {},
 ) {
   const { productId, productListingId, startDate, endDate } = params;
   return useQuery({

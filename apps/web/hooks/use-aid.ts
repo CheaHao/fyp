@@ -21,6 +21,7 @@ const keys = {
   detail: (id: string) => [...keys.all, 'detail', id] as const,
   products: (id: string) => [...keys.all, 'v2', id, 'products'] as const,
   supermarkets: (id: string) => [...keys.all, id, 'supermarkets'] as const,
+  eligibleCategories: (id: string) => [...keys.all, id, 'eligible-categories'] as const,
 };
 
 export function useAidPrograms(params: PaginatedParams = {}) {
@@ -211,6 +212,22 @@ export function useDeleteAidSupermarketEligibility(programId: string) {
 }
 
 // ── SARA Basket Recommendations ──
+
+export interface EligibleCategory {
+  categoryId: string;
+  categoryName: string;
+  productCount: number;
+}
+
+export function useAidEligibleCategories(programId: string) {
+  return useQuery({
+    queryKey: keys.eligibleCategories(programId),
+    queryFn: () =>
+      apiClient.get<EligibleCategory[]>(`/aid/programs/${programId}/eligible-categories`),
+    enabled: !!programId,
+    staleTime: STALE_TIME_LIST,
+  });
+}
 
 export function useSaraRecommendations(programId: string) {
   return useMutation({

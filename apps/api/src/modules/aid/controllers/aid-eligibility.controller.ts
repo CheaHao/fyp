@@ -275,6 +275,15 @@ export class AidEligibilityController {
   }
 
   // ─── SARA Product Recommendations ──────────────────────────────────────────
+  // GET /api/v1/aid/programs/:programId/eligible-categories
+  //
+  // Returns categories that have at least one SARA-eligible product.
+
+  @Get('eligible-categories')
+  async getEligibleCategories(@Param('programId', ParseUUIDPipe) programId: string) {
+    return this.saraRecommendationService.getEligibleCategories(programId);
+  }
+
   // POST /api/v1/aid/programs/:programId/product-recommendations
   //
   // Returns a budget-constrained basket of SARA-eligible product recommendations

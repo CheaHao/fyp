@@ -31,7 +31,11 @@ export class SpendingController {
 
   @Post()
   async create(@CurrentUser('userId') userId: string, @Body() dto: CreateSpendingTransactionDto) {
-    return this.spendingService.create(userId, dto);
+    const result = await this.spendingService.create(userId, dto);
+    // Invalidate analytics cache on write
+    await this.analyticsService.invalidateCache(userId);
+    await this.recommendationsService.invalidateCache(userId);
+    return result;
   }
 
   @Get()

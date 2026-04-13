@@ -133,6 +133,11 @@ export class EmailService {
     const entityDisplay = data.entityName
       ? `${entityLabel}: "${data.entityName}"`
       : `${entityLabel}${data.entityId ? ` (${data.entityId})` : ''}`;
+    const timestamp = new Date().toLocaleString('en-MY', {
+      timeZone: 'Asia/Kuala_Lumpur',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #333;">New Approval Request</h2>
@@ -141,6 +146,7 @@ export class EmailService {
           <tr><td style="padding: 8px; color: #666; font-weight: bold;">Requested by</td><td style="padding: 8px;">${data.requesterEmail}</td></tr>
           <tr><td style="padding: 8px; color: #666; font-weight: bold;">Action</td><td style="padding: 8px;">${actionLabel}</td></tr>
           <tr><td style="padding: 8px; color: #666; font-weight: bold;">Item</td><td style="padding: 8px;">${entityDisplay}</td></tr>
+          <tr><td style="padding: 8px; color: #666; font-weight: bold;">Submitted at</td><td style="padding: 8px;">${timestamp}</td></tr>
         </table>
         <p style="color: #666; font-size: 14px;">Please log in to the admin panel to review this request.</p>
       </div>

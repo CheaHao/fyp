@@ -6,7 +6,15 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, CircleCheckBig, Eye, EyeOff, MailCheck, SlidersHorizontal } from 'lucide-react';
+import {
+  Check,
+  CircleCheckBig,
+  Eye,
+  EyeOff,
+  MailCheck,
+  MapPin,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,12 +42,12 @@ const credentialsSchema = z
 
 type CredentialsFormValues = z.infer<typeof credentialsSchema>;
 
-const DIETARY_OPTIONS: { value: DietaryTag; label: string; description: string }[] = [
-  { value: 'halal', label: 'Halal', description: 'Halal certified products only' },
-  { value: 'no_pork', label: 'No Pork', description: 'Exclude pork products' },
-  { value: 'no_beef', label: 'No Beef', description: 'Exclude beef products' },
-  { value: 'vegetarian', label: 'Vegetarian', description: 'No meat, poultry, or seafood' },
-  { value: 'pescatarian', label: 'Pescatarian', description: 'No meat or poultry (fish OK)' },
+const DIETARY_OPTIONS: { value: DietaryTag; label: string }[] = [
+  { value: 'halal', label: 'Halal' },
+  { value: 'no_pork', label: 'No Pork' },
+  { value: 'no_beef', label: 'No Beef' },
+  { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'pescatarian', label: 'Pescatarian' },
 ];
 
 const RADIUS_OPTIONS = [5, 10, 20];
@@ -58,6 +66,7 @@ export default function RegisterPage() {
   const [selectedDietary, setSelectedDietary] = useState<DietaryTag[]>([]);
   const [selectedRadius, setSelectedRadius] = useState(10);
   const [customRadius, setCustomRadius] = useState('');
+  const [locationConsent, setLocationConsent] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const codeInputRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -338,7 +347,9 @@ export default function RegisterPage() {
                       />
                       <button
                         type="button"
-                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                        aria-label={
+                          showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                        }
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 transition-colors hover:text-slate-700"
                       >
@@ -449,13 +460,8 @@ export default function RegisterPage() {
                                 >
                                   <Check className="size-3" />
                                 </span>
-                                <span>
-                                  <span className="block text-sm font-semibold text-slate-900">
-                                    {option.label}
-                                  </span>
-                                  <span className="block text-sm leading-5 text-slate-500">
-                                    {option.description}
-                                  </span>
+                                <span className="text-sm font-semibold text-slate-900">
+                                  {option.label}
                                 </span>
                               </div>
                             </button>
@@ -513,6 +519,42 @@ export default function RegisterPage() {
                         <span className="text-sm text-slate-600">km</span>
                       </div>
                     </section>
+
+                    <section>
+                      <h3 className="text-lg font-semibold text-emerald-950">Location Access</h3>
+                      <p className="mt-2 text-sm text-slate-500">
+                        We use your live location to find nearby stores and provide accurate price
+                        comparisons in your area.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setLocationConsent((prev) => !prev)}
+                        className={`mt-3 flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+                          locationConsent
+                            ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+                            : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs font-bold ${
+                            locationConsent
+                              ? 'border-primary bg-primary text-white'
+                              : 'border-slate-300 text-transparent'
+                          }`}
+                        >
+                          <Check className="size-3" />
+                        </span>
+                        <span className="flex-1">
+                          <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                            <MapPin className="size-3.5" />I agree to share my location
+                          </span>
+                          <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+                            Your location data is only used to show nearby stores and will not be
+                            shared with third parties.
+                          </span>
+                        </span>
+                      </button>
+                    </section>
                   </div>
 
                   {serverError && <p className="text-sm text-destructive">{serverError}</p>}
@@ -520,7 +562,7 @@ export default function RegisterPage() {
                   <Button
                     type="button"
                     onClick={createAccount}
-                    disabled={isLoading || updatePreferences.isPending}
+                    disabled={isLoading || updatePreferences.isPending || !locationConsent}
                     className="h-12 w-full text-sm font-semibold"
                   >
                     {isLoading || updatePreferences.isPending
