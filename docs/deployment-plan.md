@@ -1,6 +1,6 @@
 # Deployment Plan: Zero-Cost Staging/Production CI/CD
 
-Deploy everything for **$0/month** using Oracle Cloud Always Free (backend), Vercel Free (web), Expo EAS Free (mobile APK), and GitHub Actions Free (CI/CD).
+Deploy everything for **$0/month** using Oracle Cloud Always Free (backend), Vercel Free (web), Expo EAS Free (mobile APK) and GitHub Actions Free (CI/CD).
 
 ---
 
