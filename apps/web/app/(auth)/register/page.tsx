@@ -216,7 +216,7 @@ export default function RegisterPage() {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(11,90,93,0.14),transparent_44%)]" />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgba(132,204,22,0.12),transparent_42%)]" />
 
-      <div className="relative flex w-full max-w-5xl overflow-hidden rounded-[2rem] border border-emerald-100 bg-white shadow-[0_28px_60px_rgba(5,33,35,0.18)]">
+      <div className="relative flex w-full max-w-5xl overflow-hidden rounded-4xl border border-emerald-100 bg-white shadow-[0_28px_60px_rgba(5,33,35,0.18)]">
         <section className="relative hidden w-[48%] overflow-hidden bg-[linear-gradient(145deg,#0d6668_0%,#0b5a5d_55%,#094f53_100%)] p-10 text-emerald-50 lg:flex lg:flex-col lg:justify-between">
           <div className="pointer-events-none absolute -left-20 -top-16 h-52 w-52 rounded-full bg-white/12 blur-2xl" />
           <div className="pointer-events-none absolute -bottom-20 right-4 h-60 w-60 rounded-full bg-lime-200/20 blur-3xl" />
@@ -268,7 +268,7 @@ export default function RegisterPage() {
         </section>
 
         <section className="w-full p-6 sm:p-8 lg:flex lg:w-[52%] lg:flex-col lg:p-8 xl:p-9">
-          <div className="mx-auto w-full max-w-[35rem] lg:flex lg:flex-col">
+          <div className="mx-auto w-full max-w-140 lg:flex lg:flex-col">
             <h2 className="font-display text-3xl font-bold tracking-tight text-emerald-950">
               Create Account
             </h2>

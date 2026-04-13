@@ -5,6 +5,7 @@
     "rootDir": "./src",
     "tsBuildInfoFile": "./dist/.tsbuildinfo",
     "baseUrl": "./",
+    "ignoreDeprecations": "5.0",
     "paths": {
       "@database/*": ["src/database/*"],
       "@modules/*": ["src/modules/*"],
@@ -12,5 +13,11 @@
     }
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "test", "src/database/drizzle.config.ts", "src/database/migrate.ts"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "test",
+    "src/database/drizzle.config.ts",
+    "src/database/migrate.ts"
+  ]
 }

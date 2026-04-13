@@ -8,3 +8,11 @@ uploads/
 coverage/
 .DS_Store
 Thumbs.db
+
+# Python / pytest
+__pycache__/
+*.pyc
+.pytest_cache/
+pytest-cache-files-*/
+*.egg-info/
+.venv/
