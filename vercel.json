@@ -1,6 +1,5 @@
 {
-  "buildCommand": "pnpm --filter @valuetrack/web build",
+  "buildCommand": "pnpm --filter @valuetrack/web... build",
   "outputDirectory": "apps/web/.next",
-  "installCommand": "pnpm install",
-  "framework": "nextjs"
+  "installCommand": "pnpm install --frozen-lockfile"
 }
