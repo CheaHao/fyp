@@ -442,6 +442,7 @@ Optional: custom domain ~$12/year, Google Play $25 one-time, Apple Developer $99
 | [apps/web/next.config.ts](../apps/web/next.config.ts) | Rewrite destination uses `API_URL` env var |
 | [apps/mobile/eas.json](../apps/mobile/eas.json) | Added `EXPO_PUBLIC_API_URL` env per build profile |
 | [apps/forecast/requirements.txt](../apps/forecast/requirements.txt) | Added `statsmodels>=0.14,<1` for ETS models |
+| [package.json](../package.json) | Added `pnpm.overrides` to pin `react`, `react-dom`, `@types/react` to `19.2.x` across the monorepo |
 | [infrastructure/docker/docker-compose.prod.yml](../infrastructure/docker/docker-compose.prod.yml) | Created — production overrides |
 | [infrastructure/docker/docker-compose.staging.yml](../infrastructure/docker/docker-compose.staging.yml) | Created — staging overrides |
 | [.env.production.example](../.env.production.example) | Created — prod env template |

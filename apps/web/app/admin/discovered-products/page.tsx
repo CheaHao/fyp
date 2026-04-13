@@ -244,7 +244,7 @@ export default function DiscoveredProductsPage() {
       cell: ({ row }) => {
         const item = row.original;
         return (
-          <TooltipProvider delayDuration={300}>
+          <TooltipProvider delay={300}>
             <div className="flex justify-end gap-1">
               {item.status === 'pending' && (
                 <>
@@ -320,7 +320,7 @@ export default function DiscoveredProductsPage() {
         <Select
           value={filterStatus}
           onValueChange={(v) => {
-            setFilterStatus(v === 'all' ? '' : v);
+            setFilterStatus(v === 'all' || v === null ? '' : v);
             setPage(1);
           }}
         >

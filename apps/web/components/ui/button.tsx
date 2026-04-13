@@ -59,11 +59,11 @@ function Button({
   const classes = cn(buttonVariants({ variant, size, className }))
 
   if (asChild && React.isValidElement(children)) {
-    const child = children as React.ReactElement<{ className?: string }>
+    const child = children as React.ReactElement<Record<string, unknown>>
 
     return React.cloneElement(child, {
       ...props,
-      className: cn(classes, child.props.className),
+      className: cn(classes, (child.props as { className?: string }).className),
       "data-slot": "button",
     })
   }

@@ -58,7 +58,7 @@ export default function PredictionsPage() {
           <Select
             value={categoryId || 'all'}
             onValueChange={(v) => {
-              setCategoryId(v === 'all' ? '' : v);
+              setCategoryId(v === 'all' || v === null ? '' : v);
               setSelectedProductId('');
               setViewId('');
             }}
@@ -95,7 +95,7 @@ export default function PredictionsPage() {
           <Label className="text-xs">Product</Label>
           <Select
             value={selectedProductId || '_none'}
-            onValueChange={(v) => setSelectedProductId(v === '_none' ? '' : v)}
+            onValueChange={(v) => setSelectedProductId(v === '_none' || v === null ? '' : v)}
             disabled={filteredProducts.length === 0}
           >
             <SelectTrigger className="w-64">
