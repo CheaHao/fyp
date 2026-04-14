@@ -215,6 +215,39 @@ Skipped email verification entirely for first user by inserting the admin accoun
 
 ---
 
+---
+
+## Third Issue: Changing Postgres Password Breaks the API
+
+### What Happened
+
+While setting up pgAdmin, the connection failed with `password authentication failed`. The fix applied was:
+
+```bash
+ALTER USER valuetrack WITH PASSWORD '8edcc2cc...';  # the long POSTGRES_PASSWORD value
+```
+
+This fixed pgAdmin but broke the API — login returned 500. The API connects using `DATABASE_URL=postgresql://valuetrack:valuetrack@postgres:5432/valuetrack`, which has password `valuetrack` hardcoded in the container's `environment:` block in `docker-compose.yml`.
+
+### Why DATABASE_URL Has a Different Password
+
+`docker-compose.yml` hardcodes the internal database password as `valuetrack` for simplicity — postgres is never publicly accessible (firewall blocks it, only Docker internal network can reach it). The `POSTGRES_PASSWORD` in `.env` is used to initialize the postgres superuser at first container startup, but `DATABASE_URL` in the container uses `valuetrack` regardless.
+
+Changing the postgres user password via `ALTER USER` to match `POSTGRES_PASSWORD` breaks the API because the container's `DATABASE_URL` still has `valuetrack`.
+
+### Fix
+
+Reset the postgres user password back to `valuetrack`:
+
+```bash
+docker exec valuetrack-postgres psql -U valuetrack -d valuetrack -c \
+  "ALTER USER valuetrack WITH PASSWORD 'valuetrack';"
+```
+
+Use `valuetrack` as the pgAdmin connection password too. Never change the postgres user password — it serves no security purpose since the port is not publicly exposed.
+
+---
+
 ## Key Lessons
 
 > **`env_file` and `environment` in Docker Compose serve different purposes.**

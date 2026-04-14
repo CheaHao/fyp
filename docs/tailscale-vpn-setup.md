@@ -141,15 +141,14 @@ http://100.105.131.118:5050
   - Port: `5432`
   - Database: `valuetrack`
   - Username: `valuetrack`
-  - Password: `8edcc2ccbacf8a644db8099d8d88874233b13a23ca4789899c1121cea12cd790`
+  - Password: `valuetrack`
 
-> **If you get "password authentication failed":** The postgres user password may not match `.env` — this happens when the container was first created before the password was set. Fix:
+> **Important:** Always use `valuetrack` as the pgAdmin connection password — this is the same password the API uses in `DATABASE_URL`. If you change it (e.g. via `ALTER USER`), the API will get 500 errors on every database call because `DATABASE_URL=postgresql://valuetrack:valuetrack@postgres:5432/valuetrack` is hardcoded in the container. If you ever accidentally change it, reset it with:
 > ```bash
 > ssh -i C:\Users\cch\.ssh\valuetrack_deploy root@178.128.100.139
 > docker exec valuetrack-postgres psql -U valuetrack -d valuetrack -c \
->   "ALTER USER valuetrack WITH PASSWORD '8edcc2ccbacf8a644db8099d8d88874233b13a23ca4789899c1121cea12cd790';"
+>   "ALTER USER valuetrack WITH PASSWORD 'valuetrack';"
 > ```
-> Then retry in pgAdmin. Root cause: PostgreSQL initializes the user password from `POSTGRES_PASSWORD` at first container startup. If the container was created before the correct password was in `.env`, it used whatever default was there. `ALTER USER` syncs it manually.
 
 **Step 3 — Stop pgAdmin when done** (no reason to leave the database UI running 24/7):
 
