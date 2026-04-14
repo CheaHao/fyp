@@ -164,14 +164,66 @@ SMTP_USER=cheahaocheng@gmail.com
 SMTP_HOST=smtp.gmail.com
 ```
 
-API startup logs no longer show the `[DEV] SMTP_USER/SMTP_PASS not configured` warning. Verification codes are now delivered to the Gmail inbox.
+API startup logs no longer show the `[DEV] SMTP_USER/SMTP_PASS not configured` warning.
 
 ---
 
-## Key Lesson
+## Second Bug: DigitalOcean Blocks Outbound SMTP
+
+Even after the env fix, email delivery still failed with a new error:
+
+```
+[ERROR] [EmailService] Error: Connection timeout
+  code: 'ETIMEDOUT',
+  command: 'CONN'
+```
+
+### Thinking
+
+The SMTP credentials were now correctly inside the container. The timeout on `CONN` (connection, not authentication) meant the container could not reach `smtp.gmail.com` at all — not a credentials problem but a network problem.
+
+Tested all common SMTP ports from the Droplet:
+
+```bash
+for port in 25 465 587 2525; do
+  timeout 3 bash -c "echo > /dev/tcp/smtp.gmail.com/$port" 2>/dev/null \
+    && echo "$port OPEN" || echo "$port BLOCKED"
+done
+```
+
+Output:
+```
+25 BLOCKED
+465 BLOCKED
+587 BLOCKED
+2525 BLOCKED
+```
+
+All SMTP ports blocked. This is a DigitalOcean policy — all outbound SMTP is blocked by default on new accounts to prevent spam abuse. It is enforced at the network level, not in the Droplet firewall, so there is no config change on the server side that can bypass it.
+
+### Options Considered
+
+| Option | Notes |
+|---|---|
+| Request DigitalOcean support ticket to unblock SMTP | Approved for legitimate accounts, usually within hours |
+| Use Resend (HTTP API, no SMTP ports) | Requires code change to `email.service.ts` |
+| Use dev mode workaround | Read verification code from `docker logs valuetrack-api --tail 20` |
+
+### Resolution (Temporary)
+
+Skipped email verification entirely for first user by inserting the admin account directly into the database (see deployment plan Step 11). SMTP unblock to be requested from DigitalOcean support when needed.
+
+---
+
+## Key Lessons
 
 > **`env_file` and `environment` in Docker Compose serve different purposes.**
 > `env_file` loads variables for use in `${VAR}` interpolation within the YAML.
 > `environment` is what actually gets injected into the container.
 > Any variable that the app needs at runtime must be explicitly listed in `environment:`.
 > Adding a variable to `.env` alone is not enough — it will not reach the container.
+
+> **DigitalOcean blocks all outbound SMTP on new accounts.**
+> Ports 25, 465, 587, and 2525 are all blocked at the network level.
+> To use Gmail SMTP, submit a support ticket to request SMTP unblock.
+> Alternative: use an HTTP-based email API (Resend, SendGrid) which sends over port 443.
