@@ -1,6 +1,21 @@
 # Deployment Plan: Zero-Cost Staging/Production CI/CD
 
-Deploy everything for **$0/month** using Oracle Cloud Always Free (backend), Vercel Free (web), Expo EAS Free (mobile APK) and GitHub Actions Free (CI/CD).
+Deploy everything for **$0/month** using Oracle Cloud Always Free or DigitalOcean (GitHub Student Pack) for the backend, Vercel Free (web), Expo EAS Free (mobile APK), and GitHub Actions Free (CI/CD).
+
+---
+
+## Backend Provider Options
+
+| Provider                               | Cost                | Duration  | RAM            | Notes                                                        |
+| -------------------------------------- | ------------------- | --------- | -------------- | ------------------------------------------------------------ |
+| **Oracle Cloud Always Free**           | $0                  | Forever   | 18 GB (3 OCPU) | Best long-term; ARM capacity often unavailable in AP-KULAI-2 |
+| **DigitalOcean** (GitHub Student Pack) | $0 from $200 credit | ~8 months | 4–8 GB         | Easiest setup; credit from GitHub Student Developer Pack     |
+
+**Use DigitalOcean if:** you have the GitHub Student Pack and want to deploy immediately without waiting for Oracle capacity.
+
+**Use Oracle if:** you want a permanent free deployment after FYP.
+
+Both use identical Docker Compose configuration. Phases 2–5 (Vercel, EAS, CI/CD, hardening) are the same regardless of which provider you choose.
 
 ---
 
@@ -19,7 +34,7 @@ Deploy everything for **$0/month** using Oracle Cloud Always Free (backend), Ver
          │ HTTPS                       │ HTTPS
          ▼                             ▼
 ┌─────────────────────────────────────────────────────┐
-│  Oracle Cloud ARM VM (Always Free, permanent)       │
+│  VM: Oracle Cloud ARM  OR  DigitalOcean Droplet     │
 │  Caddy reverse proxy (auto Let's Encrypt HTTPS)     │
 │  ├── PostgreSQL 17  (internal only)                 │
 │  ├── Redis 7.4      (internal only)                 │
@@ -31,7 +46,365 @@ Deploy everything for **$0/month** using Oracle Cloud Always Free (backend), Ver
 
 ---
 
-## Phase 1: Infrastructure (Oracle Cloud)
+## Phase 1A: Infrastructure (DigitalOcean — Recommended for FYP)
+
+> Use this if you have the **GitHub Student Developer Pack** ($200 DigitalOcean credit).
+> Skip to [Phase 1B](#phase-1b-infrastructure-oracle-cloud--free-forever) if you want Oracle instead.
+
+### Step 1 — Claim DigitalOcean Credit
+
+1. Go to education.github.com/pack → sign in with your university GitHub account
+2. Find **DigitalOcean** → click **Get access** → follow the link to claim $200 credit
+3. Create a DigitalOcean account — the $200 credit is applied automatically
+
+### Step 2 — Create Droplets
+
+1. In DigitalOcean dashboard → **Create → Droplets**
+2. Create the **production** Droplet:
+   - Region: **Singapore** (`SGP1`) — closest to Malaysia
+   - OS: **Ubuntu 24.04 (LTS) x64**
+   - Size: **Basic → Regular → 4 GB RAM / 2 vCPU / 80 GB SSD** ($24/month)
+   - Authentication: **SSH Key** → add your public key (`C:\Users\cch\.ssh\valuetrack_deploy.pub`)
+   - Hostname: `valuetrack-prod`
+3. Create the **staging** Droplet (same steps):
+   - Size: **Basic → Regular → 2 GB RAM / 1 vCPU / 50 GB SSD** ($12/month)
+   - Hostname: `valuetrack-staging`
+
+> Total: ~$36/month from your $200 credit → **~5.5 months free**
+
+### Step 3 — Configure Firewall
+
+In DigitalOcean → **Networking → Firewalls → Create Firewall**:
+
+- Name: `valuetrack-firewall`
+- Inbound rules:
+  - SSH: port `22`, All IPv4
+  - HTTP: port `80`, All IPv4
+  - HTTPS: port `443`, All IPv4
+- Apply to both Droplets under **Apply to Droplets**
+
+### Step 4 — Set Up DuckDNS
+
+1. Go to duckdns.org → log in with GitHub
+2. Create two subdomains:
+   - `valuetrack` → paste the **public IP** of the production Droplet
+   - `valuetrack-staging` → paste the **public IP** of the staging Droplet
+
+You now have:
+
+- `https://valuetrack.duckdns.org` → prod
+- `https://valuetrack-staging.duckdns.org` → staging
+
+### Step 5 — Install Docker on Both Droplets
+
+SSH into each Droplet and run:
+
+```bash
+# Must specify the key explicitly — DigitalOcean uses the key you added during Droplet creation
+ssh -i C:\Users\cch\.ssh\valuetrack_deploy root@<DROPLET_PUBLIC_IP>
+
+# Type "yes" when asked about host authenticity (first connection only)
+
+curl -fsSL https://get.docker.com | sh
+# DigitalOcean Droplets default to root — no sudo needed
+# If using a non-root user: sudo usermod -aG docker $USER && newgrp docker
+
+# Verify
+docker --version
+docker compose version
+```
+
+Prod IP: `178.128.100.139`
+Staging IP: `168.144.106.191`
+
+### Step 6 — Install Caddy on Both Droplets
+
+```bash
+apt-get update
+apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
+  | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
+  | tee /etc/apt/sources.list.d/caddy-stable.list
+apt-get update
+apt-get install -y caddy
+```
+
+### Step 7 — Configure Caddyfile
+
+On the **production** Droplet, edit `/etc/caddy/Caddyfile`:
+
+```caddyfile
+valuetrack.duckdns.org {
+    reverse_proxy localhost:3000
+}
+```
+
+On the **staging** Droplet:
+
+```caddyfile
+valuetrack-staging.duckdns.org {
+    reverse_proxy localhost:3000
+}
+```
+
+Then on each Droplet:
+
+```bash
+systemctl reload caddy
+systemctl enable caddy
+```
+
+### Step 8 — Create App Directory
+
+```bash
+mkdir -p ~/valuetrack
+```
+
+### Step 9 — Create `.env` on Each Droplet
+
+Run from the repo root (`D:\dev\valuetrack`) in PowerShell — must specify the SSH key explicitly:
+
+```powershell
+cd D:\dev\valuetrack
+
+# Copy to prod
+scp -i C:\Users\cch\.ssh\valuetrack_deploy .env.production.example root@178.128.100.139:~/valuetrack/.env
+
+# Copy to staging
+scp -i C:\Users\cch\.ssh\valuetrack_deploy .env.staging.example root@168.144.106.191:~/valuetrack/.env
+```
+
+**Production Droplet (`178.128.100.139`):**
+
+SSH in and generate 3 secrets — run `openssl rand -hex 32` three times, one per secret:
+
+```bash
+ssh -i C:\Users\cch\.ssh\valuetrack_deploy root@178.128.100.139
+
+# Run once for each secret — copy each output before running the next
+openssl rand -hex 32   # 1st output → POSTGRES_PASSWORD
+openssl rand -hex 32   # 2nd output → JWT_SECRET
+openssl rand -hex 32   # 3rd output → JWT_REFRESH_SECRET
+```
+
+Then edit the `.env` file:
+
+```bash
+nano ~/valuetrack/.env
+```
+
+Fill in these values (everything else can stay as the template default):
+
+```
+POSTGRES_PASSWORD=<1st openssl output>
+DATABASE_URL=postgresql://valuetrack:<1st openssl output>@postgres:5432/valuetrack
+JWT_SECRET=<2nd openssl output>
+JWT_REFRESH_SECRET=<3rd openssl output>
+CORS_ORIGINS=https://fyp-green-psi.vercel.app
+```
+
+> `DATABASE_URL` and `POSTGRES_PASSWORD` must use the **same password**. The rest of `DATABASE_URL` (`valuetrack` username, `postgres` host, `5432` port, `valuetrack` db name) stays unchanged.
+
+> **What is CORS and why does this matter?**
+> CORS (Cross-Origin Resource Sharing) is a browser security rule that blocks web pages from making API calls to a different domain unless that domain explicitly allows it. When your Vercel frontend at `https://fyp-green-psi.vercel.app` calls the API at `https://valuetrack.duckdns.org`, the browser checks if the API's response includes `fyp-green-psi.vercel.app` in its allowed-origins list. If `CORS_ORIGINS` contains the wrong URL (e.g. `https://valuetrack.vercel.app` instead of the real Vercel deployment URL), the browser will block the request and you will see: _"Access to fetch ... has been blocked by CORS policy"_. The fix is to set `CORS_ORIGINS` to the exact URL shown in the Vercel dashboard, then recreate the container — **`docker restart` does NOT apply env changes**, you must use `docker compose up -d` to recreate the container with the new value:
+> ```bash
+> cd /root/valuetrack/repo
+> docker compose -f infrastructure/docker/docker-compose.yml -f infrastructure/docker/docker-compose.prod.yml --env-file /root/valuetrack/.env up -d --no-build api
+> ```
+
+Save: `Ctrl+X` → `Y` → `Enter`
+
+---
+
+**Staging Droplet (`168.144.106.191`):**
+
+Generate 3 **new** secrets — never reuse prod secrets on staging:
+
+```bash
+ssh -i C:\Users\cch\.ssh\valuetrack_deploy root@168.144.106.191
+
+openssl rand -hex 32   # 1st output → POSTGRES_PASSWORD (staging)
+openssl rand -hex 32   # 2nd output → JWT_SECRET (staging)
+openssl rand -hex 32   # 3rd output → JWT_REFRESH_SECRET (staging)
+```
+
+Then edit:
+
+```bash
+nano ~/valuetrack/.env
+```
+
+Fill in:
+
+```
+POSTGRES_PASSWORD=<1st openssl output>
+DATABASE_URL=postgresql://valuetrack:<1st openssl output>@postgres:5432/valuetrack
+JWT_SECRET=<2nd openssl output>
+JWT_REFRESH_SECRET=<3rd openssl output>
+CORS_ORIGINS=https://fyp-green-psi.vercel.app
+```
+
+> For staging, Vercel preview deployments get random URLs like `https://fyp-xxxx-xxxxxxxxx.vercel.app`. You can use the main `https://fyp-green-psi.vercel.app` here too (it points to the production Vercel deployment which proxies staging via `API_URL` when on the `staging` branch), or use a specific preview URL. Update this value whenever the Vercel URL changes.
+
+Save: `Ctrl+X` → `Y` → `Enter`
+
+### Step 10 — First Manual Deploy
+
+SSH into prod and clone the repo:
+
+```bash
+ssh -i C:\Users\cch\.ssh\valuetrack_deploy root@178.128.100.139
+mkdir -p ~/valuetrack
+cd ~/valuetrack
+```
+
+If the repo is **public**:
+
+```bash
+git clone https://github.com/CheaHao/fyp.git repo
+```
+
+If the repo is **private** (generate a token at GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic) → select `repo` scope):
+
+```bash
+git clone https://<your-github-token>@github.com/CheaHao/fyp.git repo
+```
+
+Then start the stack:
+
+```bash
+cd /root/valuetrack/repo
+
+# The base docker-compose.yml has env_file: ../../.env which resolves relative
+# to the compose file location. With the repo at /root/valuetrack/repo, this
+# resolves to /root/valuetrack/.env — which already exists. No copy needed.
+
+docker compose \
+  -f infrastructure/docker/docker-compose.yml \
+  -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file /root/valuetrack/.env \
+  up -d --build
+
+# Run migrations
+docker compose \
+  -f infrastructure/docker/docker-compose.yml \
+  -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file /root/valuetrack/.env \
+  run --rm api npx drizzle-kit migrate
+
+# Verify
+curl http://localhost:3000/api/v1/health
+curl https://valuetrack.duckdns.org/api/v1/health
+```
+
+> **Important:** Always clone into `~/valuetrack/repo` (i.e. run `git clone` from inside `~/valuetrack/`). If the repo ends up elsewhere (e.g. `/root/repo`), the `env_file: ../../.env` path in `docker-compose.yml` will resolve to the wrong location and fail.
+
+Repeat Step 10 on staging (`168.144.106.191`) using `docker-compose.staging.yml` instead of `docker-compose.prod.yml`.
+
+> **Note on docker-compose overrides:** The prod/staging overrides use `ports: !reset []` to remove external Postgres/Redis ports. This syntax requires Docker Compose v2.24+. Verify with `docker compose version` — DigitalOcean Ubuntu 24.04 ships with a recent enough version.
+
+### Step 11 — Configure SMTP and Create First User
+
+The database starts empty — no users exist after first deploy. The register flow requires an email verification code. Without SMTP configured, the code is only printed to the API container logs (not sent to your inbox).
+
+#### Option A — Set up Gmail SMTP (recommended, so real emails are delivered)
+
+1. In your Google Account → **Security → 2-Step Verification** (must be enabled) → **App passwords**
+2. Create an app password for "Mail" — you get a 16-character password like `abcd efgh ijkl mnop` (no spaces when pasting)
+3. SSH into prod and add to `.env`:
+
+```bash
+ssh -i C:\Users\cch\.ssh\valuetrack_deploy root@178.128.100.139
+nano /root/valuetrack/.env
+```
+
+Add these lines:
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your.gmail@gmail.com
+SMTP_PASS=abcdefghijklmnop
+EMAIL_FROM=your.gmail@gmail.com
+```
+
+Save: `Ctrl+X` → `Y` → `Enter`
+
+Recreate the API container to pick up the new env vars (**`docker restart` does not reload env — always use `docker compose up -d`**):
+
+```bash
+cd /root/valuetrack/repo
+docker compose \
+  -f infrastructure/docker/docker-compose.yml \
+  -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file /root/valuetrack/.env \
+  up -d --no-build api
+```
+
+Now register through the app — the verification code will arrive in your inbox.
+
+#### Option B — Read the code from logs (no SMTP needed, quick workaround)
+
+If SMTP is not configured, the API logs the verification code instead of emailing it:
+
+1. On the Vercel app, go to the register page and submit your email address
+2. SSH into prod and read the log:
+
+```bash
+ssh -i C:\Users\cch\.ssh\valuetrack_deploy root@178.128.100.139
+docker logs valuetrack-api --tail 30
+```
+
+Look for a line like:
+```
+[DEV] Verification code for your@email.com: 482910
+```
+
+3. Type that 6-digit code into the verification screen on the app to complete registration
+
+#### Useful Docker commands (apply env changes, check logs, restart services)
+
+```bash
+# Recreate a single service after editing .env (e.g. api, worker, forecast)
+cd /root/valuetrack/repo
+docker compose \
+  -f infrastructure/docker/docker-compose.yml \
+  -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file /root/valuetrack/.env \
+  up -d --no-build api
+
+# Recreate ALL services after editing .env
+docker compose \
+  -f infrastructure/docker/docker-compose.yml \
+  -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file /root/valuetrack/.env \
+  up -d --no-build
+
+# View live logs for a service
+docker logs valuetrack-api -f
+docker logs valuetrack-worker -f
+docker logs valuetrack-forecast -f
+
+# View last N lines
+docker logs valuetrack-api --tail 50
+
+# Check running containers and their status
+docker ps
+
+# Check what env vars a container is actually using
+docker inspect valuetrack-api --format '{{range .Config.Env}}{{println .}}{{end}}'
+
+# Restart a service (WARNING: does NOT reload .env — use docker compose up -d instead)
+docker restart valuetrack-api
+```
+
+---
+
+## Phase 1B: Infrastructure (Oracle Cloud — Free Forever)
+
+> Use this for a permanent free deployment. If Oracle ARM capacity is unavailable in AP-KULAI-2,
+> see [deployment-troubleshooting.md](deployment-troubleshooting.md) for the OCI CLI auto-retry approach.
 
 ### Step 1 — Create Oracle Cloud Account & VMs
 
@@ -184,8 +557,8 @@ Key values to fill in — generate secrets with `openssl rand -hex 32`:
 POSTGRES_PASSWORD=<strong random password>
 JWT_SECRET=<openssl rand -hex 32>
 JWT_REFRESH_SECRET=<openssl rand -hex 32>
-CORS_ORIGINS=https://valuetrack.vercel.app          # prod
-#            https://valuetrack-staging.vercel.app  # staging
+CORS_ORIGINS=https://fyp-green-psi.vercel.app        # prod (use actual Vercel deployment URL)
+#            https://fyp-green-psi.vercel.app       # staging (same, or use specific preview URL)
 # Retailer supermarket IDs from each retailer's API/docs
 JAYA_GROCER_SUPERMARKET_ID=...
 LOTUS_SUPERMARKET_ID=...
@@ -202,7 +575,7 @@ Clone the repo and start the stack on each VM:
 ```bash
 ssh ubuntu@<VM_IP>
 cd ~/valuetrack
-git clone https://github.com/<your-username>/valuetrack.git repo
+git clone https://github.com/<your-username>/fyp.git repo
 cd repo
 
 # Production
@@ -423,18 +796,36 @@ chmod +x ~/valuetrack/backup.sh
 
 ## Cost Summary
 
-| Component                            | Service                      | Cost         |
-| ------------------------------------ | ---------------------------- | ------------ |
-| API + Worker + Forecast + DB + Redis | Oracle Cloud Always Free     | **$0**       |
-| Web (Next.js)                        | Vercel Free                  | **$0**       |
-| Mobile (APK)                         | Expo EAS Free (30 builds/mo) | **$0**       |
-| CI/CD                                | GitHub Actions (2000 min/mo) | **$0**       |
-| HTTPS                                | Let's Encrypt via Caddy      | **$0**       |
-| DNS                                  | DuckDNS                      | **$0**       |
-| Docker Registry                      | GHCR                         | **$0**       |
-| **Total**                            |                              | **$0/month** |
+### Option A — DigitalOcean (GitHub Student Pack)
 
-Optional: custom domain ~$12/year, Google Play $25 one-time, Apple Developer $99/year.
+| Component                            | Service                        | Cost                   |
+| ------------------------------------ | ------------------------------ | ---------------------- |
+| API + Worker + Forecast + DB + Redis | DigitalOcean $24/month Droplet | from $200 credit       |
+| Staging VM                           | DigitalOcean $12/month Droplet | from $200 credit       |
+| Web (Next.js)                        | Vercel Free                    | **$0**                 |
+| Mobile (APK)                         | Expo EAS Free (30 builds/mo)   | **$0**                 |
+| CI/CD                                | GitHub Actions (2000 min/mo)   | **$0**                 |
+| HTTPS                                | Let's Encrypt via Caddy        | **$0**                 |
+| DNS                                  | DuckDNS                        | **$0**                 |
+| Docker Registry                      | GHCR                           | **$0**                 |
+| **Total**                            |                                | **$0 for ~5.5 months** |
+
+Credit runs out after ~5.5 months ($36/month × 5.5 ≈ $200). After that: $36/month.
+
+### Option B — Oracle Cloud Always Free
+
+| Component                            | Service                      | Cost                 |
+| ------------------------------------ | ---------------------------- | -------------------- |
+| API + Worker + Forecast + DB + Redis | Oracle Cloud Always Free     | **$0**               |
+| Web (Next.js)                        | Vercel Free                  | **$0**               |
+| Mobile (APK)                         | Expo EAS Free (30 builds/mo) | **$0**               |
+| CI/CD                                | GitHub Actions (2000 min/mo) | **$0**               |
+| HTTPS                                | Let's Encrypt via Caddy      | **$0**               |
+| DNS                                  | DuckDNS                      | **$0**               |
+| Docker Registry                      | GHCR                         | **$0**               |
+| **Total**                            |                              | **$0/month forever** |
+
+Optional (either option): custom domain ~$12/year, Google Play $25 one-time, Apple Developer $99/year.
 
 ---
 
@@ -457,7 +848,7 @@ Optional: custom domain ~$12/year, Google Play $25 one-time, Apple Developer $99
 
 ## Verification Checklist
 
-1. SSH into Oracle VM → `curl http://localhost:3000/api/v1/health` returns `200 OK`
+1. SSH into VM → `curl http://localhost:3000/api/v1/health` returns `200 OK`
 2. `https://valuetrack.duckdns.org/api/v1/health` returns `200 OK` (Caddy TLS working)
 3. Vercel web app loads, API calls succeed through Next.js proxy rewrite
 4. Download APK from EAS link → install on Android → app connects to correct API
