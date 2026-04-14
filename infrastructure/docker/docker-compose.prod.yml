@@ -50,11 +50,9 @@ services:
   pgadmin:
     profiles:
       - debug                                # Only starts with: docker compose --profile debug up
-    ports: !reset
-      - '100.105.131.118:5050:5050'          # Bind to Tailscale IP only — not publicly accessible
+    ports: !reset ['100.105.131.118:5050:5050']   # Tailscale IP only — not publicly accessible
 
   redisinsight:
     profiles:
       - debug                                # Only starts with: docker compose --profile debug up
-    ports: !reset
-      - '100.105.131.118:5540:5540'          # Bind to Tailscale IP only — not publicly accessible
+    ports: !reset ['100.105.131.118:5540:5540']   # Tailscale IP only — not publicly accessible
