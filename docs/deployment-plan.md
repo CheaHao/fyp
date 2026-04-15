@@ -743,7 +743,7 @@ Already created at [.github/workflows/deploy-backend.yml](../.github/workflows/d
 | Stage | Job                                                                      | Depends on |
 | ----- | ------------------------------------------------------------------------ | ---------- |
 | 1     | Lint (`pnpm lint`)                                                       | —          |
-| 2     | Build 3 Docker images for `linux/arm64` via QEMU                         | Stage 1    |
+| 2     | Build 3 Docker images for `linux/amd64` (DigitalOcean x64)               | Stage 1    |
 | 3     | Push to GHCR as `ghcr.io/<owner>/valuetrack-<service>:<env>-<sha>`       | Stage 2    |
 | 4     | SSH → pull GHCR images, tag as `valuetrack-*:latest`, `docker compose up -d --no-build` | Stage 3    |
 | 5     | SSH → `docker compose run --rm api npx drizzle-kit migrate`              | Stage 4    |
@@ -753,7 +753,41 @@ Push to `staging` deploys to the staging VM. Push to `master` deploys to the pro
 
 > **Migrations note:** The app does not auto-run migrations on startup. Stage 5 runs them explicitly after the containers are up and before declaring the deploy healthy.
 
-> **How image passing works:** The workflow builds and pushes images to GHCR, then pulls them onto the VM and re-tags them as `valuetrack-api:latest`, `valuetrack-worker:latest`, `valuetrack-forecast:latest`. The `docker-compose.yml` base file declares `image: valuetrack-*:latest` on each service, so `docker compose up -d --no-build` picks up the newly tagged images without rebuilding.
+> **How the VM gets new code without rebuilding:**
+>
+> Building Docker images (compiling TypeScript, installing dependencies) is CPU/RAM intensive. The worker image alone is ~4.9 GB. Doing this on the VM would take 10–20 minutes and risk running out of memory. Instead, the pipeline splits the work:
+>
+> 1. **GitHub Actions builds** the image on GitHub's servers (7 GB RAM, fast internet) — this is the full compile + package step
+> 2. **Pushes the built image** to GHCR tagged as `ghcr.io/cheahao/valuetrack-api:prod-<sha>`
+> 3. **SSHes into the VM** and runs:
+>    ```bash
+>    docker pull ghcr.io/cheahao/valuetrack-api:prod-<sha>  # download pre-built image
+>    docker tag  ghcr.io/cheahao/valuetrack-api:prod-<sha> valuetrack-api:latest
+>    docker compose up -d --no-build                        # restart using the tagged image
+>    ```
+>
+> `--no-build` tells docker compose to skip building entirely and use whatever image is already tagged `valuetrack-api:latest` on the VM. Since we just pulled and re-tagged it, the VM gets the new code in ~1 minute without compiling anything.
+>
+> The `image: valuetrack-api:latest` line in `docker-compose.yml` is what makes `--no-build` work — compose knows which local image to use instead of trying to build from source.
+>
+> ```
+> git push master
+>     │
+>     ▼
+> GitHub Actions (build — ~5 min)
+>     │  compile TypeScript, install deps, build image
+>     │  push → ghcr.io/cheahao/valuetrack-api:prod-abc1234
+>     │
+>     ▼
+> prod VM (deploy — ~1 min)
+>     │  docker pull  → download pre-built image from GHCR
+>     │  docker tag   → rename to valuetrack-api:latest
+>     │  docker compose up -d --no-build  → restart container
+>     │  drizzle-kit migrate              → apply DB migrations
+>     │  curl /health                     → verify API is up
+>     ▼
+> New code is live
+> ```
 
 ### Step 18 — Create GitHub Environments
 
