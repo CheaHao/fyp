@@ -65,7 +65,8 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder /app/packages/config ./packages/config
 COPY --from=builder /app/packages/shared-types ./packages/shared-types
-COPY --from=builder /app/apps/api/src/database/migrations ./dist/database/migrations
+COPY --from=builder /app/apps/api/src/database/migrations ./src/database/migrations
+COPY --from=builder /app/apps/api/drizzle.config.migrate.js ./drizzle.config.migrate.js
 
 # ESM-only packages (hyparquet) ignore NODE_PATH — resolution walks up from
 # /app/dist/ to /app/node_modules/. Symlink into the .pnpm virtual store so
