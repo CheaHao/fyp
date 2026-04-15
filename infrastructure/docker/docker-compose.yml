@@ -65,6 +65,7 @@ services:
     build:
       context: ../../
       dockerfile: infrastructure/docker/Dockerfile.api
+    image: valuetrack-api:latest
     container_name: valuetrack-api
     restart: unless-stopped
     env_file:
@@ -151,6 +152,7 @@ services:
     build:
       context: ../../
       dockerfile: infrastructure/docker/Dockerfile.worker
+    image: valuetrack-worker:latest
     container_name: valuetrack-worker
     restart: unless-stopped
     env_file:
@@ -200,6 +202,7 @@ services:
     build:
       context: ../../
       dockerfile: infrastructure/docker/Dockerfile.forecast
+    image: valuetrack-forecast:latest
     container_name: valuetrack-forecast
     restart: unless-stopped
     environment:

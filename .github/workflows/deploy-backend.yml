@@ -121,7 +121,7 @@ jobs:
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ steps.vars.outputs.ssh_host }}
-          username: ubuntu
+          username: root
           key: ${{ github.ref_name == 'master' && secrets.PROD_SSH_KEY || secrets.STAGING_SSH_KEY }}
           script: |
             set -e
@@ -135,28 +135,28 @@ jobs:
             # Log in to GHCR
             echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
-            # Update image tags in environment
-            export API_IMAGE="${{ env.IMAGE_PREFIX }}-api:${{ needs.build.outputs.image_tag }}"
-            export WORKER_IMAGE="${{ env.IMAGE_PREFIX }}-worker:${{ needs.build.outputs.image_tag }}"
-            export FORECAST_IMAGE="${{ env.IMAGE_PREFIX }}-forecast:${{ needs.build.outputs.image_tag }}"
+            # Pull new images from GHCR
+            docker pull ${{ env.IMAGE_PREFIX }}-api:${{ needs.build.outputs.image_tag }}
+            docker pull ${{ env.IMAGE_PREFIX }}-worker:${{ needs.build.outputs.image_tag }}
+            docker pull ${{ env.IMAGE_PREFIX }}-forecast:${{ needs.build.outputs.image_tag }}
 
-            # Pull new images
-            docker pull $API_IMAGE
-            docker pull $WORKER_IMAGE
-            docker pull $FORECAST_IMAGE
+            # Tag pulled images with the name docker compose expects (matches container_name pattern)
+            docker tag ${{ env.IMAGE_PREFIX }}-api:${{ needs.build.outputs.image_tag }} valuetrack-api:latest
+            docker tag ${{ env.IMAGE_PREFIX }}-worker:${{ needs.build.outputs.image_tag }} valuetrack-worker:latest
+            docker tag ${{ env.IMAGE_PREFIX }}-forecast:${{ needs.build.outputs.image_tag }} valuetrack-forecast:latest
 
-            # Bring up services with new images
+            # Bring up services using the locally tagged images (--no-build skips rebuild)
             docker compose \
               -f infrastructure/docker/docker-compose.yml \
               -f infrastructure/docker/${{ steps.vars.outputs.compose_override }} \
-              --env-file ~/valuetrack/.env \
+              --env-file /root/valuetrack/.env \
               up -d --no-build
 
       - name: Run database migrations
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ steps.vars.outputs.ssh_host }}
-          username: ubuntu
+          username: root
           key: ${{ github.ref_name == 'master' && secrets.PROD_SSH_KEY || secrets.STAGING_SSH_KEY }}
           script: |
             set -e
@@ -171,7 +171,7 @@ jobs:
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ steps.vars.outputs.ssh_host }}
-          username: ubuntu
+          username: root
           key: ${{ github.ref_name == 'master' && secrets.PROD_SSH_KEY || secrets.STAGING_SSH_KEY }}
           script: |
             # Wait up to 60s for the API to become healthy

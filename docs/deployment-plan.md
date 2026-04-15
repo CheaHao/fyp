@@ -114,7 +114,7 @@ docker --version
 docker compose version
 ```
 
-Prod IP: `178.128.100.139`
+Prod IP: `178.128.100.139` (DigitalOcean, logged in as `root`)
 Staging IP: `168.144.106.191`
 
 ### Step 6 — Install Caddy on Both Droplets
@@ -201,18 +201,20 @@ POSTGRES_PASSWORD=<1st openssl output>
 DATABASE_URL=postgresql://valuetrack:<1st openssl output>@postgres:5432/valuetrack
 JWT_SECRET=<2nd openssl output>
 JWT_REFRESH_SECRET=<3rd openssl output>
-CORS_ORIGINS=https://fyp-green-psi.vercel.app
+CORS_ORIGINS=https://valuetrack.vercel.app
 ```
 
 > `DATABASE_URL` and `POSTGRES_PASSWORD` must use the **same password**. The rest of `DATABASE_URL` (`valuetrack` username, `postgres` host, `5432` port, `valuetrack` db name) stays unchanged.
 
 > **What is CORS and why does this matter?**
-> CORS (Cross-Origin Resource Sharing) is a browser security rule that blocks web pages from making API calls to a different domain unless that domain explicitly allows it. When your Vercel frontend at `https://fyp-green-psi.vercel.app` calls the API at `https://valuetrack.duckdns.org`, the browser checks if the API's response includes `fyp-green-psi.vercel.app` in its allowed-origins list. If `CORS_ORIGINS` contains the wrong URL (e.g. `https://valuetrack.vercel.app` instead of the real Vercel deployment URL), the browser will block the request and you will see: _"Access to fetch ... has been blocked by CORS policy"_. The fix is to set `CORS_ORIGINS` to the exact URL shown in the Vercel dashboard, then recreate the container — **`docker restart` does NOT apply env changes**, you must use `docker compose up -d` to recreate the container with the new value:
+> CORS (Cross-Origin Resource Sharing) is a browser security rule that blocks web pages from making API calls to a different domain unless that domain explicitly allows it. When your Vercel frontend at `https://valuetrack.vercel.app` calls the API at `https://valuetrack.duckdns.org`, the browser checks if the API's response includes `valuetrack.vercel.app` in its allowed-origins list. If `CORS_ORIGINS` contains the wrong URL (e.g. an old Vercel preview URL), the browser will block the request and you will see: _"Access to fetch ... has been blocked by CORS policy"_. The fix is to set `CORS_ORIGINS` to the exact production URL shown in the Vercel dashboard, then recreate the container — **`docker restart` does NOT apply env changes**, you must use `docker compose up -d`:
 >
 > ```bash
 > cd /root/valuetrack/repo
 > docker compose -f infrastructure/docker/docker-compose.yml -f infrastructure/docker/docker-compose.prod.yml --env-file /root/valuetrack/.env up -d --no-build api
 > ```
+
+> **Production `.env` location:** The `.env` lives at `/root/valuetrack/.env`. The repo is cloned at `/root/valuetrack/repo/`, and `/root/valuetrack/repo/.env` is a **symlink** pointing to `/root/valuetrack/.env`. Never delete `/root/valuetrack/.env` directly — doing so breaks the symlink and all containers lose their env vars on next restart.
 
 Save: `Ctrl+X` → `Y` → `Enter`
 
@@ -243,10 +245,10 @@ POSTGRES_PASSWORD=<1st openssl output>
 DATABASE_URL=postgresql://valuetrack:<1st openssl output>@postgres:5432/valuetrack
 JWT_SECRET=<2nd openssl output>
 JWT_REFRESH_SECRET=<3rd openssl output>
-CORS_ORIGINS=https://fyp-green-psi.vercel.app
+CORS_ORIGINS=https://valuetrack.vercel.app
 ```
 
-> For staging, Vercel preview deployments get random URLs like `https://fyp-xxxx-xxxxxxxxx.vercel.app`. You can use the main `https://fyp-green-psi.vercel.app` here too (it points to the production Vercel deployment which proxies staging via `API_URL` when on the `staging` branch), or use a specific preview URL. Update this value whenever the Vercel URL changes.
+> For staging, set `CORS_ORIGINS` to the staging Vercel preview URL. Update this value whenever the Vercel URL changes.
 
 Save: `Ctrl+X` → `Y` → `Enter`
 
@@ -694,27 +696,41 @@ Optional steps:
 
 In your GitHub repo: **Settings → Secrets and variables → Actions → New repository secret**
 
-| Secret            | Value                                                            |
-| ----------------- | ---------------------------------------------------------------- |
-| `PROD_SSH_KEY`    | Private key for prod VM (contents of `~/.ssh/valuetrack_deploy`) |
-| `PROD_HOST`       | `valuetrack.duckdns.org`                                         |
-| `STAGING_SSH_KEY` | Private key for staging VM                                       |
-| `STAGING_HOST`    | `valuetrack-staging.duckdns.org`                                 |
-| `GHCR_TOKEN`      | GitHub Personal Access Token with `write:packages` scope         |
-| `EXPO_TOKEN`      | From expo.dev → Account Settings → Access Tokens                 |
+| Secret            | Value                                                                        |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `PROD_SSH_KEY`    | Private key — same file used for both VMs (see below)                        |
+| `PROD_HOST`       | `178.128.100.139`                                                            |
+| `STAGING_SSH_KEY` | Same private key as `PROD_SSH_KEY` — both VMs share the same key             |
+| `STAGING_HOST`    | `168.144.106.191`                                                            |
+| `GHCR_TOKEN`      | GitHub Personal Access Token (classic) with `write:packages` scope           |
+| `EXPO_TOKEN`      | From expo.dev → Account Settings → Access Tokens                             |
 
-Generate a dedicated deploy key pair (recommended over reusing your personal key):
+#### SSH Key (`PROD_SSH_KEY` and `STAGING_SSH_KEY`)
 
-```bash
-ssh-keygen -t ed25519 -C "github-actions-deploy" -f ~/.ssh/valuetrack_deploy -N ""
+Both the production VM (`178.128.100.139`) and staging VM (`168.144.106.191`) are authorized with the **same SSH key**: `C:\Users\cch\.ssh\valuetrack_deploy`. Both secrets get the same private key value.
 
-# Authorize the public key on each VM
-ssh-copy-id -i ~/.ssh/valuetrack_deploy.pub ubuntu@<PROD_VM_IP>
-ssh-copy-id -i ~/.ssh/valuetrack_deploy.pub ubuntu@<STAGING_VM_IP>
+To get the key content to paste into GitHub:
 
-# Copy the private key content into the GitHub secret
-cat ~/.ssh/valuetrack_deploy
+```powershell
+# Run in PowerShell on your local machine
+Get-Content C:\Users\cch\.ssh\valuetrack_deploy
 ```
+
+Copy the **entire output** — from `-----BEGIN OPENSSH PRIVATE KEY-----` to `-----END OPENSSH PRIVATE KEY-----` inclusive — and paste it as the secret value. Do this for both `PROD_SSH_KEY` and `STAGING_SSH_KEY`.
+
+> **Both VMs log in as `root`.** The deploy workflow uses `username: root` for all SSH steps. This is already set correctly in `deploy-backend.yml`. The workflow connects as `root@178.128.100.139` (prod) and `root@168.144.106.191` (staging) — the same way you SSH from your local machine with `ssh -i C:\Users\cch\.ssh\valuetrack_deploy root@<IP>`.
+
+#### GHCR Token (`GHCR_TOKEN`)
+
+This lets GitHub Actions push Docker images to the GitHub Container Registry (GHCR), and lets the VM pull them down during deploy.
+
+1. GitHub → your profile → **Settings → Developer settings → Personal access tokens → Tokens (classic)**
+2. Click **Generate new token (classic)**
+3. Note: `valuetrack GHCR deploy`
+4. Expiration: **No expiration** (or 1 year — you'll need to rotate it if it expires)
+5. Scopes: tick **`write:packages`** (this automatically includes `read:packages` and `repo`)
+6. Click **Generate token** — copy it immediately (shown only once)
+7. Save it as the `GHCR_TOKEN` secret in GitHub
 
 ### Step 17 — Backend Deploy Workflow
 
@@ -724,18 +740,20 @@ Already created at [.github/workflows/deploy-backend.yml](../.github/workflows/d
 
 **Pipeline stages:**
 
-| Stage | Job                                                                | Depends on |
-| ----- | ------------------------------------------------------------------ | ---------- |
-| 1     | Lint (`pnpm lint`)                                                 | —          |
-| 2     | Build 3 Docker images for `linux/arm64` via QEMU                   | Stage 1    |
-| 3     | Push to GHCR as `ghcr.io/<owner>/valuetrack-<service>:<env>-<sha>` | Stage 2    |
-| 4     | SSH → `docker compose pull && up -d` on target VM                  | Stage 3    |
-| 5     | SSH → `docker compose run --rm api npx drizzle-kit migrate`        | Stage 4    |
-| 6     | SSH → `curl localhost:3000/api/v1/health` (retries for 60s)        | Stage 5    |
+| Stage | Job                                                                      | Depends on |
+| ----- | ------------------------------------------------------------------------ | ---------- |
+| 1     | Lint (`pnpm lint`)                                                       | —          |
+| 2     | Build 3 Docker images for `linux/arm64` via QEMU                         | Stage 1    |
+| 3     | Push to GHCR as `ghcr.io/<owner>/valuetrack-<service>:<env>-<sha>`       | Stage 2    |
+| 4     | SSH → pull GHCR images, tag as `valuetrack-*:latest`, `docker compose up -d --no-build` | Stage 3    |
+| 5     | SSH → `docker compose run --rm api npx drizzle-kit migrate`              | Stage 4    |
+| 6     | SSH → `curl localhost:3000/api/v1/health` (retries for 60s)              | Stage 5    |
 
 Push to `staging` deploys to the staging VM. Push to `master` deploys to the production VM.
 
 > **Migrations note:** The app does not auto-run migrations on startup. Stage 5 runs them explicitly after the containers are up and before declaring the deploy healthy.
+
+> **How image passing works:** The workflow builds and pushes images to GHCR, then pulls them onto the VM and re-tags them as `valuetrack-api:latest`, `valuetrack-worker:latest`, `valuetrack-forecast:latest`. The `docker-compose.yml` base file declares `image: valuetrack-*:latest` on each service, so `docker compose up -d --no-build` picks up the newly tagged images without rebuilding.
 
 ### Step 18 — Mobile Build Workflow
 
