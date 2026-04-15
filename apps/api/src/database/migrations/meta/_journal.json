@@ -155,6 +155,13 @@
       "when": 1775404433019,
       "tag": "0021_blue_galactus",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1776222556579,
+      "tag": "0022_fix_partial_unique_listing_index",
+      "breakpoints": true
     }
   ]
 }

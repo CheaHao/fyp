@@ -8,6 +8,7 @@ import {
   doublePrecision,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { products } from './products';
 
 // ─── Supermarkets (retailer chains) ───────────────────────────────────────────
@@ -75,8 +76,12 @@ export const productListings = pgTable(
   },
   (table) => [
     // Prevent duplicate listings for the same SKU at the same retailer.
-    // Partial index: only applies when retailer_sku is NOT NULL.
+    // Partial index (WHERE retailer_sku IS NOT NULL) so that NULL-SKU listings
+    // (e.g. manually created stubs) are excluded from the constraint entirely.
+    // Without .where(), drizzle-kit generate emits a non-partial index — matches
+    // the SQL standard but differs from what the hand-written migration intended.
     uniqueIndex('uq_product_listings_sku_supermarket')
-      .on(table.retailerSku, table.supermarketId),
+      .on(table.retailerSku, table.supermarketId)
+      .where(sql`"retailer_sku" IS NOT NULL`),
   ],
 );

@@ -282,12 +282,17 @@ export class IngestionService {
         pricesUpdated += batchPriceWrites.length;
 
         // Trigger alert evaluation for every batch-written price.
-        // AlertCheckerService does a single lightweight SELECT...LIMIT 1 and only
-        // enqueues an alert job when active rules exist — so this loop is cheap
-        // for most products (no rules). Kept sequential to avoid flooding the
-        // alert queue all at once.
-        for (const write of batchPriceWrites) {
-          await this.alertCheckerService.checkPrice(write.productId, write.price, now);
+        // Process in chunks of 50 to avoid exhausting the DB connection pool
+        // while still being much faster than the original sequential await loop
+        // (17K × 3ms sequential = ~50 min; 50-wide batches ≈ 1 min).
+        const ALERT_CHUNK_SIZE = 50;
+        for (let i = 0; i < batchPriceWrites.length; i += ALERT_CHUNK_SIZE) {
+          const chunk = batchPriceWrites.slice(i, i + ALERT_CHUNK_SIZE);
+          await Promise.all(
+            chunk.map((write) =>
+              this.alertCheckerService.checkPrice(write.productId, write.price, now),
+            ),
+          );
         }
       } catch (err) {
         const msg = `Batch price write failed: ${err instanceof Error ? err.message : String(err)}`;
