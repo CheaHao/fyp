@@ -161,7 +161,7 @@ jobs:
               -f infrastructure/docker/docker-compose.yml \
               -f infrastructure/docker/${{ steps.vars.outputs.compose_override }} \
               --env-file ~/valuetrack/.env \
-              run --rm api npx drizzle-kit migrate --config drizzle.config.migrate.js
+              run --rm api npx drizzle-kit@0.30.6 migrate --config drizzle.config.migrate.js
 
       - name: Health check
         uses: appleboy/ssh-action@v1
