@@ -24,6 +24,8 @@
 | Stores imported | ✅ Done — 175 rows copied from prod |
 | Admin user created | ✅ Done — `admin@valuetrack.dev` / `Admin1234!` |
 | API health check | ✅ Done — `{"status":"ok","db":true,"redis":true}` |
+| Vercel staging frontend | ✅ Done — `https://valuetrack-staging.vercel.app` (tracks `staging` branch) |
+| CORS configured | ✅ Done — staging API allows `https://valuetrack-staging.vercel.app` |
 
 ---
 
