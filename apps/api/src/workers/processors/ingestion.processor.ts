@@ -20,7 +20,12 @@ import { StopRequestedError } from '../errors/stop-requested.error';
 //
 // Flow: Redis queue → IngestionProcessor.process() → IngestionService.runIngestion()
 // ─────────────────────────────────────────────────────────────────────────────
-@Processor(QueueName.INGESTION)
+// lockDuration must exceed the longest expected ingestion run (scraping all
+// retailers can take 30–60 min). BullMQ's default is 30 s, which causes the
+// job to be marked stalled and automatically retried — producing the
+// "superseded by a newer job" error seen in production.
+// 4 hours (14_400_000 ms) gives a safe upper bound for any realistic run.
+@Processor(QueueName.INGESTION, { lockDuration: 14_400_000 })
 export class IngestionProcessor extends BaseWorkerProcessor {
   // The logger name matches the processor class so queue-worker output can be
   // filtered quickly during ingestion incidents.

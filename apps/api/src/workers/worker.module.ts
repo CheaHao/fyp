@@ -28,7 +28,16 @@ import { ForecastEventsListener } from './listeners/forecast-events.listener';
     // Register all worker queues with shared default options
     BullModule.registerQueue(
       { name: QueueName.IMPORT, defaultJobOptions: DEFAULT_JOB_OPTIONS },
-      { name: QueueName.INGESTION, defaultJobOptions: DEFAULT_JOB_OPTIONS },
+      {
+        name: QueueName.INGESTION,
+        defaultJobOptions: {
+          ...DEFAULT_JOB_OPTIONS,
+          // Ingestion jobs must not auto-retry on stall or failure — a stalled
+          // scrape is re-queued by BullMQ's stall detection and would supersede
+          // the already-running job. Manual re-trigger is required instead.
+          attempts: 0,
+        },
+      },
       { name: QueueName.ALERT, defaultJobOptions: DEFAULT_JOB_OPTIONS },
       { name: QueueName.FORECAST, defaultJobOptions: DEFAULT_JOB_OPTIONS },
     ),
