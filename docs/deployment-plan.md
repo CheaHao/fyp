@@ -208,6 +208,7 @@ CORS_ORIGINS=https://fyp-green-psi.vercel.app
 
 > **What is CORS and why does this matter?**
 > CORS (Cross-Origin Resource Sharing) is a browser security rule that blocks web pages from making API calls to a different domain unless that domain explicitly allows it. When your Vercel frontend at `https://fyp-green-psi.vercel.app` calls the API at `https://valuetrack.duckdns.org`, the browser checks if the API's response includes `fyp-green-psi.vercel.app` in its allowed-origins list. If `CORS_ORIGINS` contains the wrong URL (e.g. `https://valuetrack.vercel.app` instead of the real Vercel deployment URL), the browser will block the request and you will see: _"Access to fetch ... has been blocked by CORS policy"_. The fix is to set `CORS_ORIGINS` to the exact URL shown in the Vercel dashboard, then recreate the container — **`docker restart` does NOT apply env changes**, you must use `docker compose up -d` to recreate the container with the new value:
+>
 > ```bash
 > cd /root/valuetrack/repo
 > docker compose -f infrastructure/docker/docker-compose.yml -f infrastructure/docker/docker-compose.prod.yml --env-file /root/valuetrack/.env up -d --no-build api
@@ -357,6 +358,7 @@ docker logs valuetrack-api --tail 30
 ```
 
 Look for a line like:
+
 ```
 [DEV] Verification code for your@email.com: 482910
 ```
@@ -790,7 +792,7 @@ chmod +x ~/valuetrack/backup.sh
    - Type: HTTPS, Interval: 5 minutes
    - `https://valuetrack.duckdns.org/api/v1/health`
    - `https://valuetrack-staging.duckdns.org/api/v1/health`
-3. Add alert contacts (email or Slack) for downtime notifications
+3. Add alert contacts (email or Slack) for downtime notifications.
 
 ---
 
