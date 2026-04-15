@@ -1,31 +1,29 @@
 # Staging Remaining Setup
 
-**Date checked:** 2026-04-14  
-**Staging Droplet IP:** `168.144.106.191`
+**Date checked:** 2026-04-15  
+**Staging Droplet IP:** `168.144.106.191`  
+**Tailscale IP:** `100.110.207.22`
 
 ---
 
-## Current State
-
-When checked, the staging Droplet had:
+## Current State (as of 2026-04-15)
 
 | Item | Status |
 |---|---|
-| Docker installed | Yes |
-| Repo cloned at `~/valuetrack/repo` | Yes |
-| Base images pulled | Yes — `postgres:17-alpine`, `redis:7.4-alpine`, `dpage/pgadmin4`, `redis/redisinsight` |
-| App images built | **No** — no `api`, `worker`, or `forecast` images |
-| Containers running | **None** — `docker ps -a` output was empty |
-| `.env` file | **Not confirmed** — needs verification |
-| Database migrations run | **No** |
-| Supermarkets seeded | **No** |
-| Stores seeded | **No** |
-| Caddy configured | **Unknown** — not verified |
-| Tailscale installed | **No** |
-
-### Why It Stopped
-
-The previous deploy attempt likely ran `docker compose up -d --build` and got stuck or was interrupted during the CmdStan compilation step inside the forecast image build. CmdStan compiles a C++ Stan model and takes ~40 minutes on a 1 vCPU machine. The base service images (postgres, redis, pgadmin, redisinsight) were pulled as part of the build process before it stopped.
+| Docker installed | ✅ Done |
+| Repo at `~/valuetrack/repo` | ✅ Done — on `19ed847` (master) |
+| App images built | ✅ Done — `api`, `worker`, `forecast` all built |
+| All containers running | ✅ Done — all 7 containers up (api, worker, forecast, postgres, redis, pgadmin, redisinsight) |
+| `.env` file | ✅ Done — `~/valuetrack/.env` with symlink from repo |
+| Caddy configured | ✅ Done — `valuetrack-staging.duckdns.org` → `localhost:3000` |
+| Tailscale installed & authenticated | ✅ Done — IP `100.110.207.22` |
+| iptables rules applied & persisted | ✅ Done — pgAdmin (5050) and RedisInsight (5540) restricted to Tailscale subnet only |
+| Stores CSV staged | ✅ Done — 175 rows at `/tmp/stores.csv` (copied from prod) |
+| Database migrations run | ✅ Done — all 22 migrations applied, 31 tables created |
+| Supermarkets seeded | ✅ Done — 5 rows (Jaya Grocer, Lotus's, Mydin, AEON, Pandan) |
+| Stores imported | ✅ Done — 175 rows copied from prod |
+| Admin user created | ✅ Done — `admin@valuetrack.dev` / `Admin1234!` |
+| API health check | ✅ Done — `{"status":"ok","db":true,"redis":true}` |
 
 ---
 

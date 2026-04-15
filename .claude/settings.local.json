@@ -14,7 +14,9 @@
       "Bash(grep -l \"price_predictions\" /d/dev/valuetrack/infrastructure/migrations/*.sql)",
       "Bash(docker exec:*)",
       "Bash(ls -la /d/dev/valuetrack/*.md /d/dev/valuetrack/README*)",
-      "Bash(wc -l d:/dev/valuetrack/documentation/test/*.md)"
+      "Bash(wc -l d:/dev/valuetrack/documentation/test/*.md)",
+      "Bash(ssh -i /c/Users/cch/.ssh/valuetrack_deploy root@168.144.106.191 ':*)",
+      "Bash(ssh -i /c/Users/cch/.ssh/valuetrack_deploy root@178.128.100.139 ':*)"
     ]
   }
 }
