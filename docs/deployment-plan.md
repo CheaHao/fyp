@@ -755,7 +755,24 @@ Push to `staging` deploys to the staging VM. Push to `master` deploys to the pro
 
 > **How image passing works:** The workflow builds and pushes images to GHCR, then pulls them onto the VM and re-tags them as `valuetrack-api:latest`, `valuetrack-worker:latest`, `valuetrack-forecast:latest`. The `docker-compose.yml` base file declares `image: valuetrack-*:latest` on each service, so `docker compose up -d --no-build` picks up the newly tagged images without rebuilding.
 
-### Step 18 — Mobile Build Workflow
+### Step 18 — Create GitHub Environments
+
+The workflow references two environments by name. They must exist in GitHub or the deploy job will fail.
+
+Go to your GitHub repo → **Settings → Environments → New environment** and create:
+
+| Environment name | Purpose                              |
+| ---------------- | ------------------------------------ |
+| `production`     | Used when pushing to `master` branch |
+| `staging`        | Used when pushing to `staging` branch |
+
+No protection rules or secrets needed — create them empty.
+
+> **Note on Vercel environments:** Vercel auto-creates environments like `Preview – valuetrack`, `Production – valuetrack`, `Production – fyp-web`, etc. These are separate from the two you create above and can be ignored. Only `production` and `staging` (exact lowercase names) matter for the deploy workflow.
+
+> **GHCR packages:** The packages (`valuetrack-api`, `valuetrack-worker`, `valuetrack-forecast`) appear at `github.com/CheaHao` → **Packages** only after the first successful pipeline run. You do not need to create them manually — the workflow creates them on first push. After they appear, you can set their visibility to Private if desired, but the default works fine.
+
+### Step 19 — Mobile Build Workflow
 
 Already created at [.github/workflows/build-mobile.yml](../.github/workflows/build-mobile.yml).
 
@@ -763,7 +780,7 @@ Already created at [.github/workflows/build-mobile.yml](../.github/workflows/bui
 
 Run from GitHub: **Actions → Build Mobile APK → Run workflow → select profile**.
 
-### Step 19 — Branch Strategy
+### Step 21 — Branch Strategy
 
 ```
 feature/xxx  ──PR──▶  staging  ──auto-deploy──▶  staging VM + Vercel preview
@@ -775,7 +792,7 @@ feature/xxx  ──PR──▶  staging  ──auto-deploy──▶  staging VM 
 
 ## Phase 5: Hardening
 
-### Step 20 — Nightly Database Backups
+### Step 22 — Nightly Database Backups
 
 Run on **both VMs**:
 
@@ -803,7 +820,7 @@ chmod +x ~/valuetrack/backup.sh
 (crontab -l 2>/dev/null; echo "0 3 * * * ~/valuetrack/backup.sh >> ~/valuetrack/backups/backup.log 2>&1") | crontab -
 ```
 
-### Step 21 — UptimeRobot Monitoring
+### Step 23 — UptimeRobot Monitoring
 
 1. Go to uptimerobot.com → sign up (free, 50 monitors)
 2. **Add Monitor** for each endpoint:
@@ -861,8 +878,11 @@ Optional (either option): custom domain ~$12/year, Google Play $25 one-time, App
 | [infrastructure/docker/docker-compose.staging.yml](../infrastructure/docker/docker-compose.staging.yml) | Created — staging overrides                                                                        |
 | [.env.production.example](../.env.production.example)                                                   | Created — prod env template                                                                        |
 | [.env.staging.example](../.env.staging.example)                                                         | Created — staging env template                                                                     |
-| [.github/workflows/deploy-backend.yml](../.github/workflows/deploy-backend.yml)                         | Created — CI/CD pipeline                                                                           |
-| [.github/workflows/build-mobile.yml](../.github/workflows/build-mobile.yml)                             | Created — manual APK builder                                                                       |
+| [.github/workflows/deploy-backend.yml](../.github/workflows/deploy-backend.yml)                                             | Created — CI/CD pipeline; fixed `username: root`, image tagging strategy                          |
+| [.github/workflows/build-mobile.yml](../.github/workflows/build-mobile.yml)                                                 | Created — manual APK builder                                                                       |
+| [infrastructure/docker/docker-compose.yml](../infrastructure/docker/docker-compose.yml)                                     | Added `image:` names to api/worker/forecast so CI pulled images are used with `--no-build`        |
+| [apps/api/src/workers/processors/ingestion.processor.ts](../apps/api/src/workers/processors/ingestion.processor.ts)         | Set `lockDuration: 14_400_000` — prevents BullMQ stall detection from re-queuing long scrape jobs |
+| [apps/api/src/workers/worker.module.ts](../apps/api/src/workers/worker.module.ts)                                           | Set `attempts: 0` for ingestion queue — disables auto-retry on stall/failure                      |
 
 ---
 
