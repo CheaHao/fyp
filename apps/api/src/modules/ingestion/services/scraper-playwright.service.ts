@@ -59,6 +59,8 @@ export class ScraperPlaywrightService implements OnModuleDestroy {
           '--disable-blink-features=AutomationControlled',
           '--no-sandbox',
           '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',  // /dev/shm is too small in Docker containers — use /tmp instead
+          '--disable-gpu',            // no GPU in container, prevents GPU process crashes
         ],
       });
       this.logger.log('Chromium browser launched');

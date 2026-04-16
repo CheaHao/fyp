@@ -232,6 +232,40 @@ docker exec valuetrack-redis redis-cli keys 'bull:ingestion:*' | xargs docker ex
 
 ---
 
+## Secondary Crash: Chromium SIGABRT (`core dumped`)
+
+**Discovered:** 2026-04-16, after OOM fixes were deployed.
+
+**Symptom:** Worker crashed with `Aborted (core dumped)` ~19 minutes into a scrape run. No OOM events in `dmesg`. Worker restarted cleanly but left the BullMQ job stuck in `active` state again.
+
+**Investigation:**
+- `dmesg` showed no OOM kill events — ruled out memory pressure
+- `Aborted (core dumped)` = **SIGABRT**, not SIGKILL — this is Chromium crashing internally
+- The crash occurs during AEON scraping which uses `ScraperPlaywrightService` to launch Chromium for DataDome bypass
+- `/dev/shm` inside the worker container: **64 MB** (Docker default)
+- Chromium uses shared memory (`/dev/shm`) for GPU and renderer IPC. When it can't allocate enough shared memory it aborts with a core dump
+
+**Root cause:** Docker containers mount `/dev/shm` at **64 MB** by default. Chromium requires more shared memory for its multi-process architecture (GPU process, renderer process). Without `--disable-dev-shm-usage`, Chromium attempts to use `/dev/shm` and aborts when it fills up.
+
+**Fix applied in `scraper-playwright.service.ts`:**
+
+```typescript
+args: [
+  '--disable-blink-features=AutomationControlled',
+  '--no-sandbox',
+  '--disable-setuid-sandbox',
+  '--disable-dev-shm-usage',  // redirect shared memory to /tmp — /dev/shm is 64MB in Docker
+  '--disable-gpu',            // no GPU in container, prevents GPU process crashes
+],
+```
+
+- `--disable-dev-shm-usage`: redirects Chromium's shared memory usage from `/dev/shm` to `/tmp`, which has no size limit
+- `--disable-gpu`: disables the GPU process entirely — safe because the container has no GPU and the DataDome bypass only needs DOM/JS rendering, not GPU compositing
+
+**Why `--disable-gpu` is safe here:** `AeonHttpAdapter` uses Playwright only to load the homepage and clear DataDome's JS challenge, then switches to HTTP API calls for actual product scraping. No visual rendering is needed.
+
+---
+
 ## Additional Bug: CI Migration — Wrong Postgres Password in `.env`
 
 **Discovered:** 2026-04-16 during CI/CD pipeline debugging.
