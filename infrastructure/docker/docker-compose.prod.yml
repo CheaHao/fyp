@@ -43,7 +43,7 @@ services:
       sh -c "rm -f /tmp/.X99-lock &&
              Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
              sleep 1 &&
-             DISPLAY=:99 node --max-old-space-size=2048 dist/worker.js"
+             DISPLAY=:99 node --max-old-space-size=3072 dist/worker.js"
     deploy:
       resources:
         limits:

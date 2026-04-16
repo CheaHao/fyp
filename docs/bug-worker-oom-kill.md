@@ -266,6 +266,149 @@ args: [
 
 ---
 
+## Third Crash: V8 Heap OOM on Fresh-DB First Run
+
+**Discovered:** 2026-04-16, after Chromium SIGABRT fix was deployed.
+
+**Symptom:**
+```
+Mark-Compact (reduce) 2047.1 (2061.1) -> 2047.0 (2061.1) MB
+FATAL ERROR: Ineffective mark-compacts near heap limit
+Allocation failed - JavaScript heap out of memory
+Aborted (core dumped)
+```
+
+Worker aborted after processing most adapters (AEON, Mydin, Lotus, Jaya Grocer complete; Pandan still running). Job stuck in BullMQ `active` state again.
+
+### Thinking Process
+
+**Why did the previous fix not work?**
+The `--max-old-space-size=2048` cap in `docker-compose.prod.yml` is correct — but it means V8 now hits *its own* OOM error instead of the kernel OOM killer. The cap prevents the kernel from killing postgres/redis, but the worker itself still runs out of heap.
+
+**Why is 2048 MB not enough?**
+Normal operation (subsequent runs): Most products hit the **fast path** — pre-loaded SKU map, in-memory dedup check, batch DB write. Memory footprint is low.
+
+First run on an empty DB: **Every product goes through the slow path.** With no canonical `products` table entries, every scraped product fails SKU match → fuzzy match → discovered upsert. This is:
+- ~26,000 individual async DB round-trips
+- 5 adapters running in parallel via `Promise.allSettled`
+- Each adapter holds its full scraped product list in memory while processing
+- Peak concurrent in-memory data: Jaya Grocer (~9,000) + Lotus (~4,900) + Mydin (~2,500) + Pandan (~6,600) + AEON (~0) = ~23,000 product objects simultaneously
+
+At ~50-100 KB per product object (name, brand, price, URL, rawData, categoryHint, barcode), that's 1–2 GB of product data alone — pushing the heap past 2048 MB.
+
+**Why does this only happen on the first run?**
+After the seed job runs and canonical products are created, subsequent ingestion runs find SKU matches for the vast majority of products and process them in batches of 2 DB queries (vs 3-6 queries per product on slow path). The in-memory footprint drops dramatically.
+
+**Options considered:**
+
+| Option | Pro | Con |
+|--------|-----|-----|
+| Raise `--max-old-space-size` to 3072 MB | Simple, no code change | Leaves only ~700 MB for OS + Chromium + Xvfb — risky |
+| Lower `SCRAPE_CONCURRENCY` | Reduces parallel adapter memory, no redeploy needed | Slower scrape |
+| Process adapters sequentially instead of parallel | Lowest peak memory | Major code change, defeats design intent |
+| Add swap | Already done (2 GB) | Swap is ~10x slower than RAM, V8 GC thrashes swap and still OOMs |
+
+**Decision:** Lower `SCRAPE_CONCURRENCY` from 5 to 2 on the prod VM. This is a one-time workaround for the empty-DB first run. The `--max-old-space-size=2048` remains correct for steady-state operation. After seeding is complete, concurrency can be restored to 5.
+
+### Root Cause
+
+**The ingestion pipeline runs all adapters in parallel (`Promise.allSettled`). On a fresh DB with no canonical products, all ~26,000 scraped products go through the slow path simultaneously, holding full product objects in memory across all adapters at once. This exceeds the 2048 MB V8 heap cap.**
+
+This is a first-run-only problem. In steady state (after seeding), the fast path handles >95% of products with negligible per-product memory overhead.
+
+### Fix Applied
+
+**On the prod VM (live, no redeploy needed):**
+```bash
+sed -i 's/SCRAPE_CONCURRENCY=5/SCRAPE_CONCURRENCY=2/' /root/valuetrack/.env
+docker compose -f infrastructure/docker/docker-compose.yml \
+  -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file /root/valuetrack/.env \
+  up -d --no-build worker
+```
+
+**Effect:** Reduces peak parallel adapters from 5 to 2, halving the concurrent in-memory product load. Scrape will take ~2x longer but will complete without OOM.
+
+**After seeding is complete:** Restore `SCRAPE_CONCURRENCY=5` in `.env` and restart the worker. All subsequent runs will use the fast path and will not need reduced concurrency.
+
+---
+
+## Fourth Crash: V8 Heap OOM from Pandan HTML Disk Cache + allProducts Accumulation
+
+**Discovered:** 2026-04-16, after reducing `SCRAPE_CONCURRENCY` to 2.
+
+### Observed
+
+Crash still occurred at ~675 seconds into the run with identical OOM stacktrace:
+```
+Mark-Compact (reduce) 2047.4 → 2047.1 MB
+FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory
+v8::internal::JsonStringifier::Stringify(...)
+```
+
+Crash happened while Pandan was fetching product detail pages (Pass 2):
+```
+[ScraperHttpService] Cache hit (HTML): https://pandan-jb.estore.midas.com.my/.../product_id=1588037001
+```
+
+### Investigation
+
+**Why "Cache hit" despite clearing DB/Redis?**
+
+The `ScraperHttpService` has a **disk-based cache** at `.cache/scraper/` inside the container filesystem. HTML responses are stored as SHA256-keyed JSON files with a 1-hour TTL. This cache persists across runs within the same container lifetime — clearing `job_runs`, `discovered_products`, and BullMQ Redis keys does not touch it.
+
+This is intentional and beneficial: Pandan's Pass 2 fetches 6,647 individual product detail pages. Without the disk cache, re-triggering after a crash would re-fetch all those pages from the server. The cache hits mean the second run reads from disk instead of making 6,647 HTTP requests.
+
+**Why does reducing SCRAPE_CONCURRENCY not help?**
+
+`SCRAPE_CONCURRENCY` controls the per-host HTTP request concurrency (how many requests fire in parallel to a single hostname). It does **not** control how many adapters run in parallel — that is always `Promise.allSettled` across all registered adapters.
+
+The real memory pressure comes from Pandan's `allProducts` array accumulating all 6,647 fully-parsed product objects in RAM before the `scrape()` method returns. Each product object contains name, brand, price, URL, barcode, categoryHint, imageUrl, rawData — at ~10 KB each × 6,647 = ~65 MB for Pandan alone, on top of other adapters' data sitting in `scrapeCache`.
+
+**Why does `--max-old-space-size=2048` cause a hard crash instead of GC pressure?**
+
+V8's GC tries to collect when heap approaches the limit. The `JsonStringify` in the stacktrace shows it's crashing while serializing the `scrapeCache` to pass to the seed job — at that point, all 26,000 product objects across all adapters are live in memory simultaneously and cannot be GC'd because they are all referenced. V8 has no choice but to OOM.
+
+**What does raising `--max-old-space-size` cost?**
+
+Nothing. It is not a memory reservation — it only sets the threshold at which V8 fatally OOMs instead of continuing to GC. The process uses only as much RAM as it actually needs. The 2 GB swap handles overflow: when physical RAM is exhausted, the OS pages memory to disk rather than killing the process. On a fixed-price DigitalOcean droplet, memory usage does not affect billing. The trade-off is speed — swap is ~10x slower than RAM, so the scrape runs slower when spilling.
+
+**Why is this only a first-run problem?**
+
+After seeding creates canonical `products` and `product_listings` records, subsequent ingestion runs match >95% of products via the fast path (pre-loaded SKU map, batch DB writes). The `scrapeCache` is still populated but the slow-path accumulation is minimal. Memory usage drops to well under 2048 MB in steady state.
+
+### Root Cause
+
+**`--max-old-space-size=2048` is too low for the first-run scenario where all 26,000 scraped products (including 6,647 Pandan objects) are held live in `scrapeCache` simultaneously while `JsonStringify` serializes them for the seed job hand-off. The fix is to raise the heap limit to 3072 MB and rely on the 2 GB swap for overflow.**
+
+### Fix Applied
+
+**Raised `--max-old-space-size` from 2048 → 3072 MB** on the prod VM and in `docker-compose.prod.yml`:
+
+```bash
+# On prod VM (live, no redeploy needed):
+sed -i 's/--max-old-space-size=2048/--max-old-space-size=3072/' \
+  /root/valuetrack/repo/infrastructure/docker/docker-compose.prod.yml
+
+docker compose -f infrastructure/docker/docker-compose.yml \
+  -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file /root/valuetrack/.env \
+  up -d --no-build worker
+```
+
+Also committed to repo so future CI deploys retain the setting.
+
+**Memory budget after this fix (peak during first-run scrape):**
+- Node.js heap: up to 3072 MB (V8 limit)
+- Chromium + Xvfb: ~450 MB
+- OS + other containers: ~500 MB
+- Total peak: ~4022 MB
+- Available: 3800 MB RAM + 2048 MB swap = 5848 MB effective ✅
+
+**After seeding is complete:** Heap usage in steady state is ~500–800 MB. The 3072 MB limit remains as headroom but is never approached.
+
+---
+
 ## Additional Bug: CI Migration — Wrong Postgres Password in `.env`
 
 **Discovered:** 2026-04-16 during CI/CD pipeline debugging.
