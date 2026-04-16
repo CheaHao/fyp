@@ -157,9 +157,10 @@ jobs:
           script: |
             set -e
             cd ~/valuetrack/repo
+            DATABASE_URL=$(grep '^DATABASE_URL=' ~/valuetrack/.env | cut -d'=' -f2-)
             docker run --rm \
               --network docker_valuetrack-net \
-              --env-file ~/valuetrack/.env \
+              -e DATABASE_URL="$DATABASE_URL" \
               -e NODE_PATH=/app/apps/api/node_modules \
               valuetrack-api:latest \
               sh -c "/app/apps/api/node_modules/.bin/drizzle-kit migrate --config /app/drizzle.config.migrate.js"
