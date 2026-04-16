@@ -746,12 +746,22 @@ Already created at [.github/workflows/deploy-backend.yml](../.github/workflows/d
 | 2     | Build 3 Docker images for `linux/amd64` (DigitalOcean x64)               | Stage 1    |
 | 3     | Push to GHCR as `ghcr.io/<owner>/valuetrack-<service>:<env>-<sha>`       | Stage 2    |
 | 4     | SSH → pull GHCR images, tag as `valuetrack-*:latest`, `docker compose up -d --no-build` | Stage 3    |
-| 5     | SSH → `docker compose run --rm api npx drizzle-kit migrate`              | Stage 4    |
+| 5     | SSH → `docker run --rm --network docker_valuetrack-net` migration container | Stage 4    |
 | 6     | SSH → `curl localhost:3000/api/v1/health` (retries for 60s)              | Stage 5    |
 
 Push to `staging` deploys to the staging VM. Push to `master` deploys to the production VM.
 
 > **Migrations note:** The app does not auto-run migrations on startup. Stage 5 runs them explicitly after the containers are up and before declaring the deploy healthy.
+>
+> Migrations run via `docker run --rm` (not `docker compose run`) to avoid depending on the compose project context. Several gotchas were discovered and fixed during initial pipeline setup:
+>
+> | Problem | Root cause | Fix applied |
+> |---------|-----------|-------------|
+> | `drizzle.config.json not found` | `npx drizzle-kit` defaults to `drizzle.config.json`; config is `.ts` which can't run without a TypeScript compiler in the production image | Created `apps/api/drizzle.config.migrate.js` (plain JS) copied into the image |
+> | `Please install latest version of drizzle-orm` | `npx` downloads latest `drizzle-kit` (0.31.x) incompatible with `drizzle-orm@0.40` in the image | Use local binary `/app/apps/api/node_modules/.bin/drizzle-kit` with `NODE_PATH` set |
+> | `network valuetrack-net not found` | Docker Compose prefixes network names with the project name — actual name is `docker_valuetrack-net` (compose was invoked from `infrastructure/docker/`) | Changed to `--network docker_valuetrack-net` |
+> | `password authentication failed` | `docker run --env-file` does not support `#` comments in `.env` files — comment lines are parsed as variable names, corrupting values | Extract `DATABASE_URL` explicitly: `grep '^DATABASE_URL=' .env \| cut -d'=' -f2-` and pass via `-e DATABASE_URL=...` |
+> | `type "user_role" already exists` | DB was set up manually before CI/CD existed — `drizzle.__drizzle_migrations` table was absent so drizzle tried to re-run all migrations | Manually seeded `drizzle.__drizzle_migrations` with SHA-256 hashes of all 23 existing migration files |
 
 > **How the VM gets new code without rebuilding:**
 >

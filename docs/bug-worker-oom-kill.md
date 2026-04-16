@@ -197,7 +197,61 @@ Available headroom during a scrape: ~3.3 GB RAM + 2 GB swap = ~5.3 GB effective.
 
 ---
 
-## What Still Needs to Happen
+## Current State (as of 2026-04-16)
 
-1. **Commit and push `docker-compose.prod.yml`** — the heap cap and memory limit take effect on the next CI deploy.
-2. **Trigger a fresh ingestion** — the stuck `active: 1` job from the killed run needs to either be reclaimed by BullMQ (lockDuration expires ~5:40 AM) or a new job triggered manually via `POST /api/v1/ingestion/trigger`. The seed job will auto-chain and populate canonical products once a clean ingestion completes.
+All fixes applied and verified:
+
+| Fix | Status | Details |
+|-----|--------|---------|
+| 2 GB swapfile | ✅ Live | `swapon --show` confirms `/swapfile 2G` active and in `/etc/fstab` |
+| Node.js heap capped to 2048 MB | ✅ Live | `docker-compose.prod.yml` `command:` override deployed via CI |
+| Docker memory limit 3g on worker | ✅ Live | `docker stats` shows `97 MiB / 3 GiB` |
+| pgAdmin + RedisInsight stopped | ✅ Live | Containers removed; `profiles: [debug]` prevents future restarts |
+| VM timezone set to UTC+8 | ✅ Live | `timedatectl set-timezone Asia/Kuala_Lumpur` |
+
+**Memory at idle after fixes:**
+
+| Container | RSS |
+|---|---|
+| valuetrack-worker | ~98 MB (idle) |
+| valuetrack-api | ~74 MB |
+| valuetrack-forecast | ~111 MB |
+| valuetrack-postgres | ~58 MB |
+| valuetrack-redis | ~13 MB |
+| **Total idle** | **~354 MB** |
+
+Available headroom during a scrape: ~3.4 GB RAM + 2 GB swap = ~5.4 GB effective. Worker peak expected ~2.5 GB (heap 2 GB + Chromium ~400 MB + Xvfb ~50 MB) — well within budget.
+
+**BullMQ / DB cleanup:** Stuck job records and ghost `discovered_products` rows cleared manually via:
+```bash
+docker exec valuetrack-postgres psql -U valuetrack -d valuetrack -c 'DELETE FROM job_runs;' -c 'DELETE FROM discovered_products;'
+docker exec valuetrack-redis redis-cli keys 'bull:ingestion:*' | xargs docker exec -i valuetrack-redis redis-cli del
+```
+
+**Next step:** Trigger a fresh ingestion from the UI — the job should now run to completion without OOM kills, and the seed job will auto-chain to populate canonical products.
+
+---
+
+## Additional Bug: CI Migration — Wrong Postgres Password in `.env`
+
+**Discovered:** 2026-04-16 during CI/CD pipeline debugging.
+
+**Symptom:** `password authentication failed for user "valuetrack"` in the migration container, even though the running API container connected fine.
+
+**Root cause:** The `.env` on the prod VM had `POSTGRES_PASSWORD` and `DATABASE_URL` set to a long hash (`8edcc2cc...`) that was generated during initial setup planning. However, the postgres container was initialized using the `docker-compose.yml` defaults (`POSTGRES_PASSWORD=valuetrack`) — not from the `.env` file. So the actual postgres password was `valuetrack`, but the `.env` said otherwise.
+
+The running API and worker containers connected fine because their `docker-compose.yml` environment block hardcodes `DATABASE_URL=postgresql://valuetrack:valuetrack@postgres:5432/valuetrack` as a default, overriding the `.env` value. The migration container used the `.env` value directly, so it got the wrong password.
+
+**Why the discrepancy existed:** When the stack was first deployed manually, `docker compose up --build` used the inline defaults from `docker-compose.yml` to initialize postgres. The `.env` hash password was never applied to postgres because:
+1. Postgres only reads `POSTGRES_PASSWORD` once on first init (when the data directory is empty)
+2. The `docker-compose.yml` inline environment block takes precedence over `env_file` for postgres
+
+**Fix applied on server:**
+```bash
+sed -i 's|DATABASE_URL=postgresql://valuetrack:8edcc2cc...@postgres|DATABASE_URL=postgresql://valuetrack:valuetrack@postgres|' /root/valuetrack/.env
+sed -i 's|POSTGRES_PASSWORD=8edcc2cc...|POSTGRES_PASSWORD=valuetrack|' /root/valuetrack/.env
+```
+
+**Verified:** Running the migration container manually after the fix produced `[✓] migrations applied successfully!`.
+
+**Lesson:** The actual postgres password is `valuetrack` (the compose default). The `.env` hash password was aspirational — it was never used to initialize the DB. Do not change the postgres password without also reinitializing the DB data directory or running `ALTER ROLE`.
