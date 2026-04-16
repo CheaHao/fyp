@@ -158,7 +158,7 @@ jobs:
             set -e
             cd ~/valuetrack/repo
             docker run --rm \
-              --network valuetrack-net \
+              --network docker_valuetrack-net \
               --env-file ~/valuetrack/.env \
               -e NODE_PATH=/app/apps/api/node_modules \
               valuetrack-api:latest \
