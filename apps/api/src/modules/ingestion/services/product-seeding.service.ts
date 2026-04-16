@@ -88,6 +88,8 @@ export class ProductSeedingService {
     this.logger.log(`=== Seeding baseline: ${baselineResult.adapterName} ===`);
     const baselineSummary = await this.seedBaseline(baselineResult);
     summaries.push(baselineSummary);
+    // Free baseline cache entry immediately after seeding — no longer needed
+    scrapeResults.delete(baselineSupermarketId);
 
     // Step 2: Match remaining retailers
     for (const [supermarketId, result] of scrapeResults) {
@@ -95,6 +97,8 @@ export class ProductSeedingService {
       this.logger.log(`=== Matching retailer: ${result.adapterName} ===`);
       const matchSummary = await this.matchRetailer(result);
       summaries.push(matchSummary);
+      // Free each adapter's cache entry immediately after processing
+      scrapeResults.delete(supermarketId);
     }
 
     return summaries;

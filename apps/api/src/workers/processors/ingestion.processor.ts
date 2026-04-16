@@ -92,6 +92,14 @@ export class IngestionProcessor extends BaseWorkerProcessor {
       );
     }
 
+    // If no seed will be needed, clear the scrapeCache now — before BullMQ
+    // serializes the return value. Holding all adapter product objects in memory
+    // while JsonStringify runs causes OOM on full ingestion runs.
+    const totalDiscovered = summaries.reduce((sum, s) => sum + s.discoveredNew, 0);
+    if (totalDiscovered === 0 && job.id) {
+      this.ingestionService.clearScrapeCache(job.id);
+    }
+
     // Return summaries so onCompleted can inspect discoveredNew for auto-chain decision
     return summaries;
   }

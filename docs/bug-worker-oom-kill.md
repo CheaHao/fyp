@@ -409,6 +409,76 @@ Also committed to repo so future CI deploys retain the setting.
 
 ---
 
+## Fifth Crash: V8 Heap OOM at 3072 MB — scrapeCache Still Too Large
+
+**Discovered:** 2026-04-16, after raising heap to 3072 MB.
+
+**Symptom:** Identical OOM crash at 3070 MB during Pandan Pass 2 (fetching 6,647 product detail pages). `JsonStringify` in stacktrace again.
+
+### Root Cause Analysis
+
+Raising the heap limit from 2048 → 3072 MB did not solve the problem — it just moved the ceiling. The underlying issue is that `scrapeCache` holds **all adapters' full product arrays simultaneously in memory**:
+
+- Jaya Grocer: ~9,997 product objects
+- Lotus: ~4,893 product objects  
+- Mydin: ~2,500 product objects
+- AEON: ~0 (blocked by DataDome)
+- Pandan: ~6,647 product objects with HTML-parsed fields
+
+Total: ~24,000 objects × ~10 KB each = ~240 MB of product data in `scrapeCache` alone, on top of Node.js runtime overhead, Chromium, Xvfb, and the heap needed for processing.
+
+The `JsonStringify` crash is triggered by BullMQ trying to move the job from `active` to `completed` state — this serializes the job context, and with 3 GB of heap already consumed by all the live product objects, there's no room for the serialization buffer.
+
+### Two Fixes Applied
+
+**Fix 1 — Progressive cache eviction in `seedAll`** (`product-seeding.service.ts`):
+
+Previously, `seedAll` processed all adapters sequentially but kept **all** their cached data alive until the very end (cleared in `processSeed`'s `finally` block). Now each adapter's cache entry is deleted immediately after `seedAll` finishes processing it:
+
+```typescript
+// After baseline seeded:
+scrapeResults.delete(baselineSupermarketId);  // free ~10K objects
+
+// After each retailer matched:
+scrapeResults.delete(supermarketId);           // free ~5K objects
+```
+
+**Effect:** Peak memory during seeding drops from holding all 5 adapters simultaneously to holding only 1 adapter at a time.
+
+**Fix 2 — Clear scrapeCache before BullMQ finalizes job** (`ingestion.processor.ts`):
+
+When no seed is needed (0 discovered products), the scrapeCache was only cleared in `onCompleted` — which fires *after* BullMQ serializes the return value. Added an early clear:
+
+```typescript
+const totalDiscovered = summaries.reduce((sum, s) => sum + s.discoveredNew, 0);
+if (totalDiscovered === 0 && job.id) {
+  this.ingestionService.clearScrapeCache(job.id);  // free before JsonStringify
+}
+```
+
+**Fix 3 — Raise heap to 4096 MB** (`docker-compose.prod.yml`):
+
+Even with progressive eviction, the ingestion phase (before seeding) still accumulates all adapters' results simultaneously in `scrapeCache` before any seeding begins. 4096 MB + 2 GB swap = ~6 GB effective, sufficient for full first-run ingestion.
+
+```yaml
+command: >
+  sh -c "rm -f /tmp/.X99-lock &&
+         Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
+         sleep 1 &&
+         DISPLAY=:99 node --max-old-space-size=4096 dist/worker.js"
+```
+
+**Note on swap:** The 2 GB swap added earlier (Fix 1 from the OOM section) is essential — without it, raising the heap limit above physical RAM would immediately OOM. Swap provides the overflow buffer that allows the heap to temporarily exceed physical RAM during peak ingestion without crashing.
+
+**Memory budget after all fixes:**
+- Node.js heap: up to 4096 MB (V8 limit)
+- Chromium + Xvfb: ~450 MB
+- OS + other containers: ~500 MB  
+- Peak total: ~5046 MB
+- Available: 3800 MB RAM + 2048 MB swap = **5848 MB effective** ✅
+
+---
+
 ## Additional Bug: CI Migration — Wrong Postgres Password in `.env`
 
 **Discovered:** 2026-04-16 during CI/CD pipeline debugging.
