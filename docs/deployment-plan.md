@@ -762,6 +762,8 @@ Push to `staging` deploys to the staging VM. Push to `master` deploys to the pro
 > | `network valuetrack-net not found` | Docker Compose prefixes network names with the project name — actual name is `docker_valuetrack-net` (compose was invoked from `infrastructure/docker/`) | Changed to `--network docker_valuetrack-net` |
 > | `password authentication failed` | `docker run --env-file` does not support `#` comments in `.env` files — comment lines are parsed as variable names, corrupting values | Extract `DATABASE_URL` explicitly: `grep '^DATABASE_URL=' .env \| cut -d'=' -f2-` and pass via `-e DATABASE_URL=...` |
 > | `type "user_role" already exists` | DB was set up manually before CI/CD existed — `drizzle.__drizzle_migrations` table was absent so drizzle tried to re-run all migrations | Manually seeded `drizzle.__drizzle_migrations` with SHA-256 hashes of all 23 existing migration files |
+>
+> **Hotfix conflict gotcha:** If you edit files directly on the server (e.g. `sed -i` to patch a config as a live hotfix), `git pull` in the deploy step will fail with `error: Your local changes would be overwritten by merge`. The workflow uses `git reset --hard origin/<branch>` instead of `git pull` so it always discards server-side edits and applies the repo version. **Rule: never treat the server repo as the source of truth — always commit changes locally and let CI deploy them.**
 
 > **How the VM gets new code without rebuilding:**
 >

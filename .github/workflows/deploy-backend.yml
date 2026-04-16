@@ -123,10 +123,11 @@ jobs:
             set -e
             cd ~/valuetrack/repo
 
-            # Pull latest code
+            # Pull latest code — discard any local edits made directly on the server
+            # (e.g. sed patches applied as hotfixes). The repo is always source of truth.
             git fetch origin ${{ github.ref_name }}
             git checkout ${{ github.ref_name }}
-            git pull origin ${{ github.ref_name }}
+            git reset --hard origin/${{ github.ref_name }}
 
             # Log in to GHCR
             echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
