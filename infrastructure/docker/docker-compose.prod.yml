@@ -36,10 +36,18 @@ services:
       SCRAPE_CONCURRENCY: ${SCRAPE_CONCURRENCY:-5}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+    # Override CMD to cap Node.js heap at 2048 MB — the DigitalOcean prod VM has
+    # 3.8 GB RAM (no swap). Dockerfile default is 8192 MB (sized for Oracle 18 GB),
+    # which causes the kernel OOM killer to fire mid-scrape on this VM.
+    command: >
+      sh -c "rm -f /tmp/.X99-lock &&
+             Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
+             sleep 1 &&
+             DISPLAY=:99 node --max-old-space-size=2048 dist/worker.js"
     deploy:
       resources:
         limits:
-          memory: 10g                        # Node.js heap is 8192 MB (see Dockerfile.worker CMD)
+          memory: 3g                         # Hard cap below VM RAM so OOM killer targets worker not postgres/redis
 
   forecast:
     deploy:
@@ -49,8 +57,8 @@ services:
 
   pgadmin:
     profiles:
-      - debug                                # Only starts with: docker compose --profile debug up
+      - debug                                # Never starts in prod unless --profile debug is passed
 
   redisinsight:
     profiles:
-      - debug                                # Only starts with: docker compose --profile debug up
+      - debug                                # Never starts in prod unless --profile debug is passed

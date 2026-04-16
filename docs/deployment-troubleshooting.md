@@ -273,3 +273,133 @@ Always Free ARM pool total: **4 OCPUs, 24 GB RAM** across all instances in the a
 
 If running prod temporarily on 1 OCPU / 6 GB, do not create the staging VM until the prod resize succeeds — otherwise you will exhaust the free pool (1+1=2 OCPUs, leaving only 2 for the prod resize to 3).
 ```
+
+---
+
+## Production API Down: `ERR_TIMED_OUT` on All Requests
+
+**Date:** 2026-04-16
+**Symptom:** UptimeRobot showed `https://valuetrack.duckdns.org/api/v1/health` as **Down**. The login page returned "Network error - please check your connection" with `ERR_TIMED_OUT` on `POST /api/v1/auth/login`. Caddy was healthy; the problem was the API container not listening on port 3000.
+
+---
+
+### Investigation Process
+
+**Step 1 — Read the monitoring and browser error**
+
+Two screenshots provided:
+- UptimeRobot: status **Down**, last check 2m 17s ago, 33.255% uptime over 7 days and 30 days.
+- Browser DevTools: `ERR_TIMED_OUT` on `POST https://valuetrack.duckdns.org/api/v1/auth/login`. The connection timed out entirely — not a 4xx/5xx, not a CORS error. The server was not responding at all.
+
+`ERR_TIMED_OUT` (as opposed to `ERR_CONNECTION_REFUSED`) means the TCP connection was accepted (Caddy is alive) but Caddy couldn't reach the upstream. This meant **Caddy was running but the `valuetrack-api` Docker container was not**.
+
+**Step 2 — Check recent git commits**
+
+```
+e8bfdc4 fix: set NODE_PATH so drizzle-kit can resolve drizzle-orm during migrations
+b83f517 fix: pin drizzle-kit to 0.30.6 in migration command to match installed version
+77cdb2c fix: use plain JS drizzle config for CI migrations in production image
+7256ac6 fix: pass drizzle config path to migration command
+6e20cc2 fix: build images for linux/amd64 — DigitalOcean VM is x86_64 not ARM64
+```
+
+Five commits in a row, all today, all fixing the migration step in the deploy workflow. This was the blast radius — every push triggered a full deploy to production.
+
+**Step 3 — Read the CI/CD workflow**
+
+`.github/workflows/deploy-backend.yml` has three sequential SSH steps:
+1. **Deploy**: `docker compose up -d --no-build` — starts all containers from the newly pulled images.
+2. **Run database migrations**: `docker compose run --rm api sh -c "drizzle-kit migrate ..."` — runs migrations in a one-off container.
+3. **Health check**: `curl http://localhost:3000/api/v1/health` — polls for 60s.
+
+The migration step was the problem.
+
+**Step 4 — Understand what `docker compose run` does to a running service**
+
+`docker compose run --rm api <command>` creates a **new one-off container** from the `api` service definition. Unlike `docker compose up`, it does not respect the running container. The key behavior:
+
+- By default, `docker compose run` **starts dependency services** (`postgres`, `redis`) but leaves the existing `api` container alone.
+- However, `run` does **not** use `--no-deps` by default. On some Docker Compose versions, starting a `run` against a service that `depends_on` others can cause Docker Compose to re-evaluate the compose project state.
+- More critically: the `api` service has `ports: ['${PORT:-3000}:3000']`. When `docker compose run` tries to start a second container from the same service, it **inherits the port bindings**. This causes a **port conflict** because the running `api` container already holds `0.0.0.0:3000`.
+
+The port conflict means the one-off migration container fails to start, `drizzle-kit` never runs, the command exits non-zero, and `set -e` aborts the SSH session.
+
+**Step 5 — Trace why the API container ends up stopped**
+
+When `docker compose run` exits due to the port conflict, Docker Compose may leave the compose project in a partial state. On some versions, the failed `run` attempt triggers an implicit `docker compose stop` on the conflicting container — or the conflict itself causes Docker to kill the running `api` container to free the port for the new one-off container.
+
+Either way, across 5 back-to-back deployments all failing at the migration step, the API container ended up stopped and never recovered because `docker compose up -d --no-build` in step 1 does not re-start a container that was stopped *after* the up command ran (it only ensures containers are started at the time of the call).
+
+**Step 6 — Verify the migration config itself was correct**
+
+Checked that the config and paths were all valid:
+- `drizzle.config.migrate.js` at `/app/drizzle.config.migrate.js` inside the image — correct, Dockerfile copies it there.
+- `out: './src/database/migrations'` resolves to `/app/src/database/migrations` — correct, Dockerfile copies migrations there.
+- `NODE_PATH=/app/apps/api/node_modules` — correct, allows drizzle-kit to resolve `drizzle-orm`.
+
+The migration command itself was correct. The problem was purely the **`docker compose run` interaction with the running compose project**.
+
+**Step 7 — Rule out other causes**
+
+- CORS: `ERR_TIMED_OUT` is a network-layer timeout, not a CORS rejection (which would be a successful HTTP response with a blocked header). Ruled out.
+- Caddy down: Caddy accepts the TCP connection (otherwise the error would be `ERR_CONNECTION_REFUSED`). Ruled out.
+- hyparquet symlinks: Checked `pnpm-lock.yaml` — resolved versions `hyparquet@1.25.1` and `hyparquet-compressors@1.1.1` match the hardcoded symlink paths in `Dockerfile.api`. Ruled out.
+- DB credentials: The `.env` `DATABASE_URL` correctly points to `postgres:5432` (container hostname). Ruled out.
+
+---
+
+### Root Cause
+
+**`docker compose run --rm api` conflicts with the running `api` service container's port binding.**
+
+`docker compose run` creates a one-off container that inherits the service's `ports:` mapping (`3000:3000`). Since the long-running `api` container already holds that port, the one-off container fails to start. Across multiple failed deploys, this left the API container in a stopped state that `docker compose up -d` in a subsequent deploy does not automatically recover — it only acts on containers that are not yet running at the moment it is called.
+
+---
+
+### Fix
+
+Replace `docker compose run` with a plain `docker run` that joins the compose network directly. This is completely isolated from the compose project — it cannot affect the lifecycle of any compose-managed container.
+
+**Before** (`.github/workflows/deploy-backend.yml`):
+```sh
+docker compose \
+  -f infrastructure/docker/docker-compose.yml \
+  -f infrastructure/docker/${{ steps.vars.outputs.compose_override }} \
+  --env-file ~/valuetrack/.env \
+  run --rm api sh -c "NODE_PATH=/app/apps/api/node_modules /app/apps/api/node_modules/.bin/drizzle-kit migrate --config /app/drizzle.config.migrate.js"
+```
+
+**After**:
+```sh
+docker run --rm \
+  --network valuetrack-net \
+  --env-file ~/valuetrack/.env \
+  -e NODE_PATH=/app/apps/api/node_modules \
+  valuetrack-api:latest \
+  sh -c "/app/apps/api/node_modules/.bin/drizzle-kit migrate --config /app/drizzle.config.migrate.js"
+```
+
+Key differences:
+- `docker run` (not `docker compose run`) — never touches the compose project state.
+- `--network valuetrack-net` — joins the same Docker bridge network so `postgres` is reachable by hostname.
+- `--env-file ~/valuetrack/.env` — picks up `DATABASE_URL` (which already points to `postgres:5432`).
+- No port bindings — the one-off container exposes nothing, so no conflict with the running API container.
+
+---
+
+### Immediate Production Recovery
+
+If the API container is stopped and you cannot wait for the next CI deploy:
+
+```bash
+ssh -i C:\Users\cch\.ssh\valuetrack_deploy root@178.128.100.139
+
+cd ~/valuetrack/repo
+docker compose \
+  -f infrastructure/docker/docker-compose.yml \
+  -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file ~/valuetrack/.env \
+  up -d --no-build
+```
+
+This restarts the stopped `api` container using the already-pulled image without rebuilding anything.
