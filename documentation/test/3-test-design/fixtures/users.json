@@ -1,0 +1,60 @@
+[
+  {
+    "userId": "USER-TEST-001",
+    "email": "consumer1@test.local",
+    "name": "Sarah Consumer",
+    "phone": "+60 12 3456 7890",
+    "role": "CONSUMER",
+    "status": "ACTIVE",
+    "passwordHash": "$2b$12$...",
+    "createdAt": "2026-03-01T00:00:00Z",
+    "address": {
+      "line1": "123 Test Street",
+      "city": "Kuala Lumpur",
+      "state": "KL",
+      "postcode": "50000",
+      "country": "MY"
+    },
+    "preferences": {
+      "language": "en",
+      "currency": "MYR",
+      "notificationEmail": true,
+      "notificationPush": true
+    }
+  },
+  {
+    "userId": "USER-TEST-002",
+    "email": "staff1@test.local",
+    "name": "John Staff",
+    "phone": "+60 12 9876 5432",
+    "role": "STAFF",
+    "status": "ACTIVE",
+    "passwordHash": "$2b$12$...",
+    "createdAt": "2026-01-15T00:00:00Z",
+    "permissions": ["APPROVE_PRODUCTS", "REVIEW_DISCOVERED", "VIEW_METRICS"]
+  },
+  {
+    "userId": "USER-TEST-003",
+    "email": "admin1@test.local",
+    "name": "Alice Admin",
+    "phone": "+60 12 5555 5555",
+    "role": "ADMIN",
+    "status": "ACTIVE",
+    "passwordHash": "$2b$12$...",
+    "createdAt": "2026-01-01T00:00:00Z",
+    "mfaEnabled": true,
+    "mfaMethod": "TOTP"
+  },
+  {
+    "userId": "USER-TEST-MFA",
+    "email": "mfa_user@test.local",
+    "name": "MFA Test User",
+    "phone": "+60 12 1111 1111",
+    "role": "CONSUMER",
+    "status": "ACTIVE",
+    "passwordHash": "$2b$12$...",
+    "mfaEnabled": true,
+    "mfaSecret": "JBSWY3DPEBLW64TMMQ======",
+    "createdAt": "2026-02-01T00:00:00Z"
+  }
+]

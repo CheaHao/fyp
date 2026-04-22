@@ -1,0 +1,94 @@
+[
+  {
+    "productId": "PROD-GRAIN-001",
+    "name": "ABC Golden Rice 5kg",
+    "category": "Grains & Rice",
+    "sku": "ABC-RICE-5KG",
+    "barcode": "9784956307024",
+    "description": "High-quality long-grain white rice, perfect for daily cooking",
+    "imageUrls": [
+      "https://example.com/images/abc-rice-1.jpg",
+      "https://example.com/images/abc-rice-2.jpg"
+    ],
+    "specifications": {
+      "weight": "5kg",
+      "origin": "Malaysia",
+      "grainLength": "8mm",
+      "moistureContent": "14%",
+      "storageTemperature": "room"
+    },
+    "status": "APPROVED",
+    "createdAt": "2026-01-10T00:00:00Z",
+    "createdBy": "USER-TEST-002",
+    "approvedAt": "2026-01-12T00:00:00Z",
+    "approvedBy": "USER-TEST-003"
+  },
+  {
+    "productId": "PROD-GRAIN-002",
+    "name": "Jasmine Rice 10kg",
+    "category": "Grains & Rice",
+    "sku": "JASMINE-10KG",
+    "barcode": "9784956307025",
+    "description": "Aromatic jasmine rice, ideal for special occasions",
+    "imageUrls": ["https://example.com/images/jasmine-rice-1.jpg"],
+    "specifications": {
+      "weight": "10kg",
+      "origin": "Thailand",
+      "storageTemperature": "room"
+    },
+    "status": "APPROVED",
+    "createdAt": "2026-01-15T00:00:00Z"
+  },
+  {
+    "productId": "PROD-OIL-001",
+    "name": "Palm Oil 2L",
+    "category": "Oils & Condiments",
+    "sku": "PALM-OIL-2L",
+    "barcode": "9784956307026",
+    "description": "Premium palm oil for cooking",
+    "imageUrls": ["https://example.com/images/palm-oil-1.jpg"],
+    "specifications": {
+      "weight": "2L",
+      "origin": "Malaysia",
+      "smokePoint": "450F",
+      "packagingType": "bottle"
+    },
+    "status": "APPROVED",
+    "createdAt": "2026-02-01T00:00:00Z"
+  },
+  {
+    "productId": "PROD-DAIRY-001",
+    "name": "Fresh Milk 1L",
+    "category": "Dairy & Eggs",
+    "sku": "MILK-1L",
+    "barcode": "9784956307027",
+    "description": "Fresh pasteurized milk",
+    "imageUrls": ["https://example.com/images/milk-1.jpg"],
+    "specifications": {
+      "volume": "1L",
+      "origin": "Malaysia",
+      "fatContent": "3.5%",
+      "shelfLife": "7 days",
+      "storageTemperature": "refrigerated"
+    },
+    "status": "APPROVED",
+    "createdAt": "2026-02-05T00:00:00Z"
+  },
+  {
+    "productId": "PROD-BEV-001",
+    "name": "Orange Juice 1L",
+    "category": "Beverages",
+    "sku": "OJ-1L",
+    "barcode": "9784956307028",
+    "description": "100% pure orange juice",
+    "imageUrls": ["https://example.com/images/oj-1.jpg"],
+    "specifications": {
+      "volume": "1L",
+      "origin": "Brazil",
+      "sugarContent": "11g per 250ml",
+      "storageTemperature": "refrigerated"
+    },
+    "status": "APPROVED",
+    "createdAt": "2026-02-10T00:00:00Z"
+  }
+]
