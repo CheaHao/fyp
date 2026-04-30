@@ -91,31 +91,50 @@ export async function fetchPlaceDetails(placeId: string): Promise<PlaceLocation 
   };
 }
 
+// Reverse geocode via Places API (New) instead of the legacy Geocoding API.
+// Why: the legacy Geocoding API (maps.googleapis.com/maps/api/geocode/json)
+// rejects referer-restricted keys with REQUEST_DENIED. Places API accepts them.
+//
+// Strategy: searchNearby returns the closest place's formattedAddress, which
+// is Google's best guess at the human-readable address. Radius widens
+// progressively if no place is found close.
 export async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
   if (!API_KEY) return null;
 
-  const response = await fetch(
-    `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${API_KEY}&language=en`,
-  );
+  for (const radius of [50, 200, 1000]) {
+    const response = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': API_KEY,
+        'X-Goog-FieldMask': 'places.formattedAddress',
+      },
+      body: JSON.stringify({
+        locationRestriction: {
+          circle: {
+            center: { latitude: lat, longitude: lng },
+            radius,
+          },
+        },
+        maxResultCount: 1,
+        languageCode: 'en',
+      }),
+    });
 
-  if (!response.ok) {
-    console.error('[google-places] reverseGeocode HTTP error', response.status);
-    return null;
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      console.error('[google-places] reverseGeocode HTTP error', response.status, text);
+      return null;
+    }
+
+    const data = (await response.json()) as {
+      places?: Array<{ formattedAddress?: string }>;
+    };
+
+    const formatted = data.places?.[0]?.formattedAddress;
+    if (formatted) return formatted;
   }
 
-  const data = (await response.json()) as {
-    status: string;
-    error_message?: string;
-    results?: Array<{ formatted_address: string }>;
-  };
-
-  if (data.status !== 'OK' || !data.results?.length) {
-    console.error(
-      '[google-places] reverseGeocode failed',
-      data.status,
-      data.error_message ?? '(no error message)',
-    );
-    return null;
-  }
-  return data.results[0].formatted_address;
+  console.warn('[google-places] reverseGeocode: no nearby place found within 1km');
+  return null;
 }

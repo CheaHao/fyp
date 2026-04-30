@@ -85,20 +85,41 @@ export async function fetchPlaceDetails(placeId: string): Promise<PlaceLocation 
   };
 }
 
+// Reverse geocode via Places API (New) instead of the legacy Geocoding API.
+// Why: the legacy Geocoding API rejects referer/bundle-restricted keys with
+// REQUEST_DENIED. Places API accepts them.
 export async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
   if (!API_KEY) return null;
 
-  const response = await fetch(
-    `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${API_KEY}&language=en`,
-  );
+  for (const radius of [50, 200, 1000]) {
+    const response = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': API_KEY,
+        'X-Goog-FieldMask': 'places.formattedAddress',
+      },
+      body: JSON.stringify({
+        locationRestriction: {
+          circle: {
+            center: { latitude: lat, longitude: lng },
+            radius,
+          },
+        },
+        maxResultCount: 1,
+        languageCode: 'en',
+      }),
+    });
 
-  if (!response.ok) return null;
+    if (!response.ok) return null;
 
-  const data = (await response.json()) as {
-    status: string;
-    results?: Array<{ formatted_address: string }>;
-  };
+    const data = (await response.json()) as {
+      places?: Array<{ formattedAddress?: string }>;
+    };
 
-  if (data.status !== 'OK' || !data.results?.length) return null;
-  return data.results[0].formatted_address;
+    const formatted = data.places?.[0]?.formattedAddress;
+    if (formatted) return formatted;
+  }
+
+  return null;
 }
