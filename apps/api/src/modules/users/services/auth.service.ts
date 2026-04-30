@@ -25,6 +25,7 @@ export class AuthService {
   private readonly refreshSecret: string;
   private readonly bcryptRounds: number;
   private readonly frontendUrl: string;
+  private readonly emailVerificationEnabled: boolean;
 
   constructor(
     private readonly usersService: UsersService,
@@ -39,9 +40,21 @@ export class AuthService {
     this.refreshSecret = this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
     this.bcryptRounds = this.configService.get<number>('BCRYPT_ROUNDS', 12);
     this.frontendUrl = this.configService.get<string>('FRONTEND_URL', 'http://localhost:3001');
+    this.emailVerificationEnabled =
+      this.configService.get<string>('EMAIL_VERIFICATION_ENABLED', 'true').toLowerCase() !==
+      'false';
+    if (!this.emailVerificationEnabled) {
+      this.logger.warn(
+        'Email verification is DISABLED — registration will not require a 6-digit code. Re-enable EMAIL_VERIFICATION_ENABLED before deploying to production.',
+      );
+    }
   }
 
   async sendVerificationCode(email: string): Promise<{ message: string }> {
+    if (!this.emailVerificationEnabled) {
+      throw new BadRequestException('Email verification is currently disabled.');
+    }
+
     // Check if email is already registered
     const existing = await this.usersService.findByEmail(email);
     if (existing) {
@@ -67,6 +80,10 @@ export class AuthService {
   }
 
   async verifyCode(email: string, code: string): Promise<{ message: string }> {
+    if (!this.emailVerificationEnabled) {
+      throw new BadRequestException('Email verification is currently disabled.');
+    }
+
     const redisKey = `email-verify:${email.toLowerCase()}`;
     const storedHash = await this.redis.get(redisKey);
 
@@ -85,23 +102,35 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto): Promise<AuthResponseDto> {
-    // Validate verification code
-    const redisKey = `email-verify:${dto.email.toLowerCase()}`;
-    const storedHash = await this.redis.get(redisKey);
+    if (this.emailVerificationEnabled) {
+      if (!dto.verificationCode) {
+        throw new BadRequestException('Verification code is required.');
+      }
 
-    if (!storedHash) {
-      throw new BadRequestException(
-        'Verification code expired or not found. Please request a new one.',
-      );
+      const redisKey = `email-verify:${dto.email.toLowerCase()}`;
+      const storedHash = await this.redis.get(redisKey);
+
+      if (!storedHash) {
+        throw new BadRequestException(
+          'Verification code expired or not found. Please request a new one.',
+        );
+      }
+
+      const providedHash = crypto.createHash('sha256').update(dto.verificationCode).digest('hex');
+      if (providedHash !== storedHash) {
+        throw new BadRequestException('Invalid verification code.');
+      }
+
+      // Code is valid — remove it so it can't be reused
+      await this.redis.del(redisKey);
+    } else {
+      // Verification disabled: still guard against duplicate registration here,
+      // since sendVerificationCode (which normally rejects existing emails) is bypassed.
+      const existing = await this.usersService.findByEmail(dto.email);
+      if (existing) {
+        throw new BadRequestException('Email already registered');
+      }
     }
-
-    const providedHash = crypto.createHash('sha256').update(dto.verificationCode).digest('hex');
-    if (providedHash !== storedHash) {
-      throw new BadRequestException('Invalid verification code.');
-    }
-
-    // Code is valid — remove it so it can't be reused
-    await this.redis.del(redisKey);
 
     const user = await this.usersService.create(dto);
     return this.generateTokens(user.userId, user.email, user.role);

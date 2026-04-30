@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength, Matches } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, Matches } from 'class-validator';
 
 export class SendVerificationCodeDto {
   @IsEmail({}, { message: 'Please provide a valid email address' })
@@ -30,9 +30,9 @@ export class RegisterDto {
   })
   password!: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: 'Verification code is required' })
-  verificationCode!: string;
+  verificationCode?: string;
 }
 
 export class LoginDto {

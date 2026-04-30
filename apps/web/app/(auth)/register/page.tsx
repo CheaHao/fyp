@@ -52,6 +52,9 @@ const DIETARY_OPTIONS: { value: DietaryTag; label: string }[] = [
 
 const RADIUS_OPTIONS = [5, 10, 20];
 
+const EMAIL_VERIFICATION_ENABLED =
+  (process.env.NEXT_PUBLIC_EMAIL_VERIFICATION_ENABLED ?? 'true').toLowerCase() !== 'false';
+
 export default function RegisterPage() {
   const { register: registerUser } = useAuth();
   const updatePreferences = useUpdatePreferences();
@@ -94,8 +97,16 @@ export default function RegisterPage() {
     setServerError('');
     setIsLoading(true);
     try {
-      await apiClient.post('/auth/send-verification-code', { email: values.email.trim() });
-      setCredentials({ email: values.email.trim(), password: values.password });
+      const trimmedEmail = values.email.trim();
+      setCredentials({ email: trimmedEmail, password: values.password });
+
+      if (!EMAIL_VERIFICATION_ENABLED) {
+        // Verification disabled — jump straight to preferences.
+        setStep(3);
+        return;
+      }
+
+      await apiClient.post('/auth/send-verification-code', { email: trimmedEmail });
       setResendCooldown(30);
       setStep(2);
     } catch (err) {
@@ -247,14 +258,16 @@ export default function RegisterPage() {
                   Add your credentials
                 </p>
               </li>
-              <li className="flex items-start gap-3">
-                <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/12 text-lime-300">
-                  <MailCheck className="size-4" />
-                </span>
-                <p className="pt-0.5 text-[16px] leading-6 text-emerald-50/93">
-                  Verify your email with a 6-digit code
-                </p>
-              </li>
+              {EMAIL_VERIFICATION_ENABLED && (
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/12 text-lime-300">
+                    <MailCheck className="size-4" />
+                  </span>
+                  <p className="pt-0.5 text-[16px] leading-6 text-emerald-50/93">
+                    Verify your email with a 6-digit code
+                  </p>
+                </li>
+              )}
               <li className="flex items-start gap-3">
                 <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/12 text-lime-300">
                   <SlidersHorizontal className="size-4" />
@@ -279,7 +292,7 @@ export default function RegisterPage() {
             </p>
 
             <div className="mt-5 flex items-center gap-2.5">
-              {[1, 2, 3].map((item) => (
+              {(EMAIL_VERIFICATION_ENABLED ? [1, 2, 3] : [1, 3]).map((item) => (
                 <div
                   key={item}
                   className={`h-1.5 flex-1 rounded-full ${item <= step ? 'bg-primary' : 'bg-slate-200'}`}
