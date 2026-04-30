@@ -224,12 +224,6 @@ export default function AuditLogsPage() {
                 <span className="text-muted-foreground">Entity Type</span>
                 <span className="text-muted-foreground">{formatLabel(selectedLog.entityType)}</span>
               </div>
-              {selectedLog.entityId && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Entity ID</span>
-                  <span className="font-mono text-xs">{selectedLog.entityId}</span>
-                </div>
-              )}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">User</span>
                 <span>{selectedLog.userEmail ?? selectedLog.userId ?? '—'}</span>
@@ -247,14 +241,6 @@ export default function AuditLogsPage() {
                   <span className="text-muted-foreground">New Value</span>
                   <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md bg-muted p-2 text-xs">
                     {JSON.stringify(selectedLog.newValue as object, null, 2)}
-                  </pre>
-                </div>
-              ) : null}
-              {selectedLog.metadata != null ? (
-                <div>
-                  <span className="text-muted-foreground">Metadata</span>
-                  <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md bg-muted p-2 text-xs">
-                    {JSON.stringify(selectedLog.metadata as object, null, 2)}
                   </pre>
                 </div>
               ) : null}

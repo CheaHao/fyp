@@ -231,12 +231,6 @@ export default function ApprovalsPage() {
                   })()}
                 </span>
               </div>
-              {selectedRequest.entityId && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Entity ID</span>
-                  <span className="font-mono text-xs">{selectedRequest.entityId}</span>
-                </div>
-              )}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Requested By</span>
                 <span>{selectedRequest.requesterEmail ?? selectedRequest.requestedBy}</span>
