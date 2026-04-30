@@ -110,6 +110,12 @@ export default function RegisterPage() {
       setResendCooldown(30);
       setStep(2);
     } catch (err) {
+      // Backend can disable verification independently of the frontend flag.
+      // If it reports verification disabled, skip step 2 and continue to preferences.
+      if (err instanceof ApiError && /verification is currently disabled/i.test(err.message)) {
+        setStep(3);
+        return;
+      }
       if (err instanceof ApiError) {
         setServerError(err.message);
       } else {
