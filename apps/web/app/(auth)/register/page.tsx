@@ -118,6 +118,10 @@ export default function RegisterPage() {
           suppressNextAutocompleteRef.current = true;
           setAddress(formatted);
           setSuggestionsOpen(false);
+        } else {
+          setGeoError(
+            'Could not look up address for this location. Check that the Geocoding API is enabled and the key allows your domain.',
+          );
         }
       },
       (err) => {
@@ -135,6 +139,11 @@ export default function RegisterPage() {
       suppressNextAutocompleteRef.current = true;
       setAddress(formatted);
       setSuggestionsOpen(false);
+      setGeoError('');
+    } else {
+      setGeoError(
+        'Could not look up address for this location. Check that the Geocoding API is enabled and the key allows your domain.',
+      );
     }
   }
 

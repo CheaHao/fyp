@@ -98,13 +98,24 @@ export async function reverseGeocode(lat: number, lng: number): Promise<string |
     `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${API_KEY}&language=en`,
   );
 
-  if (!response.ok) return null;
+  if (!response.ok) {
+    console.error('[google-places] reverseGeocode HTTP error', response.status);
+    return null;
+  }
 
   const data = (await response.json()) as {
     status: string;
+    error_message?: string;
     results?: Array<{ formatted_address: string }>;
   };
 
-  if (data.status !== 'OK' || !data.results?.length) return null;
+  if (data.status !== 'OK' || !data.results?.length) {
+    console.error(
+      '[google-places] reverseGeocode failed',
+      data.status,
+      data.error_message ?? '(no error message)',
+    );
+    return null;
+  }
   return data.results[0].formatted_address;
 }
