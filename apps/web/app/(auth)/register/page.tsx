@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useForm } from 'react-hook-form';
@@ -9,6 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Check,
   CircleCheckBig,
+  Crosshair,
   Eye,
   EyeOff,
   MailCheck,
@@ -19,9 +21,19 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { useUpdatePreferences } from '@/hooks/use-preferences';
 import type { DietaryTag } from '@/types';
+
+const DynamicLocationPickerMap = dynamic(
+  () =>
+    import('@/components/auth/location-picker-map').then((module) => module.LocationPickerMap),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-64 w-full rounded-xl" />,
+  },
+);
 
 const credentialsSchema = z
   .object({
@@ -70,9 +82,33 @@ export default function RegisterPage() {
   const [selectedRadius, setSelectedRadius] = useState(10);
   const [customRadius, setCustomRadius] = useState('');
   const [locationConsent, setLocationConsent] = useState(false);
+  const [address, setAddress] = useState('');
+  const [pinPosition, setPinPosition] = useState<[number, number] | null>(null);
+  const [geoLocating, setGeoLocating] = useState(false);
+  const [geoError, setGeoError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const codeInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  function detectCurrentLocation() {
+    if (typeof window === 'undefined' || !navigator.geolocation) {
+      setGeoError('Geolocation is not supported by this browser');
+      return;
+    }
+    setGeoError('');
+    setGeoLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setPinPosition([pos.coords.latitude, pos.coords.longitude]);
+        setGeoLocating(false);
+      },
+      (err) => {
+        setGeoError(err.message || 'Failed to get current location');
+        setGeoLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  }
 
   const {
     register,
@@ -573,6 +609,52 @@ export default function RegisterPage() {
                           </span>
                         </span>
                       </button>
+
+                      {locationConsent && (
+                        <div className="mt-4 space-y-3">
+                          <div className="space-y-2">
+                            <Label htmlFor="address" className="text-sm">
+                              Address
+                            </Label>
+                            <Input
+                              id="address"
+                              value={address}
+                              onChange={(event) => setAddress(event.target.value)}
+                              placeholder="Street, neighbourhood, city"
+                              className="h-10"
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs text-slate-500">
+                              Click on the map to drop a pin, or drag the pin to adjust.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={detectCurrentLocation}
+                              disabled={geoLocating}
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 disabled:opacity-50"
+                            >
+                              <Crosshair className="size-3.5" />
+                              {geoLocating ? 'Locating...' : 'Use current location'}
+                            </button>
+                          </div>
+
+                          <DynamicLocationPickerMap
+                            position={pinPosition}
+                            onPositionChange={setPinPosition}
+                          />
+
+                          {pinPosition ? (
+                            <p className="text-xs text-slate-500">
+                              Pin: {pinPosition[0].toFixed(5)}, {pinPosition[1].toFixed(5)}
+                            </p>
+                          ) : null}
+                          {geoError ? (
+                            <p className="text-xs text-destructive">{geoError}</p>
+                          ) : null}
+                        </div>
+                      )}
                     </section>
                   </div>
 
