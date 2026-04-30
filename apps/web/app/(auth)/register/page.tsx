@@ -23,6 +23,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, apiClient } from '@/lib/api-client';
+import {
+  fetchAutocomplete,
+  fetchPlaceDetails,
+  isGooglePlacesEnabled,
+  reverseGeocode,
+  type PlaceSuggestion,
+} from '@/lib/google-places';
 import { useUpdatePreferences } from '@/hooks/use-preferences';
 import type { DietaryTag } from '@/types';
 
@@ -86,6 +93,9 @@ export default function RegisterPage() {
   const [pinPosition, setPinPosition] = useState<[number, number] | null>(null);
   const [geoLocating, setGeoLocating] = useState(false);
   const [geoError, setGeoError] = useState('');
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const suppressNextAutocompleteRef = useRef(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const codeInputRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -98,9 +108,17 @@ export default function RegisterPage() {
     setGeoError('');
     setGeoLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setPinPosition([pos.coords.latitude, pos.coords.longitude]);
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setPinPosition([lat, lng]);
         setGeoLocating(false);
+        const formatted = await reverseGeocode(lat, lng);
+        if (formatted) {
+          suppressNextAutocompleteRef.current = true;
+          setAddress(formatted);
+          setSuggestionsOpen(false);
+        }
       },
       (err) => {
         setGeoError(err.message || 'Failed to get current location');
@@ -109,6 +127,63 @@ export default function RegisterPage() {
       { enableHighAccuracy: true, timeout: 10_000 },
     );
   }
+
+  async function handlePinChange(next: [number, number]) {
+    setPinPosition(next);
+    const formatted = await reverseGeocode(next[0], next[1]);
+    if (formatted) {
+      suppressNextAutocompleteRef.current = true;
+      setAddress(formatted);
+      setSuggestionsOpen(false);
+    }
+  }
+
+  async function handleSuggestionSelect(suggestion: PlaceSuggestion) {
+    suppressNextAutocompleteRef.current = true;
+    const composed = suggestion.secondaryText
+      ? `${suggestion.mainText}, ${suggestion.secondaryText}`
+      : suggestion.mainText;
+    setAddress(composed);
+    setSuggestionsOpen(false);
+    setSuggestions([]);
+    const place = await fetchPlaceDetails(suggestion.placeId);
+    if (place) {
+      setPinPosition([place.lat, place.lng]);
+      // Prefer the API's formatted address if available — usually richer.
+      if (place.formattedAddress) {
+        setAddress(place.formattedAddress);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (!isGooglePlacesEnabled()) return;
+    if (suppressNextAutocompleteRef.current) {
+      suppressNextAutocompleteRef.current = false;
+      return;
+    }
+    if (address.trim().length < 2) {
+      setSuggestions([]);
+      setSuggestionsOpen(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const results = await fetchAutocomplete(address, controller.signal);
+        setSuggestions(results);
+        setSuggestionsOpen(results.length > 0);
+      } catch {
+        // ignore — likely aborted
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [address]);
 
   const {
     register,
@@ -616,13 +691,49 @@ export default function RegisterPage() {
                             <Label htmlFor="address" className="text-sm">
                               Address
                             </Label>
-                            <Input
-                              id="address"
-                              value={address}
-                              onChange={(event) => setAddress(event.target.value)}
-                              placeholder="Street, neighbourhood, city"
-                              className="h-10"
-                            />
+                            <div className="relative">
+                              <Input
+                                id="address"
+                                value={address}
+                                onChange={(event) => setAddress(event.target.value)}
+                                onFocus={() => {
+                                  if (suggestions.length > 0) setSuggestionsOpen(true);
+                                }}
+                                onBlur={() => {
+                                  // Delay so click on a suggestion fires before dropdown closes.
+                                  window.setTimeout(() => setSuggestionsOpen(false), 150);
+                                }}
+                                placeholder="Street, neighbourhood, city"
+                                autoComplete="off"
+                                className="h-10"
+                              />
+                              {suggestionsOpen && suggestions.length > 0 && (
+                                <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+                                  {suggestions.map((s) => (
+                                    <li key={s.placeId}>
+                                      <button
+                                        type="button"
+                                        onMouseDown={(event) => event.preventDefault()}
+                                        onClick={() => handleSuggestionSelect(s)}
+                                        className="flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors hover:bg-slate-50"
+                                      >
+                                        <MapPin className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                                        <span className="flex-1">
+                                          <span className="block text-sm font-medium text-slate-900">
+                                            {s.mainText}
+                                          </span>
+                                          {s.secondaryText && (
+                                            <span className="block text-xs text-slate-500">
+                                              {s.secondaryText}
+                                            </span>
+                                          )}
+                                        </span>
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
                           </div>
 
                           <div className="flex items-center justify-between gap-2">
@@ -642,7 +753,7 @@ export default function RegisterPage() {
 
                           <DynamicLocationPickerMap
                             position={pinPosition}
-                            onPositionChange={setPinPosition}
+                            onPositionChange={handlePinChange}
                           />
 
                           {pinPosition ? (

@@ -14,12 +14,21 @@ import { Link } from 'expo-router';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import MapView, { Marker, type MapPressEvent, type MarkerDragEvent } from 'react-native-maps';
+import * as Location from 'expo-location';
 import { useAuth } from '@/contexts/auth-context';
 import { useTheme, typography, spacing, colors } from '@/lib/theme';
 import { Button, Input, Card } from '@/components/ui';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { useUpdatePreferences } from '@/hooks/use-preferences';
-import { MapPin } from 'lucide-react-native';
+import {
+  fetchAutocomplete,
+  fetchPlaceDetails,
+  isGooglePlacesEnabled,
+  reverseGeocode,
+  type PlaceSuggestion,
+} from '@/lib/google-places';
+import { Crosshair, MapPin } from 'lucide-react-native';
 import type { DietaryTag } from '@/types';
 
 // ─── Step 1: Email & Password ───────────────────────────────────────────────
@@ -75,6 +84,16 @@ export default function RegisterScreen() {
   const [customRadius, setCustomRadius] = useState('');
   const [locationConsent, setLocationConsent] = useState(false);
 
+  // Address + map state
+  const [address, setAddress] = useState('');
+  const [pinPosition, setPinPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoLocating, setGeoLocating] = useState(false);
+  const [geoError, setGeoError] = useState('');
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const suppressNextAutocompleteRef = useRef(false);
+  const mapRef = useRef<MapView | null>(null);
+
   // Resend cooldown
   const [resendCooldown, setResendCooldown] = useState(0);
 
@@ -85,6 +104,92 @@ export default function RegisterScreen() {
     }, 1000);
     return () => clearInterval(timer);
   }, [resendCooldown]);
+
+  // Debounced address autocomplete
+  useEffect(() => {
+    if (!isGooglePlacesEnabled()) return;
+    if (suppressNextAutocompleteRef.current) {
+      suppressNextAutocompleteRef.current = false;
+      return;
+    }
+    if (address.trim().length < 2) {
+      setSuggestions([]);
+      setSuggestionsOpen(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const results = await fetchAutocomplete(address);
+        setSuggestions(results);
+        setSuggestionsOpen(results.length > 0);
+      } catch {
+        // ignore
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [address]);
+
+  const recenterMap = useCallback((lat: number, lng: number) => {
+    mapRef.current?.animateToRegion(
+      { latitude: lat, longitude: lng, latitudeDelta: 0.01, longitudeDelta: 0.01 },
+      400,
+    );
+  }, []);
+
+  const detectCurrentLocation = async () => {
+    setGeoError('');
+    setGeoLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setGeoError('Location permission denied');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      setPinPosition({ lat, lng });
+      recenterMap(lat, lng);
+      const formatted = await reverseGeocode(lat, lng);
+      if (formatted) {
+        suppressNextAutocompleteRef.current = true;
+        setAddress(formatted);
+        setSuggestionsOpen(false);
+      }
+    } catch (err: any) {
+      setGeoError(err?.message ?? 'Failed to get current location');
+    } finally {
+      setGeoLocating(false);
+    }
+  };
+
+  const handlePinChange = async (lat: number, lng: number) => {
+    setPinPosition({ lat, lng });
+    const formatted = await reverseGeocode(lat, lng);
+    if (formatted) {
+      suppressNextAutocompleteRef.current = true;
+      setAddress(formatted);
+      setSuggestionsOpen(false);
+    }
+  };
+
+  const handleSuggestionSelect = async (suggestion: PlaceSuggestion) => {
+    suppressNextAutocompleteRef.current = true;
+    const composed = suggestion.secondaryText
+      ? `${suggestion.mainText}, ${suggestion.secondaryText}`
+      : suggestion.mainText;
+    setAddress(composed);
+    setSuggestionsOpen(false);
+    setSuggestions([]);
+    const place = await fetchPlaceDetails(suggestion.placeId);
+    if (place) {
+      setPinPosition({ lat: place.lat, lng: place.lng });
+      recenterMap(place.lat, place.lng);
+      if (place.formattedAddress) setAddress(place.formattedAddress);
+    }
+  };
 
   const {
     control,
@@ -594,6 +699,190 @@ export default function RegisterScreen() {
                 </View>
               </Card>
             </TouchableOpacity>
+
+            {locationConsent && (
+              <View style={{ marginTop: spacing.md }}>
+                <Text
+                  style={[
+                    typography.caption,
+                    { color: theme.colors.textSecondary, marginBottom: spacing.xs },
+                  ]}
+                >
+                  Address
+                </Text>
+                <View style={{ position: 'relative', zIndex: 10 }}>
+                  <RNTextInput
+                    value={address}
+                    onChangeText={setAddress}
+                    onFocus={() => {
+                      if (suggestions.length > 0) setSuggestionsOpen(true);
+                    }}
+                    placeholder="Street, neighbourhood, city"
+                    placeholderTextColor={theme.colors.textSecondary}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                      borderRadius: 8,
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: spacing.sm,
+                      color: theme.colors.text,
+                      backgroundColor: theme.colors.card,
+                    }}
+                  />
+                  {suggestionsOpen && suggestions.length > 0 && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 48,
+                        left: 0,
+                        right: 0,
+                        backgroundColor: theme.colors.card,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                        borderRadius: 8,
+                        zIndex: 20,
+                        elevation: 4,
+                      }}
+                    >
+                      {suggestions.map((s) => (
+                        <TouchableOpacity
+                          key={s.placeId}
+                          onPress={() => handleSuggestionSelect(s)}
+                          activeOpacity={0.7}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'flex-start',
+                            paddingHorizontal: spacing.md,
+                            paddingVertical: spacing.sm,
+                            gap: spacing.sm,
+                            borderBottomWidth: 1,
+                            borderBottomColor: theme.colors.border,
+                          }}
+                        >
+                          <MapPin size={16} color={theme.colors.textSecondary} />
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[typography.bodyMedium, { color: theme.colors.text }]}
+                              numberOfLines={1}
+                            >
+                              {s.mainText}
+                            </Text>
+                            {s.secondaryText ? (
+                              <Text
+                                style={[
+                                  typography.caption,
+                                  { color: theme.colors.textSecondary },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {s.secondaryText}
+                              </Text>
+                            ) : null}
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginTop: spacing.sm,
+                    gap: spacing.sm,
+                  }}
+                >
+                  <Text
+                    style={[
+                      typography.caption,
+                      { color: theme.colors.textSecondary, flex: 1 },
+                    ]}
+                  >
+                    Tap on the map to drop a pin, or drag the pin to adjust.
+                  </Text>
+                  <TouchableOpacity
+                    onPress={detectCurrentLocation}
+                    disabled={geoLocating}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: spacing.sm,
+                      paddingVertical: spacing.xs,
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                      opacity: geoLocating ? 0.5 : 1,
+                    }}
+                  >
+                    <Crosshair size={14} color={theme.colors.text} />
+                    <Text style={[typography.caption, { color: theme.colors.text }]}>
+                      {geoLocating ? 'Locating...' : 'Use current location'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View
+                  style={{
+                    height: 220,
+                    marginTop: spacing.sm,
+                    borderRadius: 8,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  }}
+                >
+                  <MapView
+                    ref={mapRef}
+                    style={{ flex: 1 }}
+                    initialRegion={{
+                      latitude: pinPosition?.lat ?? 3.139,
+                      longitude: pinPosition?.lng ?? 101.6869,
+                      latitudeDelta: pinPosition ? 0.01 : 0.5,
+                      longitudeDelta: pinPosition ? 0.01 : 0.5,
+                    }}
+                    onPress={(event: MapPressEvent) => {
+                      const { latitude, longitude } = event.nativeEvent.coordinate;
+                      handlePinChange(latitude, longitude);
+                    }}
+                  >
+                    {pinPosition ? (
+                      <Marker
+                        draggable
+                        coordinate={{ latitude: pinPosition.lat, longitude: pinPosition.lng }}
+                        onDragEnd={(event: MarkerDragEvent) => {
+                          const { latitude, longitude } = event.nativeEvent.coordinate;
+                          handlePinChange(latitude, longitude);
+                        }}
+                      />
+                    ) : null}
+                  </MapView>
+                </View>
+
+                {pinPosition ? (
+                  <Text
+                    style={[
+                      typography.caption,
+                      { color: theme.colors.textSecondary, marginTop: spacing.xs },
+                    ]}
+                  >
+                    Pin: {pinPosition.lat.toFixed(5)}, {pinPosition.lng.toFixed(5)}
+                  </Text>
+                ) : null}
+                {geoError ? (
+                  <Text
+                    style={[
+                      typography.caption,
+                      { color: theme.colors.destructive, marginTop: spacing.xs },
+                    ]}
+                  >
+                    {geoError}
+                  </Text>
+                ) : null}
+              </View>
+            )}
 
             {serverError ? (
               <Text

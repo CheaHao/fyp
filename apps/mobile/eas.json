@@ -14,14 +14,16 @@
       "extends": "base",
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://valuetrack-staging.duckdns.org/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://valuetrack-staging.duckdns.org/api/v1",
+        "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyAA2mZNORTIA_vGNfJTDB_RWMyJYWXakTA"
       }
     },
     "production": {
       "extends": "base",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://valuetrack.duckdns.org/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://valuetrack.duckdns.org/api/v1",
+        "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyAA2mZNORTIA_vGNfJTDB_RWMyJYWXakTA"
       }
     }
   },
