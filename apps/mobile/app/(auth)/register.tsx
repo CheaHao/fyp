@@ -17,6 +17,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import MapView, { Marker, type MapPressEvent, type MarkerDragEvent } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useAuth } from '@/contexts/auth-context';
+import { EMAIL_VERIFICATION_ENABLED } from '@/lib/constants';
 import { useTheme, typography, spacing, colors } from '@/lib/theme';
 import { Button, Input, Card } from '@/components/ui';
 import { apiClient, ApiError } from '@/lib/api-client';
@@ -205,11 +206,24 @@ export default function RegisterScreen() {
     setServerError('');
     setLoading(true);
     try {
-      await apiClient.post('/auth/send-verification-code', { email: values.email.trim() });
-      setCredentials({ email: values.email.trim(), password: values.password });
+      const trimmedEmail = values.email.trim();
+      setCredentials({ email: trimmedEmail, password: values.password });
+
+      if (!EMAIL_VERIFICATION_ENABLED) {
+        // Frontend bypass enabled — skip verification step and proceed to preferences
+        setStep(3);
+        return;
+      }
+
+      await apiClient.post('/auth/send-verification-code', { email: trimmedEmail });
       setResendCooldown(30);
       setStep(2);
     } catch (err: any) {
+      // If backend reports verification disabled, continue to preferences.
+      if (err instanceof ApiError && /verification is currently disabled/i.test(err.message)) {
+        setStep(3);
+        return;
+      }
       if (err instanceof ApiError) {
         setServerError(err.message);
       } else {
@@ -769,10 +783,7 @@ export default function RegisterScreen() {
                             </Text>
                             {s.secondaryText ? (
                               <Text
-                                style={[
-                                  typography.caption,
-                                  { color: theme.colors.textSecondary },
-                                ]}
+                                style={[typography.caption, { color: theme.colors.textSecondary }]}
                                 numberOfLines={1}
                               >
                                 {s.secondaryText}
@@ -795,10 +806,7 @@ export default function RegisterScreen() {
                   }}
                 >
                   <Text
-                    style={[
-                      typography.caption,
-                      { color: theme.colors.textSecondary, flex: 1 },
-                    ]}
+                    style={[typography.caption, { color: theme.colors.textSecondary, flex: 1 }]}
                   >
                     Tap on the map to drop a pin, or drag the pin to adjust.
                   </Text>

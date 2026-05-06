@@ -28,6 +28,15 @@ export const API_BASE_URL = getApiBaseUrl();
 
 export const DEFAULT_PAGE_SIZE = 20;
 
+export const EMAIL_VERIFICATION_ENABLED =
+  (
+    Constants.expoConfig?.extra?.emailVerificationEnabled ??
+    process.env.EXPO_PUBLIC_EMAIL_VERIFICATION_ENABLED ??
+    'true'
+  )
+    .toString()
+    .toLowerCase() !== 'false';
+
 export const STALE_TIME_LIST = 30_000; // 30 seconds
 export const STALE_TIME_DETAIL = 60_000; // 60 seconds
 
