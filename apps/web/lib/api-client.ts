@@ -12,25 +12,31 @@ let refreshPromise: Promise<void> | null = null;
 export function setTokens(access: string, refresh: string) {
   accessToken = access;
   refreshToken = refresh;
-  if (typeof window !== 'undefined') {
+  try {
     localStorage.setItem('accessToken', access);
     localStorage.setItem('refreshToken', refresh);
+  } catch {
+    // localStorage is not available in SSR environments
   }
 }
 
 export function clearTokens() {
   accessToken = null;
   refreshToken = null;
-  if (typeof window !== 'undefined') {
+  try {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
+  } catch {
+    // localStorage is not available in SSR environments
   }
 }
 
 export function loadTokens() {
-  if (typeof window !== 'undefined') {
+  try {
     accessToken = localStorage.getItem('accessToken');
     refreshToken = localStorage.getItem('refreshToken');
+  } catch {
+    // localStorage is not available in SSR environments
   }
 }
 
