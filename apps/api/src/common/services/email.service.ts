@@ -1,33 +1,27 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as nodemailer from 'nodemailer';
-import type { Transporter } from 'nodemailer';
+import { BrevoClient } from '@getbrevo/brevo';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private readonly transporter: Transporter | null;
+  private readonly client: BrevoClient | null;
   private readonly fromAddress: string;
   private readonly devMode: boolean;
 
   constructor(private readonly configService: ConfigService) {
-    const smtpUser = this.configService.get<string>('SMTP_USER', '');
-    const smtpPass = this.configService.get<string>('SMTP_PASS', '');
-    this.fromAddress = this.configService.get<string>('EMAIL_FROM', smtpUser);
-    this.devMode = !smtpUser || !smtpPass;
+    const apiKey = this.configService.get<string>('BREVO_API_KEY', '');
+    const fromEmail = this.configService.get<string>('EMAIL_FROM', '');
+    this.fromAddress = fromEmail;
+    this.devMode = !apiKey || !fromEmail;
 
     if (this.devMode) {
-      this.transporter = null;
+      this.client = null;
       this.logger.warn(
-        'SMTP_USER/SMTP_PASS not configured - emails will be logged to console only',
+        'BREVO_API_KEY/EMAIL_FROM not configured - emails will be logged to console only',
       );
     } else {
-      this.transporter = nodemailer.createTransport({
-        host: this.configService.get<string>('SMTP_HOST', 'smtp-relay.brevo.com'),
-        port: this.configService.get<number>('SMTP_PORT', 587),
-        secure: false,
-        auth: { user: smtpUser, pass: smtpPass },
-      });
+      this.client = new BrevoClient({ apiKey });
     }
   }
 
@@ -44,16 +38,16 @@ export class EmailService {
     }
 
     try {
-      await this.transporter!.sendMail({
-        from: this.fromAddress,
-        to: recipients.join(', '),
+      await this.client!.transactionalEmails.sendTransacEmail({
+        sender: { email: this.fromAddress },
+        to: recipients.map((email) => ({ email })),
         subject,
-        html: htmlContent,
+        htmlContent,
       });
 
-      this.logger.log(`Email sent via SMTP to ${recipients.join(', ')}`);
+      this.logger.log(`Email sent via Brevo API to ${recipients.join(', ')}`);
     } catch (err) {
-      this.logger.error('Failed to send email via SMTP', err);
+      this.logger.error('Failed to send email via Brevo API', err);
       throw new Error('Failed to send email via SMTP');
     }
   }
