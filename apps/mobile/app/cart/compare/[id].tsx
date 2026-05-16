@@ -693,17 +693,30 @@ export default function CartCompareScreen() {
             }}
           >
             <Info size={16} color="#f59e0b" style={{ marginTop: 1, flexShrink: 0 }} />
-            <Text
-              style={{
-                flex: 1,
-                fontSize: 11,
-                lineHeight: 16,
-                color: '#92400e',
-              }}
-            >
-              <Text style={{ fontWeight: '600' }}>Disclaimer:</Text> Prices are sourced from online
-              data and may differ from in-store prices or be delayed. Please verify at the store.
-            </Text>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text
+                style={{
+                  fontSize: 11,
+                  lineHeight: 16,
+                  color: '#92400e',
+                }}
+              >
+                <Text style={{ fontWeight: '600' }}>Disclaimer:</Text> Prices are sourced from
+                online data and may differ from in-store prices or be delayed. Please verify at the
+                store.
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11,
+                  lineHeight: 16,
+                  color: '#92400e',
+                }}
+              >
+                <Text style={{ fontWeight: '600' }}>Note:</Text> We only compare against
+                supermarkets listed in our system. This is for reference only — you can always shop
+                at other supermarkets not listed here.
+              </Text>
+            </View>
           </View>
         </ScrollView>
 

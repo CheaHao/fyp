@@ -754,10 +754,17 @@ export default function CartComparisonPage() {
 
         <div className="mx-auto mt-6 flex max-w-2xl items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
           <Info className="mt-0.5 size-4 shrink-0 text-amber-500" />
-          <p className="text-xs leading-relaxed text-amber-700">
-            <span className="font-semibold">Disclaimer:</span> Prices are sourced from online data
-            and may differ from in-store prices or be delayed. Please verify at the store.
-          </p>
+          <div className="space-y-1.5 text-xs leading-relaxed text-amber-700">
+            <p>
+              <span className="font-semibold">Disclaimer:</span> Prices are sourced from online data
+              and may differ from in-store prices or be delayed. Please verify at the store.
+            </p>
+            <p>
+              <span className="font-semibold">Note:</span> We only compare against supermarkets
+              listed in our system. This is for reference only — you can always shop at other
+              supermarkets not listed here.
+            </p>
+          </div>
         </div>
       </div>
 
