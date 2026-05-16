@@ -349,11 +349,6 @@ export function SaraFilterBar({
             <Text className="text-[13px] font-semibold text-gray-900 dark:text-gray-50">
               {requiredCount}/3 filters set
             </Text>
-            {requiredCount > 0 ? (
-              <Pressable onPress={handleReset}>
-                <Text className="text-[12px] font-semibold text-red-500">Reset</Text>
-              </Pressable>
-            ) : null}
           </View>
 
           <View className="mt-3 flex-row">
@@ -442,28 +437,44 @@ export function SaraFilterBar({
           onPress={() => setShowCategorySheet(true)}
         />
 
-        <TouchableOpacity
-          onPress={handleSubmit}
-          disabled={!allFilled || isPending}
-          activeOpacity={0.85}
-        >
-          <View
-            className={`mt-2 items-center rounded-2xl px-4 py-4 ${
-              allFilled && !isPending ? 'bg-primary-500' : 'bg-gray-200 dark:bg-slate-700'
-            }`}
+        <View className="mt-2 gap-2">
+          <TouchableOpacity
+            onPress={handleSubmit}
+            disabled={!allFilled || isPending}
+            activeOpacity={0.85}
           >
-            <View className="flex-row items-center gap-2">
-              <Sparkles size={16} color={allFilled && !isPending ? '#FFFFFF' : '#9CA3AF'} />
-              <Text
-                className={`text-[15px] font-semibold ${
-                  allFilled && !isPending ? 'text-white' : 'text-gray-400 dark:text-gray-500'
-                }`}
-              >
-                {isPending ? 'Finding the best basket...' : 'Get Recommendations'}
-              </Text>
+            <View
+              className={`items-center rounded-2xl px-4 py-4 ${
+                allFilled && !isPending ? 'bg-primary-500' : 'bg-gray-200 dark:bg-slate-700'
+              }`}
+            >
+              <View className="flex-row items-center gap-2">
+                <Sparkles size={16} color={allFilled && !isPending ? '#FFFFFF' : '#9CA3AF'} />
+                <Text
+                  className={`text-[15px] font-semibold ${
+                    allFilled && !isPending ? 'text-white' : 'text-gray-400 dark:text-gray-500'
+                  }`}
+                >
+                  {isPending ? 'Finding the best basket…' : 'Get recommendations'}
+                </Text>
+              </View>
             </View>
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
+
+          {!allFilled && !isPending ? (
+            <Text className="text-center text-[12px] text-gray-400 dark:text-gray-500">
+              Fill in budget, supermarket &amp; priority to continue
+            </Text>
+          ) : null}
+
+          {requiredCount > 0 && !isPending ? (
+            <TouchableOpacity onPress={handleReset} activeOpacity={0.7}>
+              <View className="items-center py-1">
+                <Text className="text-[13px] font-medium text-red-500">Clear all filters</Text>
+              </View>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
 
       <PickerSheet
