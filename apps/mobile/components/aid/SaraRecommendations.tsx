@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Text, View } from 'react-native';
 import { ShoppingBag, ShoppingCart, Tag } from 'lucide-react-native';
-import { useAidEligibleSupermarkets, useSaraRecommendations } from '@/hooks/use-aid';
-import { useCategories } from '@/hooks/use-categories';
+import {
+  useAidEligibleCategories,
+  useAidEligibleSupermarkets,
+  useSaraRecommendations,
+} from '@/hooks/use-aid';
 import { useEnsureCart, useAddCartItem } from '@/hooks/use-carts';
 import { useSupermarkets } from '@/hooks/use-retailers';
 import { usePreferences } from '@/hooks/use-preferences';
@@ -12,6 +15,13 @@ import { SaraFilterBar } from './SaraFilterBar';
 import { SaraProductCard } from './SaraProductCard';
 import { formatPrice } from '@/lib/utils';
 import type { SaraBasketFilters, SaraBasketProduct, SaraBasketResponse, DietaryTag } from '@/types';
+
+const EXCLUDED_CATEGORY_KEYWORDS = ['alcohol', 'beer', 'wine', 'liquor', 'spirit', 'arak'];
+
+function isExcludedCategory(name: string): boolean {
+  const lower = name.toLowerCase();
+  return EXCLUDED_CATEGORY_KEYWORDS.some((kw) => lower.includes(kw));
+}
 
 interface SaraRecommendationsProps {
   programId: string;
@@ -26,7 +36,7 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
   const { data, mutate, isPending, isError, error, reset } = useSaraRecommendations(programId);
   const { data: eligibleData } = useAidEligibleSupermarkets(programId);
   const { data: supermarketsData } = useSupermarkets();
-  const { data: categoriesData } = useCategories();
+  const { data: eligibleCategoriesData } = useAidEligibleCategories(programId);
   const ensureCart = useEnsureCart();
   const addCartItem = useAddCartItem();
   const [addingToCart, setAddingToCart] = useState(false);
@@ -43,6 +53,11 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
 
   const result = data as SaraBasketResponse | undefined;
   const products = result?.products ?? [];
+
+  const categories = useMemo(
+    () => (eligibleCategoriesData ?? []).filter((c) => !isExcludedCategory(c.categoryName)),
+    [eligibleCategoriesData],
+  );
 
   const supermarkets = useMemo(() => {
     if (result?.supermarkets?.length) return result.supermarkets;
@@ -139,7 +154,7 @@ export function SaraRecommendations({ programId }: SaraRecommendationsProps) {
         <SaraFilterBar
           filters={filters}
           supermarkets={supermarkets}
-          categories={categoriesData?.data ?? []}
+          categories={categories}
           onFiltersChange={handleFiltersChange}
           onSubmit={handleSubmit}
           isPending={isPending}

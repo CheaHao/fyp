@@ -22,6 +22,15 @@ export class PreferencesService {
     if (dto.dietaryPreferences !== undefined) {
       updateData.dietaryPreferences = dto.dietaryPreferences;
     }
+    if (dto.address !== undefined) {
+      updateData.address = dto.address;
+    }
+    if (dto.lat !== undefined) {
+      updateData.lat = dto.lat;
+    }
+    if (dto.lng !== undefined) {
+      updateData.lng = dto.lng;
+    }
 
     return this.preferencesRepository.upsert(userId, updateData);
   }

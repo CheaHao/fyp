@@ -321,9 +321,13 @@ export default function RegisterScreen() {
       const code = codeDigits.join('');
       await registerUser(credentials.email, credentials.password, code);
       // Save preferences after account creation
+      const trimmedAddress = address.trim();
       await updatePreferences.mutateAsync({
         dietaryPreferences: selectedDietary,
         searchRadiusKm: selectedRadius,
+        address: trimmedAddress.length > 0 ? trimmedAddress : null,
+        lat: pinPosition ? pinPosition.lat : null,
+        lng: pinPosition ? pinPosition.lng : null,
       });
     } catch (err: any) {
       if (err instanceof ApiError) {

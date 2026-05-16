@@ -330,9 +330,13 @@ export default function RegisterPage() {
     try {
       const code = codeDigits.join('');
       await registerUser(credentials.email, credentials.password, code);
+      const trimmedAddress = address.trim();
       await updatePreferences.mutateAsync({
         dietaryPreferences: selectedDietary,
         searchRadiusKm: selectedRadius,
+        address: trimmedAddress.length > 0 ? trimmedAddress : null,
+        lat: pinPosition ? pinPosition[0] : null,
+        lng: pinPosition ? pinPosition[1] : null,
       });
       router.push('/home');
     } catch (err) {

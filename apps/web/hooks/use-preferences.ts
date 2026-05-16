@@ -5,6 +5,9 @@ import type { UserPreference } from '@/types';
 export interface UpdatePreferencesInput {
   searchRadiusKm?: number;
   dietaryPreferences?: string[];
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 const keys = {

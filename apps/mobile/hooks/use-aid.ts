@@ -19,9 +19,17 @@ const keys = {
   products: (programId: string, params: PaginatedParams) =>
     [...keys.all, 'products', programId, params] as const,
   supermarkets: (programId: string) => [...keys.all, 'supermarkets', programId] as const,
+  eligibleCategories: (programId: string) =>
+    [...keys.all, 'eligible-categories', programId] as const,
   recommendations: (programId: string) =>
     [...keys.all, 'recommendations', programId] as const,
 };
+
+export interface EligibleCategory {
+  categoryId: string;
+  categoryName: string;
+  productCount: number;
+}
 
 export function useAidPrograms(params: PaginatedParams = {}) {
   const { page = 1, limit = DEFAULT_PAGE_SIZE } = params;
@@ -61,6 +69,16 @@ export function useAidEligibleSupermarkets(programId: string) {
     queryFn: () =>
       apiClient.get<AidSupermarketEligibility[]>(`/aid/programs/${programId}/supermarkets`),
     staleTime: STALE_TIME_DETAIL,
+    enabled: !!programId,
+  });
+}
+
+export function useAidEligibleCategories(programId: string) {
+  return useQuery({
+    queryKey: keys.eligibleCategories(programId),
+    queryFn: () =>
+      apiClient.get<EligibleCategory[]>(`/aid/programs/${programId}/eligible-categories`),
+    staleTime: STALE_TIME_LIST,
     enabled: !!programId,
   });
 }

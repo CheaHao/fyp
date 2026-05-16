@@ -22,7 +22,9 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme';
 import { formatPrice } from '@/lib/utils';
-import type { DietaryTag, RecommendationPriority, SaraBasketFilters, Category } from '@/types';
+import type { DietaryTag, RecommendationPriority, SaraBasketFilters } from '@/types';
+
+type CategoryOption = { categoryId: string; categoryName: string };
 
 const BUDGET_PRESETS = [20, 50, 100, 150, 200] as const;
 
@@ -43,7 +45,7 @@ const PRIORITY_OPTIONS: { value: RecommendationPriority; label: string; desc: st
 interface SaraFilterBarProps {
   filters: Partial<SaraBasketFilters>;
   supermarkets: { supermarketId: string; name: string }[];
-  categories: Category[];
+  categories: CategoryOption[];
   onFiltersChange: (filters: Partial<SaraBasketFilters>) => void;
   onSubmit: (filters: SaraBasketFilters) => void;
   isPending: boolean;

@@ -385,6 +385,9 @@ export interface UserPreference {
   userId: string;
   searchRadiusKm: string;
   dietaryPreferences: string[] | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
   createdAt: string;
   updatedAt: string;
 }
