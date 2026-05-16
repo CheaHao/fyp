@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -9,7 +10,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiClient, ApiError } from '@/lib/api-client';
 
 const resetPasswordSchema = z
@@ -74,80 +74,108 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
-        <Card className="w-full max-w-100">
-          <CardHeader className="space-y-1 text-center">
-            <CardTitle className="text-2xl font-bold tracking-tight">Invalid Link</CardTitle>
-            <CardDescription>This password reset link is invalid or has expired.</CardDescription>
-          </CardHeader>
-          <CardContent className="text-center">
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f5f8f6] px-4 py-5 sm:px-6 sm:py-6">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(11,90,93,0.14),transparent_44%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgba(132,204,22,0.12),transparent_42%)]" />
+
+        <div className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-emerald-100 bg-white p-8 shadow-[0_28px_60px_rgba(5,33,35,0.18)] sm:p-10">
+          <div className="mb-8 flex flex-col items-center">
+            <Image
+              src="/valuetrack.jpg"
+              alt="ValueTrack logo"
+              width={220}
+              height={66}
+              className="h-auto w-[200px]"
+              priority
+            />
+          </div>
+          <div className="space-y-5 text-center">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">Invalid Link</h2>
+              <p className="mt-2 text-[15px] text-slate-500">
+                This password reset link is invalid or has expired.
+              </p>
+            </div>
             <Link href="/forgot-password">
-              <Button variant="outline">Request a New Link</Button>
+              <Button variant="outline" className="h-11 w-full">
+                Request a New Link
+              </Button>
             </Link>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
-      <Card className="w-full max-w-100">
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-bold tracking-tight">Reset Password</CardTitle>
-          <CardDescription>
-            {isSuccess ? 'Your password has been reset' : 'Enter your new password'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isSuccess ? (
-            <div className="space-y-4 text-center">
-              <p className="text-sm text-muted-foreground">
-                Your password has been reset successfully. Redirecting to sign in...
-              </p>
-              <Link href="/login">
-                <Button variant="outline" className="w-full">
-                  Go to Sign In
-                </Button>
-              </Link>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="newPassword">New Password</Label>
-                <Input
-                  id="newPassword"
-                  type="password"
-                  {...register('newPassword')}
-                  autoComplete="new-password"
-                />
-                {errors.newPassword && (
-                  <p className="text-sm text-destructive">{errors.newPassword.message}</p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  At least 8 characters, one lowercase letter, one uppercase letter, and one number
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  {...register('confirmPassword')}
-                  autoComplete="new-password"
-                />
-                {errors.confirmPassword && (
-                  <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
-                )}
-              </div>
-              {serverError && <p className="text-sm text-destructive">{serverError}</p>}
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? 'Resetting...' : 'Reset Password'}
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f5f8f6] px-4 py-5 sm:px-6 sm:py-6">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(11,90,93,0.14),transparent_44%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgba(132,204,22,0.12),transparent_42%)]" />
+
+      <div className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-emerald-100 bg-white p-8 shadow-[0_28px_60px_rgba(5,33,35,0.18)] sm:p-10">
+        <div className="mb-8 flex flex-col items-center">
+          <Image
+            src="/valuetrack.jpg"
+            alt="ValueTrack logo"
+            width={220}
+            height={66}
+            className="h-auto w-[200px]"
+            priority
+          />
+          <p className="mt-3 text-[15px] text-slate-500">
+            {isSuccess ? 'Your password has been reset' : 'Enter your new password below'}
+          </p>
+        </div>
+
+        {isSuccess ? (
+          <div className="space-y-5 text-center">
+            <p className="text-sm text-slate-500">
+              Your password has been reset successfully. Redirecting to sign in...
+            </p>
+            <Link href="/login">
+              <Button variant="outline" className="h-11 w-full">
+                Go to Sign In
               </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+            <div className="space-y-2.5">
+              <Label htmlFor="newPassword">New Password</Label>
+              <Input
+                id="newPassword"
+                type="password"
+                className="h-12"
+                {...register('newPassword')}
+                autoComplete="new-password"
+              />
+              {errors.newPassword && (
+                <p className="text-sm text-destructive">{errors.newPassword.message}</p>
+              )}
+              <p className="text-xs text-slate-400">
+                At least 8 characters, one lowercase, one uppercase, and one number
+              </p>
+            </div>
+            <div className="space-y-2.5">
+              <Label htmlFor="confirmPassword">Confirm New Password</Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                className="h-12"
+                {...register('confirmPassword')}
+                autoComplete="new-password"
+              />
+              {errors.confirmPassword && (
+                <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
+              )}
+            </div>
+            {serverError && <p className="text-sm text-destructive">{serverError}</p>}
+            <Button type="submit" className="h-12 w-full text-sm font-semibold" disabled={isLoading}>
+              {isLoading ? 'Resetting...' : 'Reset Password'}
+            </Button>
+          </form>
+        )}
+      </div>
     </div>
   );
 }

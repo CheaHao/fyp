@@ -246,13 +246,6 @@ function ConsumerHeader() {
             >
               Store Locator
             </Link>
-            <Link
-              href="/forgot-password"
-              onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg px-3 py-2.5 text-sm font-semibold text-emerald-100/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              Forgot Password
-            </Link>
             <button
               type="button"
               onClick={logout}
