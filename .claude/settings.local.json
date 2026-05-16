@@ -16,7 +16,13 @@
       "Bash(ls -la /d/dev/valuetrack/*.md /d/dev/valuetrack/README*)",
       "Bash(wc -l d:/dev/valuetrack/documentation/test/*.md)",
       "Bash(ssh -i /c/Users/cch/.ssh/valuetrack_deploy root@168.144.106.191 ':*)",
-      "Bash(ssh -i /c/Users/cch/.ssh/valuetrack_deploy root@178.128.100.139 ':*)"
+      "Bash(ssh -i /c/Users/cch/.ssh/valuetrack_deploy root@178.128.100.139 ':*)",
+      "Read(//tmp/**)",
+      "Bash(curl -sS -o /dev/null -w \"GET / HTTP %{http_code}\\\\n\" http://localhost:3001/)",
+      "Bash(node --help)",
+      "Bash(node --no-experimental-webstorage -e \"console.log\\(typeof localStorage\\)\")",
+      "Bash(node -e \"console.log\\(typeof localStorage\\)\")",
+      "Bash(node --experimental-webstorage -e \"console.log\\(typeof localStorage\\)\")"
     ]
   }
 }

@@ -26,6 +26,7 @@ import {
   fetchAutocomplete,
   fetchPlaceDetails,
   isGooglePlacesEnabled,
+  lastReverseGeocodeError,
   reverseGeocode,
   type PlaceSuggestion,
 } from '@/lib/google-places';
@@ -158,6 +159,8 @@ export default function RegisterScreen() {
         suppressNextAutocompleteRef.current = true;
         setAddress(formatted);
         setSuggestionsOpen(false);
+      } else {
+        setGeoError(`Address lookup failed: ${lastReverseGeocodeError ?? 'unknown'}`);
       }
     } catch (err: any) {
       setGeoError(err?.message ?? 'Failed to get current location');
@@ -750,12 +753,16 @@ export default function RegisterScreen() {
                         top: 48,
                         left: 0,
                         right: 0,
-                        backgroundColor: theme.colors.card,
+                        backgroundColor: '#fff',
                         borderWidth: 1,
                         borderColor: theme.colors.border,
                         borderRadius: 8,
                         zIndex: 20,
                         elevation: 4,
+                        shadowColor: '#000',
+                        shadowOpacity: 0.1,
+                        shadowRadius: 8,
+                        shadowOffset: { width: 0, height: 2 },
                       }}
                     >
                       {suggestions.map((s) => (
@@ -773,17 +780,17 @@ export default function RegisterScreen() {
                             borderBottomColor: theme.colors.border,
                           }}
                         >
-                          <MapPin size={16} color={theme.colors.textSecondary} />
+                          <MapPin size={16} color="#64748b" />
                           <View style={{ flex: 1 }}>
                             <Text
-                              style={[typography.bodyMedium, { color: theme.colors.text }]}
+                              style={[typography.bodyMedium, { color: '#0f172a' }]}
                               numberOfLines={1}
                             >
                               {s.mainText}
                             </Text>
                             {s.secondaryText ? (
                               <Text
-                                style={[typography.caption, { color: theme.colors.textSecondary }]}
+                                style={[typography.caption, { color: '#64748b' }]}
                                 numberOfLines={1}
                               >
                                 {s.secondaryText}

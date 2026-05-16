@@ -88,8 +88,15 @@ export async function fetchPlaceDetails(placeId: string): Promise<PlaceLocation 
 // Reverse geocode via Places API (New) instead of the legacy Geocoding API.
 // Why: the legacy Geocoding API rejects referer/bundle-restricted keys with
 // REQUEST_DENIED. Places API accepts them.
+export let lastReverseGeocodeError: string | null = null;
+
 export async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
-  if (!API_KEY) return null;
+  lastReverseGeocodeError = null;
+  if (!API_KEY) {
+    lastReverseGeocodeError = 'EXPO_PUBLIC_GOOGLE_MAPS_API_KEY is empty';
+    console.warn('[google-places]', lastReverseGeocodeError);
+    return null;
+  }
 
   for (const radius of [50, 200, 1000]) {
     const response = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
@@ -111,7 +118,12 @@ export async function reverseGeocode(lat: number, lng: number): Promise<string |
       }),
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      lastReverseGeocodeError = `HTTP ${response.status}: ${text.slice(0, 300)}`;
+      console.error('[google-places] reverseGeocode', lastReverseGeocodeError);
+      return null;
+    }
 
     const data = (await response.json()) as {
       places?: Array<{ formattedAddress?: string }>;
@@ -121,5 +133,7 @@ export async function reverseGeocode(lat: number, lng: number): Promise<string |
     if (formatted) return formatted;
   }
 
+  lastReverseGeocodeError = 'No nearby place found within 1km';
+  console.warn('[google-places] reverseGeocode:', lastReverseGeocodeError);
   return null;
 }
