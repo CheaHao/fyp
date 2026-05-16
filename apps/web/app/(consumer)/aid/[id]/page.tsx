@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  Info,
   MapPinned,
   Store,
   Wallet,
@@ -237,6 +238,16 @@ export default function AidProgramDetailPage() {
               </div>
             ) : (
               <div className="mt-4">
+                {isSaraProgram ? (
+                  <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+                    <Info className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
+                    <p className="text-[11px] leading-relaxed text-amber-700">
+                      <span className="font-semibold">Disclaimer:</span> This is only part of the
+                      list. For the full list of participating supermarkets, please visit the
+                      MySara official website.
+                    </p>
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setIsSupermarketsExpanded((value) => !value)}

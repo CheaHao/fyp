@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, List, Loader2, MapPin, Map as MapIcon } from 'lucide-react';
+import { ArrowLeft, Info, List, Loader2, MapPin, Map as MapIcon } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAidEligibleSupermarkets, useAidProgram } from '@/hooks/use-aid';
 import { useStores, useSupermarkets } from '@/hooks/use-retailers';
@@ -17,6 +17,11 @@ const DynamicSupermarketMap = dynamic(
     loading: () => <Skeleton className="h-[430px] rounded-2xl" />,
   },
 );
+
+function matchesSara(text?: string | null) {
+  const value = text?.toLowerCase() ?? '';
+  return value.includes('sara') || value.includes('sumbangan asas') || value.includes('rahmah');
+}
 
 type EligibleStore = {
   storeId: string;
@@ -200,6 +205,17 @@ export default function AidSupermarketsPage() {
             <p className="mt-3 text-xs text-slate-500">
               Location is unavailable. Distances may not be shown.
             </p>
+          ) : null}
+
+          {matchesSara(program?.name) || matchesSara(program?.description) ? (
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+              <Info className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
+              <p className="text-[11px] leading-relaxed text-amber-700">
+                <span className="font-semibold">Disclaimer:</span> This is only part of the list.
+                For the full list of participating supermarkets, please visit the MySara official
+                website.
+              </p>
+            </div>
           ) : null}
         </div>
 

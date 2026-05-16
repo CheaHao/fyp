@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ChevronDown, ChevronRight, MapPinned, Store, Wallet } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Info, MapPinned, Store, Wallet } from 'lucide-react-native';
 
 import { useAidEligibleSupermarkets } from '@/hooks/use-aid';
 import { useSupermarkets } from '@/hooks/use-retailers';
@@ -16,6 +16,11 @@ interface SaraSummaryProps {
   loading?: boolean;
   showHero?: boolean;
   onOpenMap?: () => void;
+}
+
+function matchesSara(text?: string | null) {
+  const value = text?.toLowerCase() ?? '';
+  return value.includes('sara') || value.includes('sumbangan asas') || value.includes('rahmah');
 }
 
 export function SaraHeroCard({ program, onPress }: { program: AidProgram; onPress?: () => void }) {
@@ -85,6 +90,8 @@ export function SaraSummary({
 
   const [isSupermarketsExpanded, setIsSupermarketsExpanded] = useState(false);
 
+  const isSaraProgram = matchesSara(program?.name) || matchesSara(program?.description);
+
   const supermarketPreview = useMemo(() => {
     if (eligibleCount === 0) return 'No participating supermarkets linked yet.';
 
@@ -142,6 +149,17 @@ export function SaraSummary({
             ) : null}
           </View>
         </View>
+
+        {isSaraProgram && eligibleCount > 0 ? (
+          <View style={styles.disclaimer}>
+            <Info size={14} color="#f59e0b" style={{ marginTop: 1, flexShrink: 0 }} />
+            <Text style={styles.disclaimerText}>
+              <Text style={{ fontWeight: '600' }}>Disclaimer:</Text> This is only part of the list.
+              For the full list of participating supermarkets, please visit the MySara official
+              website.
+            </Text>
+          </View>
+        ) : null}
 
         {eligibleCount === 0 ? (
           <EmptyState
@@ -434,5 +452,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: 6,
+  },
+  disclaimer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs + 2,
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    backgroundColor: '#fffbeb',
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  disclaimerText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 16,
+    color: '#92400e',
   },
 });

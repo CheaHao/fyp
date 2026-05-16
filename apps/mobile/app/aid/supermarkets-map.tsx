@@ -12,7 +12,7 @@ import {
 import { Stack, useLocalSearchParams } from 'expo-router';
 import MapView, { Marker, Region } from 'react-native-maps';
 import * as Location from 'expo-location';
-import { MapPin, List, Map as MapIcon, Store as StoreIcon } from 'lucide-react-native';
+import { Info, MapPin, List, Map as MapIcon, Store as StoreIcon } from 'lucide-react-native';
 
 import { useAidEligibleSupermarkets, useAidProgram } from '@/hooks/use-aid';
 import { useStores, useSupermarkets } from '@/hooks/use-retailers';
@@ -144,6 +144,11 @@ export default function EligibleSupermarketsMapScreen() {
 
   const loading = storesLoading || eligibilityLoading;
 
+  const isSaraProgram = (() => {
+    const value = `${programData?.name ?? ''} ${programData?.description ?? ''}`.toLowerCase();
+    return value.includes('sara') || value.includes('sumbangan asas') || value.includes('rahmah');
+  })();
+
   return (
     <>
       <Stack.Screen options={{ title: programData?.name ?? 'Eligible Supermarkets' }} />
@@ -177,6 +182,17 @@ export default function EligibleSupermarketsMapScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {isSaraProgram ? (
+          <View style={styles.disclaimer}>
+            <Info size={14} color="#f59e0b" style={{ marginTop: 1, flexShrink: 0 }} />
+            <Text style={styles.disclaimerText}>
+              <Text style={{ fontWeight: '600' }}>Disclaimer:</Text> This is only part of the list.
+              For the full list of participating supermarkets, please visit the MySara official
+              website.
+            </Text>
+          </View>
+        ) : null}
 
         {showMap ? (
           <MapView
@@ -456,5 +472,24 @@ const styles = StyleSheet.create({
   markerLogoLotus: {
     width: '112%',
     height: '112%',
+  },
+  disclaimer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs + 2,
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    backgroundColor: '#fffbeb',
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.sm,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  disclaimerText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 16,
+    color: '#92400e',
   },
 });
