@@ -22,6 +22,7 @@ services:
     environment:
       NODE_ENV: production
       CORS_ORIGINS: ${CORS_ORIGINS}          # e.g. https://valuetrack.vercel.app
+      FRONTEND_URL: ${FRONTEND_URL}          # e.g. https://valuetrack.vercel.app
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
     deploy:

@@ -23,6 +23,9 @@ export const envSchema = z.object({
   // CORS
   CORS_ORIGINS: z.string().default('http://localhost:3001'),
 
+  // Frontend URL — used in password-reset emails
+  FRONTEND_URL: z.string().url().default('http://localhost:3001'),
+
   // File Uploads
   UPLOAD_DIR: z.string().default('./uploads'),
 
