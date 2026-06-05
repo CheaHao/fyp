@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { COLORS } from "../constants";
+import { TechBackground } from "../components/TechBackground";
 import { LogoImg } from "../assets";
 
 const { fontFamily: inter } = loadInter();
@@ -22,6 +23,7 @@ export const Section10Outro: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+      <TechBackground />
       <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", flexDirection: "column" }}>
         <div style={{ opacity: logoOpacity, transform: `scale(${logoScale})`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 28 }}>
           <LogoImg height={260} />
@@ -32,7 +34,7 @@ export const Section10Outro: React.FC = () => {
         </div>
       </AbsoluteFill>
 
-      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: COLORS.panelDark, padding: "22px 72px", display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center", transform: `translateY(${bottomBarY}px)`, opacity: bottomBarOpacity }}>
+      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: COLORS.panelDark, borderTop: `1px solid ${COLORS.border}`, padding: "22px 72px", display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center", transform: `translateY(${bottomBarY}px)`, opacity: bottomBarOpacity }}>
         <div style={{ fontFamily: inter, fontSize: 19, color: COLORS.textOnDark, fontWeight: 300, letterSpacing: "0.04em" }}>
           <span style={{ color: COLORS.orange, fontWeight: 600 }}>Student</span>{"  ·  "}Cheng Chea Hao{"  ·  "}cheahaocheng@gmail.com
         </div>

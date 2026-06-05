@@ -3,6 +3,7 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 import { loadFont as loadBebasNeue } from "@remotion/google-fonts/BebasNeue";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { COLORS } from "../constants";
+import { TechBackground } from "../components/TechBackground";
 import { ForecastChart, Donut, TrendLine, IconTag, IconBuilding, IconChart } from "../components/visuals";
 
 const { fontFamily: bebas } = loadBebasNeue();
@@ -21,7 +22,7 @@ const AidIllustration: React.FC<{ progress: number }> = ({ progress }) => {
     { label: "Cooking Oil", amt: 30, color: "#3fae79" },
     { label: "Flour & Sugar", amt: 25, color: "#54bd88" },
     { label: "Eggs & Dairy", amt: 50, color: "#74cda0" },
-    { label: "Remaining", amt: 50, color: "rgba(42,61,52,0.12)" },
+    { label: "Remaining", amt: 50, color: "rgba(0,0,0,0.12)" },
   ];
   const total = 200;
   return (
@@ -31,7 +32,7 @@ const AidIllustration: React.FC<{ progress: number }> = ({ progress }) => {
         <div style={{ fontFamily: bebas, fontSize: 86, color: COLORS.green, lineHeight: 1 }}>RM 200.00</div>
       </div>
       {/* allocation bar */}
-      <div style={{ display: "flex", width: "100%", height: 46, borderRadius: 12, overflow: "hidden", border: "1px solid rgba(42,61,52,0.1)" }}>
+      <div style={{ display: "flex", width: "100%", height: 46, borderRadius: 12, overflow: "hidden", border: "1px solid rgba(0,0,0,0.1)" }}>
         {items.map((it, i) => {
           const reveal = interpolate(progress, [i * 0.14, i * 0.14 + 0.3], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
           return <div key={it.label} style={{ width: `${(it.amt / total) * 100 * reveal}%`, backgroundColor: it.color }} />;
@@ -73,6 +74,8 @@ const ObjectiveScene: React.FC<{
   const titleOp = fadeIn(frame, sceneStart + 40, sceneStart + 80);
   const titleX = interpolate(frame, [sceneStart + 40, sceneStart + 80], [-40, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const lineOp = fadeIn(frame, sceneStart + 90, sceneStart + 130);
+  const cardY = spring({ frame: frame - sceneStart - 6, fps, config: { damping: 17, stiffness: 150 }, from: 60, to: 0 });
+  const cardOp = fadeIn(frame, sceneStart + 6, sceneStart + 40);
 
   return (
     <AbsoluteFill style={{ opacity, flexDirection: "row", alignItems: "center" }}>
@@ -84,7 +87,7 @@ const ObjectiveScene: React.FC<{
         <div style={{ opacity: titleOp, transform: `translateX(${titleX}px)`, fontFamily: bebas, fontSize: 92, color: COLORS.text, letterSpacing: "0.02em", lineHeight: 1, marginTop: 8 }}>{title}</div>
         <div style={{ opacity: lineOp, fontFamily: inter, fontSize: 32, color: COLORS.text, fontWeight: 500, lineHeight: 1.5, marginTop: 24, maxWidth: 580 }}>{line}</div>
       </div>
-      <div style={{ width: 880, height: 660, marginRight: 80, backgroundColor: COLORS.card, borderRadius: 24, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", boxShadow: "0 30px 70px rgba(38,61,52,0.12)", borderTop: `5px solid ${accent}`, overflow: "hidden" }}>
+      <div style={{ width: 880, height: 660, marginRight: 80, opacity: cardOp, transform: `translateY(${cardY}px)`, backgroundColor: COLORS.card, borderRadius: 16, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", boxShadow: "0 30px 70px rgba(0,0,0,0.12)", borderTop: `5px solid ${accent}`, overflow: "hidden" }}>
         {children}
       </div>
     </AbsoluteFill>
@@ -115,6 +118,7 @@ export const Section04Objectives: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+      <TechBackground />
       <div style={{ position: "absolute", top: 48, left: 110, opacity: badgeOp, display: "flex", alignItems: "center", gap: 12, zIndex: 5 }}>
         <div style={{ width: 4, height: 30, backgroundColor: COLORS.orange, borderRadius: 2 }} />
         <span style={{ fontFamily: inter, fontSize: 17, color: COLORS.textSoft, fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase" }}>Objectives · Three Gaps, Three Goals</span>

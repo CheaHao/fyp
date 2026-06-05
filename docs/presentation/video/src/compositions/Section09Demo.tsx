@@ -3,6 +3,7 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 import { loadFont as loadBebasNeue } from "@remotion/google-fonts/BebasNeue";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { COLORS } from "../constants";
+import { TechBackground } from "../components/TechBackground";
 import { IPhoneFrame } from "../components/IPhoneFrame";
 import { BrowserFrame } from "../components/BrowserFrame";
 import { AssetImg, AssetVideo } from "../assets";
@@ -65,6 +66,7 @@ export const Section09Demo: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+      <TechBackground />
 
       {/* INTRO */}
       <AbsoluteFill style={{ opacity: introOpacity, justifyContent: "center", alignItems: "center", flexDirection: "column", gap: 28 }}>
@@ -72,7 +74,10 @@ export const Section09Demo: React.FC = () => {
           Enough talking.<br /><span style={{ color: COLORS.orange }}>Here is the platform.</span>
         </div>
         <div style={{ opacity: badgeOpacity, display: "flex", gap: 24 }}>
-          {["📱 Consumer Mobile", "⚙️ Staff Web"].map((b) => (<div key={b} style={{ backgroundColor: COLORS.card, borderRadius: 8, padding: "10px 28px", fontFamily: inter, fontSize: 18, color: COLORS.text, fontWeight: 500, boxShadow: "0 8px 20px rgba(38,61,52,0.08)" }}>{b}</div>))}
+          {["📱 Consumer Mobile", "⚙️ Staff Web"].map((b, i) => {
+            const bScale = spring({ frame: frame - (90 + i * 12), fps, config: { damping: 13, stiffness: 200 }, from: 0.7, to: 1 });
+            return (<div key={b} style={{ transform: `scale(${bScale})`, backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: "10px 28px", fontFamily: inter, fontSize: 18, color: COLORS.text, fontWeight: 500, boxShadow: "0 8px 20px rgba(0,0,0,0.08)" }}>{b}</div>);
+          })}
         </div>
       </AbsoluteFill>
 
@@ -105,7 +110,7 @@ export const Section09Demo: React.FC = () => {
                 <div style={{ fontFamily: bebas, fontSize: 76, color: COLORS.text, letterSpacing: "0.02em", lineHeight: 0.95 }}>{s.title}</div>
                 <div style={{ fontFamily: inter, fontSize: 30, color: COLORS.text, fontWeight: 500, lineHeight: 1.5 }}>{s.desc}</div>
                 {s.highlight ? (
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: 12, backgroundColor: COLORS.card, border: `2px solid ${COLORS.orange}`, borderRadius: 14, padding: "16px 24px", boxShadow: "0 10px 28px rgba(38,61,52,0.1)", alignSelf: "flex-start" }}>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 12, backgroundColor: COLORS.card, border: `2px solid ${COLORS.orange}`, borderRadius: 14, padding: "16px 24px", boxShadow: "0 10px 28px rgba(0,0,0,0.1)", alignSelf: "flex-start" }}>
                     <span style={{ color: COLORS.orange, fontSize: 24 }}>✦</span>
                     <span style={{ fontFamily: inter, fontSize: 24, color: COLORS.text, fontWeight: 600 }}>{s.highlight}</span>
                   </div>
@@ -141,7 +146,7 @@ export const Section09Demo: React.FC = () => {
         <div style={{ position: "absolute", bottom: 54, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
           <div style={{ opacity: adminInfo1, display: "flex", gap: 18 }}>
             {[{ label: "PostgreSQL", status: "Active" }, { label: "Redis", status: "Active" }, { label: "4 BullMQ Queues", status: "Running" }].map((p) => (
-              <div key={p.label} style={{ backgroundColor: COLORS.card, borderRadius: 10, padding: "14px 28px", fontFamily: inter, fontSize: 22, color: COLORS.text, fontWeight: 600, boxShadow: "0 8px 22px rgba(38,61,52,0.1)" }}>{p.label} <span style={{ color: COLORS.green, fontWeight: 700 }}>✓ {p.status}</span></div>
+              <div key={p.label} style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "14px 28px", fontFamily: inter, fontSize: 22, color: COLORS.text, fontWeight: 600, boxShadow: "0 8px 22px rgba(0,0,0,0.1)" }}>{p.label} <span style={{ color: COLORS.green, fontWeight: 700 }}>✓ {p.status}</span></div>
             ))}
           </div>
           <div style={{ opacity: adminInfo2, fontFamily: inter, fontSize: 26, color: COLORS.text, fontWeight: 600, textAlign: "center" }}>OpenDOSM PriceCatcher + Jaya Grocer ingested automatically — the system runs itself.</div>

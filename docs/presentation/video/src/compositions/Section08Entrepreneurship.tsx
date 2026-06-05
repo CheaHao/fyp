@@ -3,6 +3,7 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 import { loadFont as loadBebasNeue } from "@remotion/google-fonts/BebasNeue";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { COLORS } from "../constants";
+import { TechBackground } from "../components/TechBackground";
 import { CountUp } from "../components/CountUp";
 import { IconCheck, IconUser, IconGear, IconTag, IconBuilding, IconMoney, IconChart, IconGlobe, IconDatabase, IconBrain } from "../components/visuals";
 
@@ -43,11 +44,11 @@ const MOATS = [
 
 // ── Opportunity angle card ───────────────────────────────────────────────────
 const OppCard: React.FC<{ big: string; label: string; unlock: string; color: string; icon: React.ReactNode; op: number; y: number }> = ({ big, label, unlock, color, icon, op, y }) => (
-  <div style={{ flex: 1, opacity: op, transform: `translateY(${y}px)`, backgroundColor: COLORS.card, borderRadius: 22, padding: "36px 36px", display: "flex", flexDirection: "column", gap: 14, boxShadow: "0 18px 44px rgba(38,61,52,0.1)", borderTop: `6px solid ${color}` }}>
+  <div style={{ flex: 1, opacity: op, transform: `translateY(${y}px)`, backgroundColor: COLORS.card, borderRadius: 14, padding: "36px 36px", display: "flex", flexDirection: "column", gap: 14, boxShadow: "0 18px 44px rgba(0,0,0,0.1)", borderTop: `6px solid ${color}` }}>
     <div style={{ color }}>{icon}</div>
     <div style={{ fontFamily: bebas, fontSize: 84, color, lineHeight: 0.9 }}>{big}</div>
     <div style={{ fontFamily: inter, fontSize: 27, color: COLORS.text, fontWeight: 600, lineHeight: 1.3 }}>{label}</div>
-    <div style={{ marginTop: 10, paddingTop: 18, borderTop: "1px solid rgba(42,61,52,0.1)", display: "flex", alignItems: "center", gap: 8, fontFamily: inter, fontSize: 21, color: COLORS.textSoft, fontWeight: 600 }}>
+    <div style={{ marginTop: 10, paddingTop: 18, borderTop: "1px solid rgba(0,0,0,0.1)", display: "flex", alignItems: "center", gap: 8, fontFamily: inter, fontSize: 21, color: COLORS.textSoft, fontWeight: 600 }}>
       <span style={{ color }}>→</span> {unlock}
     </div>
   </div>
@@ -100,7 +101,7 @@ const RevScene: React.FC<{ r: typeof REV[number]; start: number; opacity: number
       <div style={{ width: 640, opacity: txtOp }}>
         <div style={{ fontFamily: inter, fontSize: 24, color: r.color, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 8 }}>Revenue Stream</div>
         <div style={{ fontFamily: bebas, fontSize: 104, color: COLORS.text, letterSpacing: "0.01em", lineHeight: 0.95, marginBottom: 26 }}>{r.label}</div>
-        <div style={{ display: "inline-block", backgroundColor: COLORS.card, borderRadius: 14, padding: "16px 28px", fontFamily: inter, fontSize: 30, color: COLORS.text, fontWeight: 700, boxShadow: "0 8px 24px rgba(38,61,52,0.1)", marginBottom: 20 }}>{r.math}</div>
+        <div style={{ display: "inline-block", backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 14, padding: "16px 28px", fontFamily: inter, fontSize: 30, color: COLORS.text, fontWeight: 700, boxShadow: "0 8px 24px rgba(0,0,0,0.1)", marginBottom: 20 }}>{r.math}</div>
         <div style={{ fontFamily: inter, fontSize: 30, color: COLORS.textSoft, fontWeight: 500, lineHeight: 1.5 }}>{r.note}</div>
       </div>
     </AbsoluteFill>
@@ -149,6 +150,7 @@ export const Section08Entrepreneurship: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+      <TechBackground />
 
       {/* ═══ B1 — OPPORTUNITY (3 angles) ═══ */}
       <AbsoluteFill style={{ opacity: b1, flexDirection: "column", justifyContent: "center", padding: "60px 90px" }}>
@@ -165,12 +167,12 @@ export const Section08Entrepreneurship: React.FC = () => {
       <AbsoluteFill style={{ opacity: b2, flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 36, padding: "40px 90px" }}>
         <div style={{ opacity: b2Title, fontFamily: bebas, fontSize: 84, color: COLORS.text, letterSpacing: "0.03em", textAlign: "center" }}>What <span style={{ color: COLORS.orange }}>RM 4.99 / month</span> unlocks</div>
         <div style={{ display: "flex", gap: 40, opacity: cardsOp, alignItems: "stretch" }}>
-          <div style={{ width: 360, backgroundColor: COLORS.card, borderRadius: 22, padding: "36px 40px", boxShadow: "0 16px 40px rgba(38,61,52,0.08)", display: "flex", flexDirection: "column", justifyContent: "center", gap: 14 }}>
+          <div style={{ width: 360, backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 14, padding: "36px 40px", boxShadow: "0 16px 40px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column", justifyContent: "center", gap: 14 }}>
             <div style={{ fontFamily: inter, fontSize: 24, color: COLORS.textSoft, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>Free</div>
             <div style={{ fontFamily: bebas, fontSize: 90, color: COLORS.text, lineHeight: 1 }}>RM 0</div>
             <div style={{ fontFamily: inter, fontSize: 24, color: COLORS.textSoft, fontWeight: 500 }}>Price comparison only.</div>
           </div>
-          <div style={{ width: 560, backgroundColor: COLORS.card, borderRadius: 22, padding: "36px 44px", border: `3px solid ${COLORS.orange}`, boxShadow: `0 24px 60px ${COLORS.orange}2e`, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ width: 560, backgroundColor: COLORS.card, borderRadius: 14, padding: "36px 44px", border: `3px solid ${COLORS.orange}`, boxShadow: `0 24px 60px ${COLORS.orange}2e`, display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
               <span style={{ fontFamily: bebas, fontSize: 90, color: COLORS.orange, lineHeight: 1 }}>RM 4.99</span>
               <span style={{ fontFamily: inter, fontSize: 26, color: COLORS.textSoft }}>/mo</span>
@@ -188,12 +190,14 @@ export const Section08Entrepreneurship: React.FC = () => {
         <div style={{ opacity: b3Title, fontFamily: bebas, fontSize: 64, color: COLORS.text, letterSpacing: "0.03em" }}>Business Model Canvas</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gridAutoRows: "1fr", gap: 12, width: "100%", height: 620 }}>
           {BMC.map((blk, i) => {
-            const op = fadeIn(frame, 1180 + i * 45, 1180 + i * 45 + 30);
+            const cs = 1180 + i * 45;
+            const op = fadeIn(frame, cs, cs + 30);
+            const cy = spring({ frame: frame - cs, fps, config: { damping: 16, stiffness: 180 }, from: 28, to: 0 });
             const Ico = blk.icon;
             const span: React.CSSProperties = blk.t === "Value Proposition" ? { gridRow: "span 2" } : blk.t === "Cost Structure" ? { gridColumn: "span 2" } : blk.t === "Revenue Streams" ? { gridColumn: "span 3" } : {};
             const wide = blk.t === "Cost Structure" || blk.t === "Revenue Streams";
             return (
-              <div key={blk.t} style={{ ...span, opacity: op, backgroundColor: COLORS.card, border: blk.hero ? `3px solid ${COLORS.orange}` : "1px solid rgba(42,61,52,0.1)", borderRadius: 14, padding: "16px 20px", display: "flex", flexDirection: "column", gap: 10, boxShadow: "0 8px 22px rgba(38,61,52,0.06)" }}>
+              <div key={blk.t} style={{ ...span, opacity: op, transform: `translateY(${cy}px)`, backgroundColor: COLORS.card, border: blk.hero ? `3px solid ${COLORS.orange}` : `1px solid ${COLORS.border}`, borderRadius: 14, padding: "16px 20px", display: "flex", flexDirection: "column", gap: 10, boxShadow: "0 8px 22px rgba(0,0,0,0.3)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <Ico size={26} color={blk.hero ? COLORS.orange : COLORS.text} />
                   <span style={{ fontFamily: bebas, fontSize: 26, color: blk.hero ? COLORS.orange : COLORS.text, letterSpacing: "0.03em" }}>{blk.t}</span>
@@ -215,7 +219,7 @@ export const Section08Entrepreneurship: React.FC = () => {
       {/* ═══ B4 — REVENUE OVERVIEW ═══ */}
       <AbsoluteFill style={{ opacity: b4, flexDirection: "row", alignItems: "center", padding: "0 110px" }}>
         <div style={{ width: 420, display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
-          <div style={{ height: 460, width: 170, display: "flex", flexDirection: "column-reverse", borderRadius: 14, overflow: "hidden", backgroundColor: COLORS.card, boxShadow: "0 12px 30px rgba(38,61,52,0.08)" }}>
+          <div style={{ height: 460, width: 170, display: "flex", flexDirection: "column-reverse", borderRadius: 14, overflow: "hidden", backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, boxShadow: "0 12px 30px rgba(0,0,0,0.08)" }}>
             {REV.map((r, i) => { const reveal = interpolate(barProg, [i / REV.length, (i + 1) / REV.length], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }); return <div key={r.label} style={{ height: (r.figure / BAR_MAX) * 460 * reveal, backgroundColor: r.color, width: "100%" }} />; })}
           </div>
           <div style={{ textAlign: "center" }}>

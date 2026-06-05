@@ -69,7 +69,7 @@ export const TechCard: React.FC<{
   logoSize?: number;
   width?: number;
 }> = ({ slug, hex, fallbackIcon, name, sub, brand, logoSize = 64, width }) => (
-  <div style={{ width, flex: width ? undefined : 1, minWidth: 0, display: "flex", alignItems: "center", gap: 20, backgroundColor: COLORS.card, borderRadius: 16, padding: "26px 30px", boxShadow: "0 10px 28px rgba(38,61,52,0.1)", border: `2px solid ${brand}33` }}>
+  <div style={{ width, flex: width ? undefined : 1, minWidth: 0, display: "flex", alignItems: "center", gap: 20, backgroundColor: COLORS.card, borderRadius: 16, padding: "26px 30px", boxShadow: "0 10px 28px rgba(0,0,0,0.1)", border: `2px solid ${brand}33` }}>
     <div style={{ width: logoSize, height: logoSize, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
       <TechLogo slug={slug} hex={hex} size={logoSize} fallbackIcon={fallbackIcon} />
     </div>
@@ -84,7 +84,7 @@ export const TechCard: React.FC<{
    CHARTS — light-theme, progress-driven (0 → 1)
    ════════════════════════════════════════════════════════════════════════════ */
 
-const GRID = "rgba(42,61,52,0.08)";
+const GRID = "rgba(0,0,0,0.08)";
 
 export const PriceBars: React.FC<{
   progress: number;
@@ -97,7 +97,7 @@ export const PriceBars: React.FC<{
       {items.map((it, i) => {
         const reveal = interpolate(progress, [i * 0.12, i * 0.12 + 0.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
         const w = (it.value / max) * 100 * reveal;
-        const color = it.best ? COLORS.green : "rgba(42,61,52,0.25)";
+        const color = it.best ? COLORS.green : "rgba(0,0,0,0.25)";
         return (
           <div key={it.label} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
@@ -134,7 +134,7 @@ export const ForecastChart: React.FC<{ progress: number; width?: number; height?
       <polygon points={bandPts} fill={COLORS.orange} opacity={bandOpacity} />
       <path d={histPath} fill="none" stroke={COLORS.text} strokeWidth={3.5} strokeDasharray={histLen} strokeDashoffset={histLen * (1 - histDraw)} strokeLinecap="round" />
       <path d={forePath} fill="none" stroke={COLORS.orange} strokeWidth={3.5} strokeDasharray="8 8" opacity={foreDraw} strokeLinecap="round" />
-      <line x1={px(0.48)} y1={20} x2={px(0.48)} y2={height - 30} stroke="rgba(42,61,52,0.2)" strokeWidth={1} strokeDasharray="4 4" opacity={interpolate(progress, [0.45, 0.55], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+      <line x1={px(0.48)} y1={20} x2={px(0.48)} y2={height - 30} stroke="rgba(10,10,10,0.18)" strokeWidth={1} strokeDasharray="4 4" opacity={interpolate(progress, [0.45, 0.55], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
     </svg>
   );
 };
@@ -157,7 +157,7 @@ export const Donut: React.FC<{
   return (
     <div style={{ position: "relative", width: size, height: size }}>
       <div style={{ width: size, height: size, borderRadius: "50%", background: `conic-gradient(${stops.join(", ")})` }} />
-      <div style={{ position: "absolute", inset: size * 0.22, borderRadius: "50%", backgroundColor: COLORS.card, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", boxShadow: "inset 0 0 0 1px rgba(42,61,52,0.06)" }}>
+      <div style={{ position: "absolute", inset: size * 0.22, borderRadius: "50%", backgroundColor: COLORS.card, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.06)" }}>
         <span style={{ fontFamily: "Bebas Neue", fontSize: size * 0.16, color: COLORS.text }}>{centerLabel}</span>
         <span style={{ fontFamily: "Inter", fontSize: size * 0.06, color: COLORS.textSoft }}>by category</span>
       </div>

@@ -3,6 +3,7 @@ import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, us
 import { loadFont as loadBebasNeue } from "@remotion/google-fonts/BebasNeue";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { COLORS } from "../constants";
+import { TechBackground } from "../components/TechBackground";
 import { IconBuilding, IconChart, IconTag } from "../components/visuals";
 
 const { fontFamily: bebas } = loadBebasNeue();
@@ -56,6 +57,7 @@ export const Section03ProblemStatement: React.FC = () => {
   // BEAT 4 — Three gaps
   const b4 = fade(frame, 1950, 1980, 2670, 2700);
   const b4TitleOp = fadeIn(frame, 1980, 2030);
+  const b4TitleY = spring({ frame: frame - 1980, fps, config: { damping: 16, stiffness: 160 }, from: 28, to: 0 });
   const gapCardStart = 2070;
   const flip = fadeIn(frame, 2370, 2440);
   const didItScale = spring({ frame: frame - 2470, fps, config: { damping: 11, stiffness: 260, mass: 1.2 }, from: 0, to: 1 });
@@ -69,6 +71,7 @@ export const Section03ProblemStatement: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+      <TechBackground />
 
       {/* ═══ BEAT 1 — AID GAP ═══ */}
       <AbsoluteFill style={{ opacity: b1, flexDirection: "row" }}>
@@ -93,7 +96,7 @@ export const Section03ProblemStatement: React.FC = () => {
       {/* ═══ BEAT 2 — PRICING GAP ═══ */}
       <AbsoluteFill style={{ opacity: b2, flexDirection: "row", alignItems: "center" }}>
         <div style={{ width: 720, display: "flex", justifyContent: "center", alignItems: "center" }}>
-          <div style={{ transform: `scale(${phoneScale})`, opacity: phoneOp, width: 400, backgroundColor: COLORS.card, borderRadius: 34, padding: 32, boxShadow: "0 40px 90px rgba(38,61,52,0.18)" }}>
+          <div style={{ transform: `scale(${phoneScale})`, opacity: phoneOp, width: 400, backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 20, padding: 32, boxShadow: "0 40px 90px rgba(0,0,0,0.18)" }}>
             <div style={{ fontFamily: inter, fontSize: 20, color: COLORS.textSoft, fontWeight: 500 }}>MAGGI Curry 5×77g</div>
             <div style={{ opacity: todayOp, marginTop: 18, display: "flex", flexDirection: "column", gap: 4 }}>
               <span style={{ fontFamily: inter, fontSize: 15, color: COLORS.textFaint, letterSpacing: "0.12em", textTransform: "uppercase" }}>Today's price</span>
@@ -118,7 +121,7 @@ export const Section03ProblemStatement: React.FC = () => {
       {/* ═══ BEAT 3 — ANALYTICS GAP (clean) ═══ */}
       <AbsoluteFill style={{ opacity: b3, justifyContent: "center", alignItems: "center", flexDirection: "column", gap: 36 }}>
         <div style={{ opacity: b3TitleOp, fontFamily: bebas, fontSize: 110, color: COLORS.text, letterSpacing: "0.02em" }}>The <span style={{ color: RED }}>Analytics</span> Gap</div>
-        <div style={{ opacity: cardOp, transform: `scale(${cardScale})`, width: 760, backgroundColor: COLORS.card, borderRadius: 24, boxShadow: "0 30px 70px rgba(38,61,52,0.15)", padding: "56px 60px", display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
+        <div style={{ opacity: cardOp, transform: `scale(${cardScale})`, width: 760, backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 16, boxShadow: "0 30px 70px rgba(0,0,0,0.15)", padding: "56px 60px", display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
           <div style={{ fontSize: 72 }}>🔒</div>
           <div style={{ fontFamily: bebas, fontSize: 56, color: COLORS.text, letterSpacing: "0.03em" }}>Spending Analytics</div>
           <div style={{ fontFamily: inter, fontSize: 28, color: COLORS.textSoft, fontWeight: 400, textAlign: "center" }}>See what you spent. Learn how to spend less.</div>
@@ -129,7 +132,7 @@ export const Section03ProblemStatement: React.FC = () => {
 
       {/* ═══ BEAT 4 — THREE GAPS ═══ */}
       <AbsoluteFill style={{ opacity: b4, justifyContent: "center", alignItems: "center", flexDirection: "column" }}>
-        <div style={{ opacity: b4TitleOp, textAlign: "center", marginBottom: 50 }}>
+        <div style={{ opacity: b4TitleOp, transform: `translateY(${b4TitleY}px)`, textAlign: "center", marginBottom: 50 }}>
           <div style={{ fontFamily: bebas, fontSize: 90, color: COLORS.text, letterSpacing: "0.02em" }}>Three Gaps.</div>
           <div style={{ fontFamily: inter, fontSize: 32, color: COLORS.textSoft, fontWeight: 400, marginTop: 4 }}>No platform closes all three.</div>
         </div>
@@ -141,7 +144,7 @@ export const Section03ProblemStatement: React.FC = () => {
             const closed = flip > 0.5;
             const Ico = g.icon;
             return (
-              <div key={g.name} style={{ opacity: op, transform: `translateY(${y}px)`, width: 350, backgroundColor: COLORS.card, borderRadius: 22, padding: "44px 32px", display: "flex", flexDirection: "column", alignItems: "center", gap: 18, boxShadow: "0 16px 40px rgba(38,61,52,0.1)", border: `3px solid ${closed ? GREEN : RED}` }}>
+              <div key={g.name} style={{ opacity: op, transform: `translateY(${y}px)`, width: 350, backgroundColor: COLORS.card, borderRadius: 14, padding: "44px 32px", display: "flex", flexDirection: "column", alignItems: "center", gap: 18, boxShadow: "0 16px 40px rgba(0,0,0,0.1)", border: `3px solid ${closed ? GREEN : RED}` }}>
                 <Ico size={56} color={closed ? GREEN : RED} />
                 <div style={{ fontFamily: bebas, fontSize: 48, color: COLORS.text }}>{g.name}</div>
                 <div style={{ position: "relative", height: 40, width: "100%", display: "flex", justifyContent: "center" }}>

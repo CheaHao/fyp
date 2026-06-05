@@ -1,32 +1,36 @@
 export const COLORS = {
-  // ── Light theme surfaces ──────────────────────────────────
-  bg: "#faf3e4", // cream page background
-  bgWarm: "#f5ecd8", // slightly deeper cream
-  card: "#ffffff", // white card
-  cardAlt: "#f3ede0", // subtle warm panel
-  panelDark: "#26382f", // occasional dark panel (for charts that need contrast)
+  // ── Modern-tech dark surfaces (crisp blue-tinted dark; cards clearly raised) ─
+  bg: "#0e1320", // deep blue-slate canvas (cleaner than muddy black)
+  bgWarm: "#0a0e18", // deepest sections
+  card: "#1c2435", // clearly-raised card (distinctly lighter than bg)
+  cardAlt: "#27314699", // raised inner panel
+  panelDark: "#080b13", // darkest inset panel
 
-  // ── Text ──────────────────────────────────────────────────
-  text: "#2a3d34", // forest primary text
-  textSoft: "#5f6f64", // muted secondary text
-  textFaint: "#9aa49c", // faint / captions
-  textOnDark: "#fff4db", // text on the rare dark panel
+  // ── Borders / hairlines (the key modern-tech device) ──────
+  border: "rgba(255,255,255,0.10)", // default hairline
+  borderStrong: "rgba(255,255,255,0.18)", // emphasized hairline
 
-  // ── Accent + support ──────────────────────────────────────
-  orange: "#ff914d",
-  orangeDeep: "#e8742f",
-  green: "#2e9e6b",
-  blue: "#3b82c4",
-  pink: "#d4699a",
-  purple: "#9b6bc4",
-  teal: "#2aa198",
-  red: "#e8694a",
+  // ── Text (white on dark) ──────────────────────────────────
+  text: "#f7f9fc", // near-white primary text
+  textSoft: "#aab4c6", // muted slate secondary text
+  textFaint: "#6b7689", // faint / captions
+  textOnDark: "#f7f9fc", // text on darkest panels
+
+  // ── Accent + support (orange-led, vivid on dark) ──────────
+  orange: "#ff9248", // primary brand accent — clean warm orange, pops on blue-dark
+  orangeDeep: "#ff7a2e",
+  green: "#34d399", // emerald
+  blue: "#5b9dff", // sky/indigo blue
+  pink: "#f472b6",
+  purple: "#a78bfa",
+  teal: "#2dd4bf",
+  red: "#fb7185",
 
   // ── Legacy aliases (kept so untouched code still resolves) ─
-  darkGreen: "#26382f",
-  cream: "#faf3e4",
-  creamText: "#fff4db",
-  forestGreen: "#2a3d34",
+  darkGreen: "#05060a",
+  cream: "#0b0d12",
+  creamText: "#f3f5f9",
+  forestGreen: "#f3f5f9",
   white: "#ffffff",
   black: "#000000",
 } as const;

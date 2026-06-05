@@ -3,6 +3,7 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 import { loadFont as loadBebasNeue } from "@remotion/google-fonts/BebasNeue";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { COLORS } from "../constants";
+import { TechBackground } from "../components/TechBackground";
 import { AssetImg } from "../assets";
 
 const { fontFamily: bebas } = loadBebasNeue();
@@ -40,6 +41,7 @@ export const Section02Introduction: React.FC = () => {
   // B — FIGURE 1.1 (95.1% → 67.9%)
   const screenB = fade(frame, 440, 470, 870, 900);
   const bTitleOp = fadeIn(frame, 470, 510);
+  const bTitleY = spring({ frame: frame - 470, fps, config: { damping: 16, stiffness: 160 }, from: 28, to: 0 });
   const bar1 = interpolate(frame, [540, 600], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const bar2 = interpolate(frame, [610, 680], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const dropArrowOp = fadeIn(frame, 700, 740);
@@ -62,10 +64,11 @@ export const Section02Introduction: React.FC = () => {
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
       <AbsoluteFill style={{ opacity: bgImgOpacity }}>
-        <AssetImg src="assets/bg-supermarket.png" placeholderSub="§2 background — supermarket aisle photo" style={{ width: "100%", height: "100%", objectFit: "cover", filter: "blur(16px) saturate(0.8) brightness(1.04)", transform: "scale(1.08)" }} />
+        <AssetImg src="assets/bg-supermarket.png" placeholderSub="§2 background — supermarket aisle photo" style={{ width: "100%", height: "100%", objectFit: "cover", filter: "blur(16px) saturate(0.85) brightness(0.5)", transform: "scale(1.08)" }} />
       </AbsoluteFill>
       <AbsoluteFill style={{ backgroundColor: COLORS.bg, opacity: interpolate(frame, [0, 30], [1, 0.78], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }} />
       <AbsoluteFill style={{ backgroundColor: COLORS.bg, opacity: interpolate(frame, [870, 960], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }} />
+      <TechBackground />
 
       {/* A — THE SQUEEZE */}
       <AbsoluteFill style={{ opacity: screenA, justifyContent: "center", alignItems: "center", flexDirection: "column" }}>
@@ -79,7 +82,7 @@ export const Section02Introduction: React.FC = () => {
 
       {/* B — FIGURE 1.1 */}
       <AbsoluteFill style={{ opacity: screenB, justifyContent: "center", alignItems: "center", flexDirection: "column" }}>
-        <div style={{ opacity: bTitleOp, fontFamily: bebas, fontSize: 92, color: COLORS.text, letterSpacing: "0.02em", marginBottom: 24, textAlign: "center" }}>Groceries Hit The Hardest.</div>
+        <div style={{ opacity: bTitleOp, transform: `translateY(${bTitleY}px)`, fontFamily: bebas, fontSize: 92, color: COLORS.text, letterSpacing: "0.02em", marginBottom: 24, textAlign: "center" }}>Groceries Hit The Hardest.</div>
         <div style={{ opacity: bTitleOp, fontFamily: inter, fontSize: 34, color: COLORS.textSoft, fontWeight: 500, marginBottom: 96 }}>Purchasing power for groceries bought for consumption at home</div>
         <div style={{ display: "flex", flexDirection: "row", alignItems: "flex-end", gap: 90, height: BAR_H + 80 }}>
           {/* 2011 bar */}

@@ -3,6 +3,7 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 import { loadFont as loadBebasNeue } from "@remotion/google-fonts/BebasNeue";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { COLORS } from "../constants";
+import { TechBackground } from "../components/TechBackground";
 import {
   TechCard, TechLogo,
   IconUser, IconTag, IconCart, IconBuilding, IconChart, IconShield,
@@ -41,11 +42,11 @@ const ModCard: React.FC<{ m: typeof MODULES[number]; start: number }> = ({ m, st
   const y = spring({ frame: frame - start, fps, config: { damping: 16, stiffness: 200 }, from: 80, to: 0 });
   const Ico = m.icon;
   return (
-    <div style={{ flex: 1, opacity: op, transform: `translateY(${y}px)`, backgroundColor: COLORS.card, borderRadius: 24, padding: "44px 48px", display: "flex", flexDirection: "column", gap: 24, boxShadow: "0 20px 50px rgba(38,61,52,0.1)", borderTop: `6px solid ${m.color}`, position: "relative", overflow: "hidden" }}>
+    <div style={{ flex: 1, opacity: op, transform: `translateY(${y}px)`, backgroundColor: COLORS.card, borderRadius: 16, padding: "44px 48px", display: "flex", flexDirection: "column", gap: 24, boxShadow: "0 20px 50px rgba(0,0,0,0.1)", borderTop: `6px solid ${m.color}`, position: "relative", overflow: "hidden" }}>
       {/* graphic watermark */}
-      <div style={{ position: "absolute", right: -30, bottom: -30, opacity: 0.06 }}><Ico size={260} color={m.color} /></div>
+      <div style={{ position: "absolute", right: -30, bottom: -30, opacity: 0.12 }}><Ico size={260} color={m.color} /></div>
       <div style={{ display: "flex", alignItems: "center", gap: 22, zIndex: 1 }}>
-        <div style={{ width: 96, height: 96, borderRadius: 22, backgroundColor: `${m.color}1a`, display: "flex", alignItems: "center", justifyContent: "center" }}><Ico size={56} color={m.color} /></div>
+        <div style={{ width: 96, height: 96, borderRadius: 14, backgroundColor: `${m.color}33`, display: "flex", alignItems: "center", justifyContent: "center" }}><Ico size={56} color={m.color} /></div>
         <span style={{ fontFamily: bebas, fontSize: 64, color: COLORS.text, letterSpacing: "0.02em", lineHeight: 1 }}>{m.name}</span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 18, zIndex: 1 }}>
@@ -65,9 +66,9 @@ const ModCard: React.FC<{ m: typeof MODULES[number]; start: number }> = ({ m, st
 
 const DoubleArrow: React.FC<{ opacity: number }> = ({ opacity }) => (
   <svg width={24} height={46} style={{ opacity }}>
-    <line x1={12} y1={8} x2={12} y2={38} stroke="rgba(42,61,52,0.45)" strokeWidth={3} />
-    <path d="M6 13 L12 5 L18 13" fill="none" stroke="rgba(42,61,52,0.45)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M6 33 L12 41 L18 33" fill="none" stroke="rgba(42,61,52,0.45)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+    <line x1={12} y1={8} x2={12} y2={38} stroke="rgba(170,180,198,0.6)" strokeWidth={3} />
+    <path d="M6 13 L12 5 L18 13" fill="none" stroke="rgba(170,180,198,0.6)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M6 33 L12 41 L18 33" fill="none" stroke="rgba(170,180,198,0.6)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
@@ -135,6 +136,7 @@ export const Section06Architecture: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+      <TechBackground />
 
       {/* ═══ A1 — SYSTEM MAP ═══ */}
       <AbsoluteFill style={{ opacity: a1 }}>

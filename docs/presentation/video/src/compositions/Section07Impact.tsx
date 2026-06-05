@@ -54,6 +54,8 @@ export const Section07Impact: React.FC = () => {
   const { fps } = useVideoConfig();
 
   const headerOp = fadeIn(frame, 20, 60);
+  const headerY = spring({ frame: frame - 20, fps, config: { damping: 16, stiffness: 160 }, from: 24, to: 0 });
+  const sdgTitleY = spring({ frame: frame - 1380, fps, config: { damping: 16, stiffness: 160 }, from: 24, to: 0 });
   const activeIdx = Math.min(BENEFITS.length - 1, Math.floor(frame / SPOT));
   const uatStart = BENEFITS.length * SPOT; // 1050
   const uat = fade(frame, uatStart, uatStart + 40, 1300, 1350);
@@ -64,9 +66,11 @@ export const Section07Impact: React.FC = () => {
   const partB = fade(frame, 1350, 1410, 2640, 2700);
   const sdgTitleOp = fadeIn(frame, 1380, 1420);
   const sdg1 = fade(frame, 1440, 1500, 1800, 1860);
-  const sdg1Scale = spring({ frame: frame - 1440, fps, config: { damping: 16, stiffness: 170 }, from: 0.9, to: 1 });
+  const sdg1Scale = spring({ frame: frame - 1440, fps, config: { damping: 13, stiffness: 150 }, from: 0.82, to: 1 });
+  const sdg1Y = spring({ frame: frame - 1440, fps, config: { damping: 15, stiffness: 150 }, from: 40, to: 0 });
   const sdg2 = fade(frame, 1860, 1920, 2220, 2280);
-  const sdg2Scale = spring({ frame: frame - 1860, fps, config: { damping: 16, stiffness: 170 }, from: 0.9, to: 1 });
+  const sdg2Scale = spring({ frame: frame - 1860, fps, config: { damping: 13, stiffness: 150 }, from: 0.82, to: 1 });
+  const sdg2Y = spring({ frame: frame - 1860, fps, config: { damping: 15, stiffness: 150 }, from: 40, to: 0 });
   const both = fadeIn(frame, 2280, 2340);
   const closing = fadeIn(frame, 2400, 2460);
 
@@ -77,7 +81,7 @@ export const Section07Impact: React.FC = () => {
 
       {/* ═══ PART A — BENEFITS ═══ */}
       <AbsoluteFill style={{ opacity: partAOpacity }}>
-        <div style={{ position: "absolute", top: 56, left: 0, right: 0, textAlign: "center", opacity: headerOp, fontFamily: bebas, fontSize: 60, color: COLORS.text, letterSpacing: "0.04em" }}>What This Changes.</div>
+        <div style={{ position: "absolute", top: 56, left: 0, right: 0, textAlign: "center", opacity: headerOp, transform: `translateY(${headerY}px)`, fontFamily: bebas, fontSize: 60, color: COLORS.text, letterSpacing: "0.04em" }}>What This Changes.</div>
 
         {!showUAT && BENEFITS.map((_, i) => <Spotlight key={i} index={i} />)}
 
@@ -89,26 +93,26 @@ export const Section07Impact: React.FC = () => {
               <div style={{ fontFamily: inter, fontSize: 36, color: COLORS.text, fontWeight: 500 }}>92% rated features 4 or 5 out of 5</div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-              <Img src={staticFile("assets/image56.png")} style={{ width: 600, borderRadius: 18, boxShadow: "0 16px 44px rgba(38,61,52,0.15)" }} />
-              <Img src={staticFile("assets/image57.png")} style={{ width: 600, borderRadius: 18, boxShadow: "0 16px 44px rgba(38,61,52,0.15)" }} />
+              <Img src={staticFile("assets/image56.png")} style={{ width: 600, borderRadius: 18, boxShadow: "0 16px 44px rgba(0,0,0,0.4)" }} />
+              <Img src={staticFile("assets/image57.png")} style={{ width: 600, borderRadius: 18, boxShadow: "0 16px 44px rgba(0,0,0,0.4)" }} />
             </div>
           </AbsoluteFill>
         )}
 
         {!showUAT && (
           <div style={{ position: "absolute", bottom: 60, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 14 }}>
-            {BENEFITS.map((b, i) => (<div key={i} style={{ width: i === activeIdx ? 44 : 12, height: 12, borderRadius: 999, backgroundColor: i === activeIdx ? b.accent : "rgba(42,61,52,0.18)" }} />))}
+            {BENEFITS.map((b, i) => (<div key={i} style={{ width: i === activeIdx ? 44 : 12, height: 12, borderRadius: 999, backgroundColor: i === activeIdx ? b.accent : "rgba(0,0,0,0.4)" }} />))}
           </div>
         )}
       </AbsoluteFill>
 
       {/* ═══ PART B — SDG ═══ */}
       <AbsoluteFill style={{ opacity: partB }}>
-        <div style={{ position: "absolute", top: 64, left: 0, right: 0, textAlign: "center", opacity: sdgTitleOp, fontFamily: bebas, fontSize: 76, color: COLORS.text, letterSpacing: "0.03em" }}>Beyond the App.</div>
+        <div style={{ position: "absolute", top: 64, left: 0, right: 0, textAlign: "center", opacity: sdgTitleOp, transform: `translateY(${sdgTitleY}px)`, fontFamily: bebas, fontSize: 76, color: COLORS.text, letterSpacing: "0.03em" }}>Beyond the App.</div>
 
         <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", paddingTop: 130, paddingLeft: 110, paddingRight: 110 }}>
           {/* SDG 1 */}
-          <div style={{ position: "absolute", opacity: sdg1, transform: `scale(${sdg1Scale})`, display: "flex", flexDirection: "row", alignItems: "center", gap: 60, backgroundColor: COLORS.card, borderRadius: 26, padding: "50px 60px", width: 1220, boxShadow: "0 24px 60px rgba(38,61,52,0.12)" }}>
+          <div style={{ position: "absolute", opacity: sdg1, transform: `translateY(${sdg1Y}px) scale(${sdg1Scale})`, display: "flex", flexDirection: "row", alignItems: "center", gap: 60, backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 16, padding: "50px 60px", width: 1220, boxShadow: "0 24px 60px rgba(0,0,0,0.4)" }}>
             <Img src={staticFile("assets/image184.png")} style={{ width: 240, height: 240, borderRadius: 18, flexShrink: 0 }} />
             <div>
               <div style={{ fontFamily: bebas, fontSize: 36, color: COLORS.orange, letterSpacing: "0.08em", marginBottom: 10 }}>SDG 1 — NO POVERTY</div>
@@ -116,7 +120,7 @@ export const Section07Impact: React.FC = () => {
             </div>
           </div>
           {/* SDG 2 */}
-          <div style={{ position: "absolute", opacity: sdg2, transform: `scale(${sdg2Scale})`, display: "flex", flexDirection: "row", alignItems: "center", gap: 60, backgroundColor: COLORS.card, borderRadius: 26, padding: "50px 60px", width: 1220, boxShadow: "0 24px 60px rgba(38,61,52,0.12)" }}>
+          <div style={{ position: "absolute", opacity: sdg2, transform: `translateY(${sdg2Y}px) scale(${sdg2Scale})`, display: "flex", flexDirection: "row", alignItems: "center", gap: 60, backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 16, padding: "50px 60px", width: 1220, boxShadow: "0 24px 60px rgba(0,0,0,0.4)" }}>
             <Img src={staticFile("assets/image90.png")} style={{ width: 240, height: 240, borderRadius: 18, flexShrink: 0 }} />
             <div>
               <div style={{ fontFamily: bebas, fontSize: 36, color: COLORS.green, letterSpacing: "0.08em", marginBottom: 10 }}>SDG 2 — ZERO HUNGER</div>
@@ -127,7 +131,7 @@ export const Section07Impact: React.FC = () => {
           <div style={{ position: "absolute", opacity: both, display: "flex", flexDirection: "column", alignItems: "center", gap: 40 }}>
             <div style={{ display: "flex", flexDirection: "row", gap: 36 }}>
               {[{ src: "assets/image184.png", label: "SDG 1 — No Poverty", color: COLORS.orange }, { src: "assets/image90.png", label: "SDG 2 — Zero Hunger", color: COLORS.green }].map((s) => (
-                <div key={s.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, backgroundColor: COLORS.card, borderRadius: 18, padding: "32px 48px", boxShadow: "0 16px 40px rgba(38,61,52,0.1)" }}>
+                <div key={s.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, backgroundColor: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 18, padding: "32px 48px", boxShadow: "0 16px 40px rgba(0,0,0,0.4)" }}>
                   <Img src={staticFile(s.src)} style={{ width: 150, height: 150, borderRadius: 14 }} />
                   <span style={{ fontFamily: bebas, fontSize: 28, color: s.color, letterSpacing: "0.06em" }}>{s.label}</span>
                 </div>

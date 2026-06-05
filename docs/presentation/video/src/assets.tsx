@@ -152,9 +152,15 @@ export const ValueTrackLogo: React.FC<{ height: number }> = ({ height }) => {
 };
 
 export const LogoImg: React.FC<{ height: number }> = ({ height }) => {
-  // logo-trim.png is the tightly-cropped lockup (1208×362). object-fit:contain so it
-  // can never be cropped; multiply drops the white background on cream.
-  return <Img src={staticFile("assets/logo-trim.png")} style={{ height, objectFit: "contain", mixBlendMode: "multiply" }} />;
+  // logo-trim.png is the tightly-cropped lockup (1208×362), dark art on a white bg.
+  // On the dark canvas, present it on a white rounded chip so the original brand
+  // colors render correctly (invert/blend tricks distort the hues). object-fit:contain
+  // so it can never be cropped.
+  return (
+    <div style={{ backgroundColor: "#ffffff", borderRadius: height * 0.16, padding: `${height * 0.18}px ${height * 0.34}px`, display: "inline-flex", boxShadow: "0 24px 60px rgba(0,0,0,0.4)" }}>
+      <Img src={staticFile("assets/logo-trim.png")} style={{ height, objectFit: "contain" }} />
+    </div>
+  );
 };
 
 // ── Asset-aware video ────────────────────────────────────────────────────────

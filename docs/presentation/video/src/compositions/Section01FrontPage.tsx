@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { COLORS } from "../constants";
+import { TechBackground } from "../components/TechBackground";
 import { LogoImg } from "../assets";
 
 const { fontFamily: inter } = loadInter();
@@ -31,6 +32,7 @@ export const Section01FrontPage: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
+      <TechBackground />
       {/* Top label */}
       <div style={{ position: "absolute", top: 52, left: 0, right: 0, textAlign: "center", opacity: topLabelOpacity, fontFamily: inter, fontSize: 20, letterSpacing: "0.35em", color: COLORS.textSoft, fontWeight: 400, textTransform: "uppercase" }}>
         CAT404 &nbsp;·&nbsp; PIXEL 2026 &nbsp;·&nbsp; Universiti Sains Malaysia
@@ -48,7 +50,7 @@ export const Section01FrontPage: React.FC = () => {
       </AbsoluteFill>
 
       {/* Bottom info bar */}
-      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: COLORS.panelDark, paddingTop: 24, paddingBottom: 24, paddingLeft: 72, paddingRight: 72, display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center", transform: `translateY(${bottomBarY}px)`, opacity: bottomBarOpacity }}>
+      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: COLORS.panelDark, borderTop: `1px solid ${COLORS.border}`, paddingTop: 24, paddingBottom: 24, paddingLeft: 72, paddingRight: 72, display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center", transform: `translateY(${bottomBarY}px)`, opacity: bottomBarOpacity }}>
         <div style={{ fontFamily: inter, fontSize: 19, color: COLORS.textOnDark, fontWeight: 300, letterSpacing: "0.04em" }}>
           <span style={{ color: COLORS.orange, fontWeight: 600 }}>Student</span>{"  ·  "}Cheng Chea Hao{"  ·  "}cheahaocheng@gmail.com
         </div>
