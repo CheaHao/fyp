@@ -13,7 +13,7 @@ const fadeIn = (f: number, s: number, e: number) => interpolate(f, [s, e], [0, 1
 const fade = (f: number, iS: number, iE: number, oS: number, oE: number) => interpolate(f, [iS, iE, oS, oE], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 const prog = (f: number, s: number, e: number) => interpolate(f, [s, e], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
-// Timing (3600=120s): B1 0-540 · B2 510-1140 · B3 1110-1740 · B4ov 1710-1980 · B4ind 1950-2700 · B5 2670-3600
+// Timing (3600=120s): B1 0-540 · B2 510-1140 · B3 1110-1740 · B4ov 1710-2040 (+2s hold) · B4ind 2040-3000 (4×240) · B5 3000-3600 (3×200)
 const REV = [
   { label: "Subscriptions", figure: 49900, color: COLORS.orange, icon: IconTag, math: "1M users × 1% × RM 4.99", note: "Recurring income from Premium." },
   { label: "In-App Ads", figure: 25000, color: COLORS.blue, icon: IconChart, math: "1M views × RM 25 CPM", note: "Purchase-intent ad space — 5× social media value." },
@@ -133,7 +133,7 @@ export const Section08Entrepreneurship: React.FC = () => {
   const b1 = fade(frame, 0, 30, 510, 540);
   const b2 = fade(frame, 510, 540, 1110, 1140);
   const b3 = fade(frame, 1110, 1140, 1710, 1740);
-  const b4 = fade(frame, 1710, 1740, 1950, 1980);
+  const b4 = fade(frame, 1710, 1740, 2010, 2040);
   const b1Title = fadeIn(frame, 30, 70);
 
   const b2Title = fadeIn(frame, 540, 580);
@@ -144,8 +144,8 @@ export const Section08Entrepreneurship: React.FC = () => {
   const ovTitle = fadeIn(frame, 1740, 1780);
   const barProg = prog(frame, 1780, 1950);
 
-  const revWindows = REV.map((_, i) => { const s = 1980 + i * 180; return { start: s, op: fade(frame, s, s + 30, s + 150, s + 180) }; });
-  const moatWindows = MOATS.map((_, i) => { const s = 2700 + i * 300; return { start: s, op: fade(frame, s, s + 30, s + 270, s + 300) }; });
+  const revWindows = REV.map((_, i) => { const s = 2040 + i * 240; return { start: s, op: fade(frame, s, s + 30, s + 210, s + 240) }; });
+  const moatWindows = MOATS.map((_, i) => { const s = 3000 + i * 200; return { start: s, op: fade(frame, s, s + 30, s + 170, s + 200) }; });
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
@@ -242,7 +242,7 @@ export const Section08Entrepreneurship: React.FC = () => {
       {REV.map((r, i) => <RevScene key={r.label} r={r} start={revWindows[i].start} opacity={revWindows[i].op} />)}
 
       {/* ═══ B5 — moats ═══ */}
-      <AbsoluteFill style={{ opacity: fade(frame, 2670, 2700, 2760, 2800), justifyContent: "flex-start", alignItems: "center", paddingTop: 70 }}>
+      <AbsoluteFill style={{ opacity: fade(frame, 2970, 3000, 3060, 3100), justifyContent: "flex-start", alignItems: "center", paddingTop: 70 }}>
         <div style={{ fontFamily: bebas, fontSize: 60, color: COLORS.text, letterSpacing: "0.03em" }}>Why Can't Someone Just Copy This?</div>
       </AbsoluteFill>
       {MOATS.map((m, i) => <MoatScene key={m.num} m={m} start={moatWindows[i].start} opacity={moatWindows[i].op} />)}

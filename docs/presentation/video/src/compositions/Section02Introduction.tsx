@@ -79,8 +79,8 @@ export const Section02Introduction: React.FC = () => {
 
       {/* B — FIGURE 1.1 */}
       <AbsoluteFill style={{ opacity: screenB, justifyContent: "center", alignItems: "center", flexDirection: "column" }}>
-        <div style={{ opacity: bTitleOp, fontFamily: bebas, fontSize: 66, color: COLORS.text, letterSpacing: "0.02em", marginBottom: 8, textAlign: "center" }}>Groceries Hit The Hardest.</div>
-        <div style={{ opacity: bTitleOp, fontFamily: inter, fontSize: 24, color: COLORS.textSoft, fontWeight: 500, marginBottom: 40 }}>Purchasing power for groceries bought for consumption at home</div>
+        <div style={{ opacity: bTitleOp, fontFamily: bebas, fontSize: 92, color: COLORS.text, letterSpacing: "0.02em", marginBottom: 24, textAlign: "center" }}>Groceries Hit The Hardest.</div>
+        <div style={{ opacity: bTitleOp, fontFamily: inter, fontSize: 34, color: COLORS.textSoft, fontWeight: 500, marginBottom: 96 }}>Purchasing power for groceries bought for consumption at home</div>
         <div style={{ display: "flex", flexDirection: "row", alignItems: "flex-end", gap: 90, height: BAR_H + 80 }}>
           {/* 2011 bar */}
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>

@@ -41,6 +41,7 @@ import {
   resolveImageUri,
 } from '@/lib/utils';
 import { useEnsureCart, useAddCartItem } from '@/hooks/use-carts';
+import { getDemoProductData } from '@/lib/demo-data';
 import type { CurrentPrice, Store as RetailStore } from '@/types';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -220,10 +221,12 @@ export default function ProductDetailScreen() {
 
   const product = productData;
   const prices = pricesData?.data ?? [];
+  // Hardcoded demo fallback for products without scraped history / forecast yet.
+  const demoData = getDemoProductData(id);
   const allPredictions = predictionsData?.data ?? [];
   // Deduplicate by horizonDays — keep the most recent prediction per horizon.
   // The API returns rows ordered by predicted_at DESC, so first seen wins.
-  const predictions = Array.from(
+  const apiPredictions = Array.from(
     allPredictions
       .reduce((map, p) => {
         if (!map.has(p.horizonDays)) map.set(p.horizonDays, p);
@@ -231,6 +234,9 @@ export default function ProductDetailScreen() {
       }, new Map<number, (typeof allPredictions)[0]>())
       .values(),
   );
+  // For products with a hardcoded demo forecast, always use it (overrides the
+  // API, which may carry stale/unreasonable values). Otherwise use the API data.
+  const predictions = demoData ? demoData.predictions : apiPredictions;
   const listings = listingsRes?.data ?? [];
   const stores = storesRes?.data ?? [];
 
@@ -378,11 +384,16 @@ export default function ProductDetailScreen() {
   });
 
   const chartData = useMemo(() => {
+    // For products with hardcoded demo data, always use it so the chart trend
+    // stays consistent with the demo forecast.
+    if (demoData) {
+      return demoData.chartData;
+    }
     const raw = historyRes?.data ?? [];
     return raw
       .map((h) => ({ date: h.date, price: parseFloat(h.price) }))
       .filter((d) => !isNaN(d.price));
-  }, [historyRes?.data]);
+  }, [historyRes?.data, demoData]);
 
   const historyHigh = chartData.length > 0 ? Math.max(...chartData.map((d) => d.price)) : null;
   const historyLow = chartData.length > 0 ? Math.min(...chartData.map((d) => d.price)) : null;

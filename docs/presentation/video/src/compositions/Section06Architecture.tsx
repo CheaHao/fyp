@@ -119,7 +119,7 @@ export const Section06Architecture: React.FC = () => {
     ]},
     { label: "DATA", color: COLORS.purple, items: [
       { slug: undefined, name: "OpenDOSM", sub: "Gov PriceCatcher data", icon: <IconBuilding size={52} color={COLORS.purple} /> },
-      { slug: undefined, name: "Jaya Grocer", sub: "Retailer scraper", icon: <IconCart size={52} color={COLORS.pink} /> },
+      { slug: undefined, name: "Supermarket Websites", sub: "Retailer scraper", icon: <IconCart size={52} color={COLORS.pink} /> },
       { slug: "googlemaps", hex: "34A853", name: "Google Places", sub: "Store geocoding" },
     ]},
   ];
@@ -174,8 +174,8 @@ export const Section06Architecture: React.FC = () => {
 
       {/* ═══ A2/A3/A4 — MODULE DETAILS (2 per scene) ═══ */}
       {[{ op: a2, idx: [0, 1], n: "1", base: 480 }, { op: a3, idx: [2, 3], n: "2", base: 870 }, { op: a4, idx: [4, 5], n: "3", base: 1260 }].map((sc) => (
-        <AbsoluteFill key={sc.n} style={{ opacity: sc.op, flexDirection: "column", padding: "60px 90px" }}>
-          <div style={{ fontFamily: bebas, fontSize: 62, color: COLORS.text, letterSpacing: "0.03em", marginBottom: 30 }}>Inside the Modules <span style={{ color: COLORS.textSoft, fontSize: 38 }}>· {sc.n} of 3</span></div>
+        <AbsoluteFill key={sc.n} style={{ opacity: sc.op, flexDirection: "column", padding: "120px 90px 80px" }}>
+          <div style={{ fontFamily: bebas, fontSize: 62, color: COLORS.text, letterSpacing: "0.03em", marginBottom: 50 }}>Inside the Modules <span style={{ color: COLORS.textSoft, fontSize: 38 }}>· {sc.n} of 3</span></div>
           <div style={{ flex: 1, display: "flex", flexDirection: "row", gap: 40, alignItems: "center" }}>
             {sc.idx.map((mi, k) => <ModCard key={mi} m={MODULES[mi]} start={sc.base + 30 + k * 70} />)}
           </div>

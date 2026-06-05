@@ -31,19 +31,19 @@ export const ASSET_READY: Record<string, boolean> = {
   "logo-jayagrocer.png": true,
 
   // ── Mobile demo clips (§9) ────────────────────────────────
-  "clip-s9-01-login.mp4": false,
-  "clip-s9-02-search.mp4": false,
-  "clip-s9-03-product.mp4": false,
-  "clip-s9-04-alert.mp4": false,
-  "clip-s9-05-cart.mp4": false,
-  "clip-s9-06-compare.mp4": false,
-  "clip-s9-07-record.mp4": false,
-  "clip-s9-08-analytics.mp4": false,
-  "clip-s9-09-aid.mp4": false,
+  "clip-s9-01-login.mp4": true,
+  "clip-s9-02-search.mp4": true,
+  "clip-s9-03-product.mp4": true,
+  "clip-s9-04-alert.mp4": true,
+  "clip-s9-05-cart.mp4": true,
+  "clip-s9-06-compare.mp4": true,
+  "clip-s9-07-record.mp4": true,
+  "clip-s9-08-analytics.mp4": true,
+  "clip-s9-09-aid.mp4": true,
 
   // ── Admin web clips (§9) ──────────────────────────────────
-  "clip-s9-10-admin-dash.mp4": false,
-  "clip-s9-11-admin-jobs.mp4": false,
+  "clip-s9-10-admin-dash.mp4": true,
+  "clip-s9-11-admin-jobs.mp4": true,
 };
 
 const fileName = (path: string) => path.split("/").pop() ?? path;

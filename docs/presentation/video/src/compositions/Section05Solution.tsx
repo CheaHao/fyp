@@ -81,14 +81,17 @@ export const Section05Solution: React.FC = () => {
   const cap1 = fade(frame, 160, 200, 760, 800);
   const cap2 = fade(frame, 800, 840, 1400, 1440);
   const cap3 = fade(frame, 1440, 1480, 1980, 2020);
-  const roles = fade(frame, 2020, 2070, 2670, 2700);
+  const roles = fade(frame, 2020, 2070, 2300, 2340);
 
   const rolesTitleOp = fadeIn(frame, 2070, 2110);
   const consumerOp = fadeIn(frame, 2110, 2150);
   const consumerY = spring({ frame: frame - 2110, fps, config: { damping: 18, stiffness: 170 }, from: 80, to: 0 });
   const staffOp = fadeIn(frame, 2170, 2210);
   const staffY = spring({ frame: frame - 2170, fps, config: { damping: 18, stiffness: 170 }, from: 80, to: 0 });
-  const retailerOp = fadeIn(frame, 2410, 2460);
+
+  // RETAILERS — own scene
+  const retailers = fade(frame, 2340, 2400, 2640, 2700);
+  const retailerTitleOp = fadeIn(frame, 2400, 2450);
 
   const TIERS = [
     { name: "Staff", access: "View prices · run ingestion jobs", level: 1 },
@@ -141,15 +144,24 @@ export const Section05Solution: React.FC = () => {
             ))}
           </div>
         </div>
-        {/* Retailers with logos */}
-        <div style={{ opacity: retailerOp, display: "flex", alignItems: "center", gap: 24, backgroundColor: COLORS.card, borderRadius: 14, padding: "16px 40px", boxShadow: "0 10px 30px rgba(38,61,52,0.08)" }}>
-          <span style={{ fontFamily: inter, fontSize: 18, color: COLORS.textSoft, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase" }}>Supported retailers</span>
-          <div style={{ width: 1, height: 30, backgroundColor: "rgba(42,61,52,0.15)" }} />
-          {[{ s: "assets/logo-aeon.png", n: "AEON" }, { s: "assets/logo-lotuss.png", n: "Lotus's" }, { s: "assets/logo-mydin.png", n: "Mydin" }, { s: "assets/logo-jayagrocer.png", n: "Jaya Grocer" }].map((r) => (
-            <div key={r.n} style={{ height: 50, width: 130, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <AssetImg src={r.s} placeholderSub={r.n} style={{ maxHeight: 50, maxWidth: 130, objectFit: "contain" }} />
-            </div>
-          ))}
+      </AbsoluteFill>
+
+      {/* RETAILERS — dedicated scene */}
+      <AbsoluteFill style={{ opacity: retailers, justifyContent: "center", alignItems: "center", flexDirection: "column", gap: 80 }}>
+        <div style={{ opacity: retailerTitleOp, textAlign: "center" }}>
+          <div style={{ fontFamily: inter, fontSize: 28, color: COLORS.textSoft, fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 16 }}>Supported Retailers</div>
+          <div style={{ fontFamily: bebas, fontSize: 96, color: COLORS.text, letterSpacing: "0.02em", lineHeight: 1 }}>Prices from <span style={{ color: COLORS.orange }}>every major store.</span></div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 56, flexWrap: "wrap", maxWidth: 1500 }}>
+          {[{ s: "assets/logo-aeon.png", n: "AEON" }, { s: "assets/logo-lotuss.png", n: "Lotus's" }, { s: "assets/logo-mydin.png", n: "Mydin" }, { s: "assets/logo-jayagrocer.png", n: "Jaya Grocer" }].map((r, i) => {
+            const op = fadeIn(frame, 2460 + i * 30, 2500 + i * 30);
+            const y = spring({ frame: frame - (2460 + i * 30), fps, config: { damping: 16, stiffness: 180 }, from: 50, to: 0 });
+            return (
+              <div key={r.n} style={{ opacity: op, transform: `translateY(${y}px)`, backgroundColor: COLORS.card, borderRadius: 24, padding: "44px 56px", boxShadow: "0 18px 44px rgba(38,61,52,0.1)", display: "flex", alignItems: "center", justifyContent: "center", height: 200, width: 320 }}>
+                <AssetImg src={r.s} placeholderSub={r.n} style={{ maxHeight: 120, maxWidth: 220, objectFit: "contain" }} />
+              </div>
+            );
+          })}
         </div>
       </AbsoluteFill>
     </AbsoluteFill>

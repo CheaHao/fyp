@@ -13,21 +13,23 @@ const { fontFamily: inter } = loadInter();
 const fadeIn = (f: number, s: number, e: number) => interpolate(f, [s, e], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 const fade = (f: number, iS: number, iE: number, oS: number, oE: number) => interpolate(f, [iS, iE, oS, oE], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
+// `dur` for each step is sized so the real video clip plays to completion before
+// the step fades out (clip length + fade margin). Steps run back-to-back.
 const MOBILE_STEPS = [
   { id: "login", label: "1 · Landing", clip: "assets/clip-s9-01-login.mp4", fallback: "assets/image147.png", title: "Track prices. Save money.", desc: "Sign in — Home loads with trending products, 21 categories, and live data from every supermarket.", highlight: "", from: 210, dur: 360 },
-  { id: "search", label: "2 · Search", clip: "assets/clip-s9-02-search.mp4", fallback: "assets/image94.png", title: "Search", desc: "Type \"Maggi\" — results return in under one second, ranked by relevance.", highlight: "PostgreSQL full-text search", from: 570, dur: 360 },
-  { id: "product", label: "3 · Product", clip: "assets/clip-s9-03-product.mp4", fallback: "assets/image9.png", title: "Product Details", desc: "Aeon RM 3.99 · Lotus's RM 4.15 · Mydin RM 4.45 — cheapest highlighted.", highlight: "30-day history + Prophet forecast: buy now", from: 930, dur: 420 },
-  { id: "alert", label: "4 · Alert", clip: "assets/clip-s9-04-alert.mp4", fallback: "assets/image9.png", title: "Add + Alert", desc: "Add to cart, then set a price-drop alert in two taps.", highlight: "System watches the price for you", from: 1350, dur: 300 },
-  { id: "cart", label: "5 · Cart", clip: "assets/clip-s9-05-cart.mp4", fallback: "assets/image25.png", title: "My Cart", desc: "14 items across three supermarkets — ready to compare.", highlight: "", from: 1650, dur: 390 },
-  { id: "compare", label: "6 · Smart Basket", clip: "assets/clip-s9-06-compare.mp4", fallback: "assets/image15.png", title: "Compare Prices", desc: "One tap compares the whole cart across every store.", highlight: "Cheapest: Jaya Grocer RM 60.45 — RM 4.24 saved", from: 2040, dur: 480 },
-  { id: "record", label: "7 · Record", clip: "assets/clip-s9-07-record.mp4", fallback: "assets/image15.png", title: "Record Spending", desc: "Log the purchase — it flows straight into analytics.", highlight: "", from: 2520, dur: 420 },
-  { id: "analytics", label: "8 · Analytics", clip: "assets/clip-s9-08-analytics.mp4", fallback: "assets/image58.png", title: "Spending Analytics", desc: "Monthly total, category donut, and a personalized insight on how to save more.", highlight: "First grocery analytics tool in the world", from: 2940, dur: 720 },
-  { id: "aid", label: "9 · Aid Guide", clip: "assets/clip-s9-09-aid.mp4", fallback: "assets/image22.png", title: "SARA / MyKasih Guide", desc: "Select SARA — the MyKasih Basket Builder filters eligible items by your balance.", highlight: "Every ringgit of aid, maximized", from: 3660, dur: 960 },
+  { id: "search", label: "2 · Search", clip: "assets/clip-s9-02-search.mp4", fallback: "assets/image94.png", title: "Search", desc: "Type \"Maggi\" — results return in under one second, ranked by relevance.", highlight: "PostgreSQL full-text search", from: 570, dur: 450 },
+  { id: "product", label: "3 · Product", clip: "assets/clip-s9-03-product.mp4", fallback: "assets/image9.png", title: "Product Details", desc: "Every supermarket's price side by side — the cheapest store is highlighted instantly.", highlight: "30-day price history + Prophet ML forecast", from: 1020, dur: 420 },
+  { id: "alert", label: "4 · Alert", clip: "assets/clip-s9-04-alert.mp4", fallback: "assets/image9.png", title: "Add + Alert", desc: "Add to cart, then set a price-drop alert in two taps.", highlight: "System watches the price for you", from: 1440, dur: 480 },
+  { id: "cart", label: "5 · Cart", clip: "assets/clip-s9-05-cart.mp4", fallback: "assets/image25.png", title: "My Cart", desc: "3 items across multiple supermarkets — ready to compare.", highlight: "", from: 1920, dur: 360 },
+  { id: "compare", label: "6 · Smart Basket", clip: "assets/clip-s9-06-compare.mp4", fallback: "assets/image15.png", title: "Compare Prices", desc: "One tap compares the whole cart across every store.", highlight: "Smart basket finds your cheapest combination", from: 2280, dur: 540 },
+  { id: "record", label: "7 · Record", clip: "assets/clip-s9-07-record.mp4", fallback: "assets/image15.png", title: "Record Spending", desc: "Log the purchase — it flows straight into analytics.", highlight: "", from: 2820, dur: 360 },
+  { id: "analytics", label: "8 · Analytics", clip: "assets/clip-s9-08-analytics.mp4", fallback: "assets/image58.png", title: "Spending Analytics", desc: "Monthly total, category donut, and a personalized insight on how to save more.", highlight: "First grocery analytics tool in the world", from: 3180, dur: 600 },
+  { id: "aid", label: "9 · Aid Guide", clip: "assets/clip-s9-09-aid.mp4", fallback: "assets/image22.png", title: "SARA / MyKasih Guide", desc: "Select SARA — the MyKasih Basket Builder filters eligible items by your balance.", highlight: "Every ringgit of aid, maximized", from: 3780, dur: 900 },
 ];
 
 const ADMIN_STEPS = [
-  { id: "dashboard", label: "Admin Dashboard · API Health", clip: "assets/clip-s9-10-admin-dash.mp4", fallback: "assets/image115.png", url: "valuetrack.admin/dashboard", from: 4830, dur: 1350 },
-  { id: "jobs", label: "Data Pipeline · Job History", clip: "assets/clip-s9-11-admin-jobs.mp4", fallback: "assets/app-admin-jobs.png", url: "valuetrack.admin/jobs", from: 6180, dur: 840 },
+  { id: "dashboard", label: "Admin Dashboard · API Health", clip: "assets/clip-s9-10-admin-dash.mp4", fallback: "assets/image115.png", url: "valuetrack.admin/dashboard", from: 4830, dur: 600 },
+  { id: "jobs", label: "Data Pipeline · Job History", clip: "assets/clip-s9-11-admin-jobs.mp4", fallback: "assets/app-admin-jobs.png", url: "valuetrack.admin/jobs", from: 5430, dur: 600 },
 ];
 
 const ClipOrImg: React.FC<{ clip: string; fallback: string; stepFrom: number }> = ({ clip, fallback, stepFrom }) => (
@@ -42,22 +44,22 @@ export const Section09Demo: React.FC = () => {
   const introY = interpolate(frame, [30, 60], [30, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const badgeOpacity = fadeIn(frame, 90, 120);
 
-  const phoneOpacity = fade(frame, 180, 240, 4560, 4620);
+  const phoneOpacity = fade(frame, 180, 240, 4680, 4710);
   const phoneScale = spring({ frame: frame - 180, fps, config: { damping: 20, stiffness: 180 }, from: 0.85, to: 1 });
-  const stepFades = MOBILE_STEPS.map((s) => fade(frame, s.from, s.from + 30, s.from + s.dur - 30, s.from + s.dur));
+  const stepFades = MOBILE_STEPS.map((s) => fade(frame, s.from, s.from + 12, s.from + s.dur - 12, s.from + s.dur));
 
-  const transOpacity = fade(frame, 4560, 4620, 4770, 4830);
-  const transY = interpolate(frame, [4590, 4650], [20, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const transOpacity = fade(frame, 4680, 4710, 4800, 4830);
+  const transY = interpolate(frame, [4700, 4740], [20, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
-  const adminOpacity = fade(frame, 4770, 4830, 7080, 7140);
-  const browserScale = spring({ frame: frame - 4770, fps, config: { damping: 20, stiffness: 160 }, from: 0.88, to: 1 });
-  const adminStep1Opacity = fade(frame, 4830, 4890, 6120, 6180);
-  const adminStep2Opacity = fade(frame, 6180, 6240, 6960, 7020);
-  const adminInfo1 = fade(frame, 5100, 5160, 5880, 5940);
-  const adminInfo2 = fade(frame, 6360, 6420, 6840, 6900);
+  const adminOpacity = fade(frame, 4800, 4830, 6840, 6900);
+  const browserScale = spring({ frame: frame - 4800, fps, config: { damping: 20, stiffness: 160 }, from: 0.88, to: 1 });
+  const adminStep1Opacity = fade(frame, 4830, 4860, 5400, 5430);
+  const adminStep2Opacity = fade(frame, 5400, 5430, 6810, 6840);
+  const adminInfo1 = fade(frame, 5010, 5070, 5310, 5370);
+  const adminInfo2 = fade(frame, 5640, 5700, 6720, 6780);
 
-  const closingOpacity = fadeIn(frame, 7080, 7140);
-  const closingTextOpacity = fadeIn(frame, 7170, 7230);
+  const closingOpacity = fadeIn(frame, 6840, 6900);
+  const closingTextOpacity = fadeIn(frame, 6930, 6990);
 
   const activeStep = MOBILE_STEPS.findIndex((s, i) => { const next = MOBILE_STEPS[i + 1]; return frame >= s.from && (next ? frame < next.from : true); });
 
@@ -77,12 +79,12 @@ export const Section09Demo: React.FC = () => {
       {/* MOBILE — phone left of centre, roomy info column on the right */}
       <AbsoluteFill style={{ opacity: phoneOpacity }}>
         {/* step rail */}
-        <div style={{ position: "absolute", left: 48, top: "50%", transform: "translateY(-50%)", display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ position: "absolute", left: 48, top: "50%", transform: "translateY(-50%)", display: "flex", flexDirection: "column", gap: 18 }}>
           {MOBILE_STEPS.map((s, i) => {
             const isActive = i === activeStep, isPast = i < activeStep;
             return (
-              <div key={s.id} style={{ fontFamily: inter, fontSize: 15, color: isActive ? COLORS.orange : isPast ? COLORS.green : COLORS.textFaint, fontWeight: isActive ? 700 : 500, letterSpacing: "0.03em", display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 13 }}>{isPast ? "✓" : isActive ? "▶" : "○"}</span>{s.label.split(" · ")[1]}
+              <div key={s.id} style={{ fontFamily: inter, fontSize: 26, color: isActive ? COLORS.orange : isPast ? COLORS.green : COLORS.textFaint, fontWeight: isActive ? 700 : 500, letterSpacing: "0.03em", display: "flex", alignItems: "center", gap: 11 }}>
+                <span style={{ fontSize: 22 }}>{isPast ? "✓" : isActive ? "▶" : "○"}</span>{s.label.split(" · ")[1]}
               </div>
             );
           })}

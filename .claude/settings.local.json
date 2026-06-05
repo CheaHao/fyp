@@ -51,7 +51,26 @@
       "PowerShell($cpu = Get-CimInstance Win32_Processor; \"Cores: $\\($cpu.NumberOfCores\\)  Logical: $\\($cpu.NumberOfLogicalProcessors\\)\"; $r = Get-Process -Name node -ErrorAction SilentlyContinue; if \\($r\\) { \"node processes running: $\\($r.Count\\); total CPU sec: $\\([math]::Round\\(\\($r | Measure-Object CPU -Sum\\).Sum\\)\\)\" } else { \"no node process\" })",
       "PowerShell(Get-Process *)",
       "PowerShell($r = Get-Process -Name node -ErrorAction SilentlyContinue; if \\($r\\) { \"Rendering — $\\($r.Count\\) node processes, $\\([math]::Round\\(\\($r | Measure-Object CPU -Sum\\).Sum\\)\\) CPU-sec used\" } else { \"no render process running\" }; $f = Get-ChildItem \"D:\\\\dev\\\\valuetrack\\\\docs\\\\presentation\\\\video\\\\out\\\\valuetrack-preview.mp4\" -ErrorAction SilentlyContinue; if \\($f\\) { \"mp4: $\\([math]::Round\\($f.Length/1MB,1\\)\\) MB\" })",
-      "PowerShell(Get-Process | Where-Object { $_.ProcessName -match 'ffmpeg|remotion|chrome|node' } | Select-Object Id, ProcessName, StartTime, @{N='CPU\\(s\\)';E={[math]::Round\\($_.CPU,1\\)}} | Format-Table -AutoSize)"
+      "PowerShell(Get-Process | Where-Object { $_.ProcessName -match 'ffmpeg|remotion|chrome|node' } | Select-Object Id, ProcessName, StartTime, @{N='CPU\\(s\\)';E={[math]::Round\\($_.CPU,1\\)}} | Format-Table -AutoSize)",
+      "PowerShell(pnpm *)",
+      "Skill(run)",
+      "PowerShell(Invoke-WebRequest -Uri \"http://localhost:8081\" -UseBasicParsing -TimeoutSec 5 | Select-Object -ExpandProperty StatusCode)",
+      "PowerShell(adb devices *)",
+      "PowerShell(Start-Process \"http://localhost:8081\")",
+      "PowerShell(Stop-Process *)",
+      "Bash(pnpm --filter @valuetrack/mobile run start)",
+      "Bash(netstat -ano)",
+      "Bash(findstr :8081)",
+      "Bash(taskkill *)",
+      "PowerShell(\\(Get-Command pnpm\\).Source)",
+      "Bash(node -e ' *)",
+      "PowerShell(Invoke-RestMethod \"http://localhost:3000/api/v1/price-histories/daily?productId=96816195-0445-47ce-b6d3-611b349669d9&startDate=2026-05-06&endDate=2026-06-05\" | ConvertTo-Json -Depth 5)",
+      "PowerShell(try { Invoke-RestMethod \"http://localhost:3000/api/v1/health\" } catch { $_.Exception.Message })",
+      "PowerShell(Set-Location D:\\\\dev\\\\valuetrack\\\\apps\\\\mobile; $tsc = Get-ChildItem -Recurse -Path D:\\\\dev\\\\valuetrack\\\\node_modules\\\\.pnpm -Filter \"tsc.js\" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match \"typescript@5.9\" } | Select-Object -First 1 -ExpandProperty FullName; Write-Output \"Using: $tsc\"; node $tsc --noEmit 2>&1 | Select-Object -First 30)",
+      "Bash(npm start *)",
+      "Bash(node -e \"const fs=require\\('fs'\\);const p='public/assets';for\\(const f of fs.readdirSync\\(p\\).filter\\(x=>x.startsWith\\('clip-s9'\\)\\)\\){const b=fs.readFileSync\\(p+'/'+f\\);let dur=null;const idx=b.indexOf\\('mvhd'\\);if\\(idx>=0\\){const o=idx+4;const ver=b[o];if\\(ver===0\\){const ts=b.readUInt32BE\\(o+12\\);const d=b.readUInt32BE\\(o+16\\);dur=d/ts;}else{const ts=b.readUInt32BE\\(o+20\\);const hi=b.readUInt32BE\\(o+24\\),lo=b.readUInt32BE\\(o+28\\);dur=\\(hi*2**32+lo\\)/ts;}}console.log\\(f, dur?dur.toFixed\\(2\\)+'s \\('+Math.ceil\\(dur*30\\)+' frames @30fps\\)':'?'\\);}\")",
+      "Bash(echo \"---exit:$?---\")",
+      "Bash(echo \"exit:$?\")"
     ]
   }
 }
