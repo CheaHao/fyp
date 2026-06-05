@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280">
+<title>ValueTrack — PIXEL 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+/* ─── TOKENS ─── */
+:root {
+  --g-dark:   #263d34;
+  --g-forest: #3a4f43;
+  --g-teal:   #2d5654;
+  --cream:    #fff4db;
+  --cream-bg: #faf3e4;
+  --cream-2:  #f0e8d0;
+  --red:      #a80505;
+  --orange:   #ff914d;
+  --f-disp:  'Bebas Neue', Impact, sans-serif;
+  --f-body:  'Inter', system-ui, sans-serif;
+  --f-label: 'Poppins', system-ui, sans-serif;
+}
+
+/* ─── RESET ─── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#111;font-family:var(--f-body)}
+
+/* ─── ENGINE ─── */
+.deck{position:relative;width:100vw;height:100vh}
+.slide{
+  position:absolute;inset:0;
+  opacity:0;pointer-events:none;
+  transition:opacity .3s ease;
+  overflow:hidden;
+  display:flex;flex-direction:column;
+}
+.slide.active{opacity:1;pointer-events:all}
+
+/* ─── THEMES ─── */
+.dk{background:var(--g-dark);color:var(--cream)}
+.dk::before{
+  content:'';position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 15% 90%,rgba(20,50,40,.7) 0%,transparent 100%),
+    radial-gradient(ellipse 50% 60% at 85% 10%,rgba(60,100,80,.3) 0%,transparent 100%);
+  pointer-events:none;
+}
+.lt{
+  background:var(--cream-bg);color:var(--g-forest);
+  background-image:radial-gradient(ellipse 70% 60% at 95% 5%,var(--cream-2) 0%,transparent 60%);
+}
+.pt{background:#1a2e26;color:var(--cream)}
+.pt::before{
+  content:'';position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 55% 50% at 10% 90%,rgba(10,30,20,.8) 0%,transparent 100%),
+    radial-gradient(ellipse 45% 55% at 90% 10%,rgba(40,80,60,.4) 0%,transparent 100%);
+  pointer-events:none;
+}
+
+/* ─── SLIDE LAYOUT ─── */
+.wrap{
+  position:relative;z-index:1;
+  flex:1;min-height:0;
+  display:flex;flex-direction:column;
+  padding:2.8rem 4.5rem 3rem;
+}
+.hd{flex-shrink:0;margin-bottom:1.6rem}
+.body{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* ─── TYPE ─── */
+.badge{
+  display:inline-block;margin-bottom:.8rem;
+  font-family:var(--f-label);font-size:.65rem;font-weight:600;
+  letter-spacing:.2em;text-transform:uppercase;
+  padding:.28rem .8rem;border-radius:2rem;
+}
+.badge-lt{background:rgba(58,79,67,.1);color:var(--g-teal)}
+.badge-prob{background:rgba(168,5,5,.1);color:var(--red)}
+.badge-dk{background:rgba(255,244,219,.12);color:rgba(255,244,219,.8)}
+.badge-biz{background:rgba(255,145,77,.15);color:var(--orange)}
+
+h1{font-family:var(--f-disp);font-size:clamp(3.2rem,6vw,5.5rem);line-height:.95;letter-spacing:.02em}
+h1.xl{font-size:clamp(5rem,10vw,9rem)}
+.sub{font-family:var(--f-label);font-size:.82rem;font-weight:300;color:rgba(58,79,67,.55);margin-top:.5rem;letter-spacing:.04em}
+.sub.lt-muted{color:rgba(255,244,219,.45)}
+
+/* ─── COVER ─── */
+.cover-body{
+  flex:1;min-height:0;
+  display:flex;flex-direction:column;justify-content:space-between;
+  padding:3rem 5rem 3.5rem;
+  position:relative;z-index:1;
+}
+.cover-top{font-family:var(--f-label);font-size:.78rem;font-weight:300;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,244,219,.45)}
+.cover-mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:.6rem}
+.cover-title{font-family:var(--f-disp);font-size:clamp(7rem,15vw,13rem);line-height:.85;color:var(--cream)}
+.cover-subtitle{font-size:1.2rem;color:rgba(255,244,219,.7);max-width:520px;line-height:1.5;margin-top:.5rem}
+.cover-tagline{font-family:var(--f-disp);font-size:1.8rem;color:var(--orange);letter-spacing:.04em;margin-top:.3rem}
+.cover-bottom{
+  display:flex;gap:3.5rem;
+  padding-top:1.5rem;border-top:1px solid rgba(255,244,219,.12);
+}
+.ci-label{font-family:var(--f-label);font-size:.6rem;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,244,219,.4);margin-bottom:.25rem}
+.ci-value{font-size:.95rem;font-weight:600;color:var(--cream)}
+.ci-email{font-size:.78rem;color:rgba(255,244,219,.45);margin-top:.1rem;font-weight:400}
+
+/* ─── STAT GRID ─── */
+.sg{display:grid;gap:1rem;flex:1;min-height:0}
+.sg-2x2{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.sg-4col{grid-template-columns:repeat(4,1fr)}
+.sc{
+  background:rgba(58,79,67,.07);border:1px solid rgba(58,79,67,.12);
+  border-radius:1rem;padding:1.5rem 1.8rem;
+  display:flex;flex-direction:column;justify-content:flex-end;gap:.4rem;
+}
+.sc.dk-sc{background:rgba(255,244,219,.07);border-color:rgba(255,244,219,.12)}
+.sn{font-family:var(--f-disp);font-size:clamp(2.8rem,5vw,4.5rem);line-height:1;color:var(--red)}
+.sn.oc{color:var(--orange)}
+.sn.gc{color:var(--g-teal)}
+.sn.cc{color:var(--cream)}
+.sl{font-size:.82rem;line-height:1.5;color:rgba(58,79,67,.7)}
+.sl.lc{color:rgba(255,244,219,.65)}
+
+/* ─── TABLE ─── */
+.tbl{width:100%;border-collapse:collapse;flex:1;min-height:0}
+.tbl th{
+  background:var(--g-forest);color:var(--cream);
+  padding:.6rem .9rem;text-align:center;
+  font-family:var(--f-label);font-size:.65rem;letter-spacing:.1em;font-weight:600;
+}
+.tbl th:first-child{text-align:left;border-radius:.4rem 0 0 0}
+.tbl th.vt{background:var(--g-teal);border-radius:0 .4rem 0 0}
+.tbl td{
+  padding:.55rem .9rem;border-bottom:1px solid rgba(58,79,67,.07);
+  text-align:center;font-size:.8rem;color:var(--g-forest);
+}
+.tbl td:first-child{text-align:left;font-weight:600;font-size:.77rem}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:nth-child(even) td{background:rgba(58,79,67,.025)}
+.tbl td.vt{background:rgba(45,86,84,.08);font-weight:700}
+.yes{color:#2a7a4a;font-size:1rem}
+.no{color:#cc3333;font-size:.9rem}
+.warn{color:#c96800}
+
+/* ─── PILLARS ─── */
+.pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;flex:1;min-height:0}
+.pillar{
+  background:rgba(58,79,67,.06);border:1px solid rgba(58,79,67,.1);
+  border-radius:.9rem;padding:1.5rem 1.4rem;
+  display:flex;flex-direction:column;gap:.7rem;overflow:hidden;
+}
+.p-icon{font-size:2rem}
+.p-title{font-family:var(--f-disp);font-size:1.9rem;color:var(--g-forest);line-height:1}
+.p-desc{font-size:.8rem;color:rgba(58,79,67,.65);line-height:1.55;flex:1;min-height:0}
+.p-list{list-style:none;margin-top:.3rem}
+.p-list li{font-size:.75rem;padding:.18rem 0;color:rgba(58,79,67,.6)}
+.p-list li::before{content:"→ ";color:var(--g-teal)}
+
+/* ─── TWO-COL ROLE ─── */
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;flex:1;min-height:0}
+.rc{border-radius:.9rem;padding:1.8rem;display:flex;flex-direction:column;gap:.8rem;overflow:hidden}
+.rc.consumer{background:rgba(168,5,5,.07);border:1px solid rgba(168,5,5,.18)}
+.rc.admin{background:rgba(45,86,84,.08);border:1px solid rgba(45,86,84,.2)}
+.rc-title{font-family:var(--f-disp);font-size:2.5rem;line-height:1}
+.rc.consumer .rc-title{color:var(--red)}
+.rc.admin    .rc-title{color:var(--g-teal)}
+.rc-plat{font-family:var(--f-label);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;opacity:.55}
+.rc-list{list-style:none;margin-top:.2rem}
+.rc-list li{font-size:.82rem;padding:.28rem 0;border-bottom:1px solid rgba(58,79,67,.06);color:var(--g-forest)}
+.rc-list li:last-child{border:none}
+.rc-list li::before{content:"→ "}
+
+/* ─── MODULE GRID ─── */
+.mods{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:1rem;flex:1;min-height:0}
+.mc{
+  background:rgba(58,79,67,.06);border:1px solid rgba(58,79,67,.1);
+  border-radius:.8rem;padding:1rem 1.2rem;overflow:hidden;
+  display:flex;flex-direction:column;gap:.35rem;
+}
+.mc.accent{background:rgba(45,86,84,.07);border-color:rgba(45,86,84,.2)}
+.mc-num{font-family:var(--f-disp);font-size:2rem;color:rgba(58,79,67,.12);line-height:1}
+.mc.accent .mc-num{color:rgba(45,86,84,.18)}
+.mc-title{font-weight:700;font-size:.85rem;color:var(--g-forest)}
+.mc.accent .mc-title{color:var(--g-teal)}
+.mc-list{list-style:none}
+.mc-list li{font-size:.72rem;padding:.12rem 0;color:rgba(58,79,67,.6);line-height:1.4}
+.mc-list li::before{content:"· ";color:var(--orange)}
+
+/* ─── ARCH LAYERS ─── */
+.arch{display:flex;flex-direction:column;gap:.7rem;flex:1;min-height:0}
+.arch-row{display:grid;gap:.7rem;align-items:stretch}
+.arch-row.c2{grid-template-columns:1fr 1fr}
+.arch-row.c3{grid-template-columns:1fr 1fr 1fr}
+.arch-row.c4{grid-template-columns:repeat(4,1fr)}
+.ab{
+  border-radius:.6rem;padding:.75rem 1rem;
+  display:flex;flex-direction:column;gap:.25rem;overflow:hidden;
+}
+.ab-lbl{font-family:var(--f-label);font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;opacity:.6;margin-bottom:.1rem}
+.ab-title{font-weight:700;font-size:.8rem;line-height:1.3}
+.ab-desc{font-size:.7rem;opacity:.7;line-height:1.4}
+.cl{background:rgba(168,5,5,.07);border:1px solid rgba(168,5,5,.18);color:var(--red)}
+.al{background:rgba(45,86,84,.09);border:1px solid rgba(45,86,84,.22);color:var(--g-teal)}
+.wl{background:rgba(255,145,77,.09);border:1px solid rgba(255,145,77,.28);color:#c96800}
+.dl{background:rgba(58,79,67,.07);border:1px solid rgba(58,79,67,.18);color:var(--g-forest)}
+.el{background:rgba(58,79,67,.04);border:1px solid rgba(58,79,67,.1);color:rgba(58,79,67,.65)}
+.arch-lbl{font-family:var(--f-label);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(58,79,67,.35);text-align:right;flex-shrink:0}
+.arch-div{border-top:1px dashed rgba(58,79,67,.15);flex-shrink:0}
+
+/* ─── PIPELINE ─── */
+.pipe{display:flex;align-items:stretch;gap:0;flex:1;min-height:0}
+.ps{flex:1;display:flex;align-items:center;position:relative}
+.ps:not(:last-child)::after{
+  content:'→';position:absolute;right:-.45rem;top:50%;transform:translateY(-50%);
+  font-size:1.2rem;color:rgba(58,79,67,.25);z-index:2;background:var(--cream-bg);padding:0 .1rem;
+}
+.pb{
+  border-radius:.75rem;padding:1rem;margin:0 .45rem;
+  flex:1;display:flex;flex-direction:column;gap:.4rem;overflow:hidden;
+  min-height:0;
+}
+.pb-icon{font-size:1.6rem}
+.pb-title{font-weight:700;font-size:.8rem;color:var(--g-forest)}
+.pb-list{list-style:none;margin-top:.2rem;flex:1;min-height:0}
+.pb-list li{font-size:.7rem;color:rgba(58,79,67,.6);padding:.1rem 0;line-height:1.4}
+.pb-list li::before{content:"· ";color:var(--orange)}
+.pb-scrape{background:rgba(168,5,5,.07);border:1px solid rgba(168,5,5,.18)}
+.pb-dosm{background:rgba(45,86,84,.08);border:1px solid rgba(45,86,84,.2)}
+.pb-q{background:rgba(255,145,77,.08);border:1px solid rgba(255,145,77,.25)}
+.pb-ml{background:rgba(30,90,70,.08);border:1px solid rgba(30,90,70,.2)}
+.pb-api{background:rgba(58,79,67,.06);border:1px solid rgba(58,79,67,.15)}
+
+/* ─── ML GRID ─── */
+.mlg{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;flex:1;min-height:0}
+.mlc{border-radius:.8rem;padding:1.4rem;display:flex;flex-direction:column;gap:.6rem;overflow:hidden}
+.mlc-tag{display:inline-block;font-family:var(--f-label);font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;padding:.2rem .6rem;border-radius:1rem}
+.mlc-title{font-weight:700;font-size:.95rem}
+.mlc-desc{font-size:.78rem;line-height:1.6;color:rgba(58,79,67,.68)}
+.ml1{background:rgba(45,86,84,.09);border:1px solid rgba(45,86,84,.22)}
+.ml1 .mlc-tag{background:rgba(45,86,84,.15);color:var(--g-teal)}
+.ml1 .mlc-title{color:var(--g-teal)}
+.ml2{background:rgba(168,5,5,.07);border:1px solid rgba(168,5,5,.18)}
+.ml2 .mlc-tag{background:rgba(168,5,5,.12);color:var(--red)}
+.ml2 .mlc-title{color:var(--red)}
+.ml3{background:rgba(255,145,77,.08);border:1px solid rgba(255,145,77,.25)}
+.ml3 .mlc-title{color:#c96800}
+.ml4{background:rgba(58,79,67,.06);border:1px solid rgba(58,79,67,.15)}
+.ml4 .mlc-title{color:var(--g-forest)}
+code{background:rgba(0,0,0,.07);padding:.1em .35em;border-radius:3px;font-size:.85em;font-family:monospace}
+
+/* ─── BENEFITS ─── */
+.blist{list-style:none;display:flex;flex-direction:column;gap:.75rem;flex:1;min-height:0;justify-content:center}
+.bli{display:flex;gap:1rem;align-items:flex-start;padding:.9rem 1.1rem;background:rgba(58,79,67,.06);border:1px solid rgba(58,79,67,.08);border-radius:.7rem}
+.bli-icon{font-size:1.2rem;flex-shrink:0;margin-top:.05rem}
+.bli strong{font-size:.88rem;color:var(--g-forest);display:block;margin-bottom:.18rem}
+.bli span{font-size:.76rem;color:rgba(58,79,67,.6)}
+
+/* ─── SDG ─── */
+.sdgs{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem;flex:1;min-height:0}
+.sdg{background:rgba(58,79,67,.06);border:1px solid rgba(58,79,67,.1);border-radius:.8rem;padding:1.4rem 1.2rem;display:flex;flex-direction:column;gap:.5rem;overflow:hidden}
+.sdg-n{font-family:var(--f-disp);font-size:3.2rem;line-height:1;color:var(--g-teal)}
+.sdg-title{font-weight:700;font-size:.83rem;color:var(--g-forest)}
+.sdg-desc{font-size:.75rem;color:rgba(58,79,67,.6);line-height:1.5}
+
+/* ─── MARKET ─── */
+.mkt{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;flex:1;min-height:0}
+.ms{background:rgba(255,244,219,.07);border:1px solid rgba(255,244,219,.12);border-radius:1rem;padding:1.8rem;display:flex;flex-direction:column;gap:.5rem;justify-content:flex-end}
+.ms-n{font-family:var(--f-disp);font-size:clamp(2.8rem,5vw,4.5rem);line-height:1;color:var(--orange)}
+.ms-n.cc{color:var(--cream)}
+.ms-l{font-size:.82rem;color:rgba(255,244,219,.65);line-height:1.5}
+
+/* ─── REVENUE ─── */
+.revs{display:grid;grid-template-columns:repeat(5,1fr);gap:.9rem;flex:1;min-height:0}
+.rv{border-radius:.8rem;padding:1.1rem 1rem;display:flex;flex-direction:column;gap:.45rem;overflow:hidden}
+.rv-icon{font-size:1.6rem}
+.rv-title{font-weight:700;font-size:.82rem;line-height:1.3;color:var(--g-forest)}
+.rv-desc{font-size:.72rem;color:rgba(58,79,67,.62);line-height:1.5}
+.rv1{background:rgba(168,5,5,.07);border:1px solid rgba(168,5,5,.18)}
+.rv2{background:rgba(45,86,84,.08);border:1px solid rgba(45,86,84,.2)}
+.rv3{background:rgba(255,145,77,.08);border:1px solid rgba(255,145,77,.25)}
+.rv4{background:rgba(30,90,70,.08);border:1px solid rgba(30,90,70,.2)}
+.rv5{background:rgba(58,79,67,.06);border:1px solid rgba(58,79,67,.15)}
+
+/* ─── READINESS ─── */
+.ready-cols{display:grid;grid-template-columns:1fr 1fr;gap:2rem;flex:1;min-height:0}
+.ready-col-title{font-family:var(--f-disp);font-size:1.5rem;color:var(--orange);margin-bottom:.9rem;letter-spacing:.04em}
+.ready-col-title.dim{color:rgba(255,244,219,.5)}
+.cklist{list-style:none;display:flex;flex-direction:column;gap:.6rem}
+.cklist li{display:flex;align-items:flex-start;gap:.8rem;font-size:.88rem;color:var(--cream);line-height:1.4}
+.cklist li.dim{color:rgba(255,244,219,.55)}
+.ck{flex-shrink:0;font-size:1rem}
+
+/* ─── MOAT ─── */
+.moats{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4rem;flex:1;min-height:0}
+.moat{background:rgba(58,79,67,.06);border:1px solid rgba(58,79,67,.1);border-radius:.9rem;padding:1.8rem 1.5rem;display:flex;flex-direction:column;gap:.7rem;overflow:hidden}
+.moat-n{font-family:var(--f-disp);font-size:4rem;color:rgba(58,79,67,.1);line-height:1}
+.moat-title{font-weight:700;font-size:.95rem;color:var(--g-forest)}
+.moat-desc{font-size:.8rem;color:rgba(58,79,67,.65);line-height:1.6}
+
+/* ─── OBJ LIST ─── */
+.objs{list-style:none;display:flex;flex-direction:column;gap:1rem;flex:1;min-height:0;justify-content:center}
+.obj{display:flex;align-items:flex-start;gap:1.4rem;padding:1.3rem 1.6rem;background:rgba(58,79,67,.06);border:1px solid rgba(58,79,67,.1);border-radius:.8rem}
+.obj-n{font-family:var(--f-disp);font-size:3.5rem;color:rgba(58,79,67,.13);line-height:1;flex-shrink:0;width:2.5rem;text-align:center}
+.obj strong{font-size:.95rem;font-weight:700;color:var(--g-forest);display:block;margin-bottom:.3rem}
+.obj span{font-size:.82rem;color:rgba(58,79,67,.62)}
+
+/* ─── BIG STAT HERO ─── */
+.hero{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:1.2rem}
+.hero-num{font-family:var(--f-disp);font-size:clamp(7rem,18vw,14rem);line-height:.85;color:var(--red)}
+.hero-num.gc{color:var(--g-teal)}
+.hero-src{font-family:var(--f-label);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(58,79,67,.4)}
+
+/* ─── DEMO ─── */
+.demo-c{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;text-align:center;position:relative;z-index:1}
+.demo-hl{font-family:var(--f-disp);font-size:clamp(4rem,10vw,8.5rem);color:var(--cream);line-height:.9}
+.demo-sub{font-family:var(--f-label);font-size:.8rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,244,219,.45)}
+.demo-badges{display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap;margin-top:.5rem}
+.demo-badge{padding:.45rem 1rem;border-radius:2rem;font-size:.72rem;font-family:var(--f-label);letter-spacing:.1em;text-transform:uppercase;border:1px solid rgba(255,244,219,.18);color:rgba(255,244,219,.65);background:rgba(255,244,219,.06)}
+
+/* ─── PROBLEM SPLIT ─── */
+.prob-split{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem;flex:1;min-height:0;align-items:center}
+.ps-right{display:flex;flex-direction:column;gap:.9rem}
+
+/* ─── UTIL ─── */
+.hl-r{color:var(--red);font-weight:700}
+.hl-g{color:var(--g-teal);font-weight:700}
+.hl-o{color:var(--orange);font-weight:700}
+.note{font-size:.75rem;color:rgba(58,79,67,.42);font-style:italic;margin-top:.8rem}
+.note.dk{color:rgba(255,244,219,.35)}
+.tag{display:inline-block;font-family:var(--f-label);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;padding:.2rem .6rem;border-radius:1rem}
+
+/* ─── NAV ─── */
+#nav{position:fixed;bottom:1.8rem;right:2rem;z-index:999;display:flex;align-items:center;gap:.9rem}
+#ctr{font-family:var(--f-label);font-size:.72rem;color:rgba(255,255,255,.4);letter-spacing:.1em}
+.nb{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:rgba(255,255,255,.6);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;transition:all .2s}
+.nb:hover{background:rgba(255,255,255,.18);color:#fff}
+#pgbar{position:fixed;top:0;left:0;height:3px;background:var(--orange);z-index:999;transition:width .3s ease}
+</style>
+</head>
+<body>
+<div id="pgbar"></div>
+<div class="deck" id="deck">
+
+<!-- ══ 01 COVER ══════════════════════════════════════════════ -->
+<div class="slide dk active">
+  <div class="cover-body">
+    <div class="cover-top">CAT404 Software Engineering Major Project &nbsp;·&nbsp; PIXEL 2026 &nbsp;·&nbsp; Universiti Sains Malaysia</div>
+    <div class="cover-mid">
+      <div class="cover-title">VALUE<br>TRACK</div>
+      <div class="cover-subtitle">Smart Purchase and Savings Assistant</div>
+      <div class="cover-tagline">Shop Smarter. Spend Better. Built for Malaysia.</div>
+    </div>
+    <div class="cover-bottom">
+      <div>
+        <div class="ci-label">Presented By</div>
+        <div class="ci-value">Cheng Chea Hao · 163336</div>
+        <div class="ci-email">cheahaocheng@gmail.com</div>
+      </div>
+      <div>
+        <div class="ci-label">Supervisor</div>
+        <div class="ci-value">Dr. Zarul Fitri Zaaba</div>
+      </div>
+      <div>
+        <div class="ci-label">Examiner</div>
+        <div class="ci-value">Ts. Dr. Lim Chia Yean</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 02 MARKET CONTEXT ══════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">Introduction</span>
+      <h1>The Malaysian<br>Grocery Reality</h1>
+      <div class="sub">A growing market. A shrinking wallet. A broken digital experience.</div>
+    </div>
+    <div class="body">
+      <div class="sg sg-2x2">
+        <div class="sc">
+          <div class="sn" style="font-size:clamp(1.6rem,3.2vw,2.8rem);color:var(--red)">95.1% → 67.9%</div>
+          <div class="sl">Home grocery purchasing power collapsed by <strong>27 percentage points</strong> in just 13 years — 2011 to 2024 <em style="opacity:.65">(DOSM 2025)</em></div>
+        </div>
+        <div class="sc">
+          <div class="sn" style="font-size:clamp(2rem,4vw,3.5rem);">US$14.5B → US$18.6B</div>
+          <div class="sl">Malaysian grocery retail 2023 → 2028 &nbsp;(+28% growth)</div>
+        </div>
+        <div class="sc">
+          <div class="sn oc">RM876</div>
+          <div class="sl">Average household monthly food spend — <strong>15.7%</strong> of total average monthly spending</div>
+        </div>
+        <div class="sc" style="background:rgba(168,5,5,.06);border-color:rgba(168,5,5,.15)">
+          <div class="sn gc" style="font-size:clamp(2rem,4vw,3.2rem);">75.4%</div>
+          <div class="sl">of the market dominated by large supermarket chains: Aeon, Lotus's, Mydin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 03 THE GAP ════════════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">Introduction</span>
+      <h1>The Gap<br>in a Glance</h1>
+      <div class="sub">No single platform connects pricing intelligence, government aid, and spending analytics.</div>
+    </div>
+    <div class="body">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th style="width:23%">Feature</th>
+            <th>PriceCatcher</th>
+            <th>Hargapedia</th>
+            <th>MyKasih</th>
+            <th>Trolley (UK)</th>
+            <th>Grocer (NZ)</th>
+            <th class="vt">ValueTrack ✦</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Price Comparison</td><td class="yes">✅</td><td class="yes">✅</td><td class="no">❌</td><td class="yes">✅</td><td class="yes">✅</td><td class="yes vt">✅</td></tr>
+          <tr><td>Full Cart Cost Comparison</td><td class="no">❌</td><td class="no">❌</td><td class="no">❌</td><td class="yes">✅</td><td class="yes">✅</td><td class="yes vt">✅</td></tr>
+          <tr><td>Price History</td><td class="no">❌</td><td class="no">❌</td><td class="no">❌</td><td class="yes">✅</td><td class="yes">✅</td><td class="yes vt">✅</td></tr>
+          <tr><td>Price Prediction (ML)</td><td class="no">❌</td><td class="no">❌</td><td class="no">❌</td><td class="no">❌</td><td class="no">❌</td><td class="yes vt">✅</td></tr>
+          <tr><td>Govt Aid Guidance</td><td class="no">❌</td><td class="no">❌</td><td class="warn vt" style="background:none">⚠️ Basic</td><td class="no">❌</td><td class="no">❌</td><td class="yes vt">✅</td></tr>
+          <tr><td style="font-weight:800;color:var(--red)">Spending Analytics</td><td class="no">❌</td><td class="no">❌</td><td class="no">❌</td><td class="no">❌</td><td class="no">❌</td><td class="yes vt">✅</td></tr>
+        </tbody>
+      </table>
+      <p class="note" style="color:var(--red);font-style:normal;font-weight:600;margin-top:.8rem">Spending analytics is missing from every solution worldwide. ValueTrack is the first.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 04 PROBLEM A — CONSUMERS ══════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-prob">Problem Statement</span>
+      <h1>Consumers Are<br>Flying Blind.</h1>
+    </div>
+    <div class="body">
+      <div class="prob-split">
+        <div>
+          <div class="hero-num">77%</div>
+          <div class="hero-src">of 19,697 Malaysians surveyed (Vodus, 2024)</div>
+          <p style="margin-top:1rem;font-size:.95rem;line-height:1.7;color:var(--g-forest)">actively compare grocery prices — every single time they shop.</p>
+          <p style="margin-top:.8rem;font-size:.85rem;line-height:1.7;color:rgba(58,79,67,.6)">But the apps they use only show <strong>today's price</strong>. No history. No trends. No prediction. They cannot know whether RM9.90 is cheap or expensive right now.</p>
+        </div>
+        <div class="ps-right">
+          <div class="sc">
+            <div class="sn">79.3%</div>
+            <div class="sl">say <strong>price</strong> is the #1 factor in grocery decisions — not quality, not convenience</div>
+          </div>
+          <div class="sc" style="background:rgba(168,5,5,.06);border-color:rgba(168,5,5,.15);padding:1.2rem 1.5rem">
+            <p style="font-size:.88rem;line-height:1.7;color:var(--g-forest)">
+              PriceCatcher &amp; Hargapedia: current price only<br>
+              <span class="hl-r">❌ No history &nbsp; ❌ No prediction &nbsp; ❌ No guidance</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 05 PROBLEM B — AID ═════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-prob">Problem Statement</span>
+      <h1>Billions in Aid.<br>Zero Guidance.</h1>
+    </div>
+    <div class="body">
+      <div class="prob-split">
+        <div>
+          <div class="hero-num gc" style="font-size:clamp(4rem,10vw,8rem)">RM15<br>BILLION</div>
+          <div class="hero-src" style="margin-top:.5rem">allocated for STR &amp; SARA — Budget 2026 (PwC)</div>
+          <p style="margin-top:1rem;font-size:.95rem;line-height:1.7;color:var(--g-forest)">Millions of Malaysians depend on this aid for groceries. The money is there. The guidance is not.</p>
+        </div>
+        <div class="ps-right">
+          <div class="sc" style="padding:1.2rem 1.5rem">
+            <p style="font-size:.82rem;line-height:1.9;color:var(--g-forest)">
+              <strong>What MyKasih tells recipients:</strong><br>
+              ✅ &nbsp;Which stores accept the aid<br>
+              ✅ &nbsp;Which <em>categories</em> are eligible<br>
+              <hr style="border:none;border-top:1px solid rgba(58,79,67,.1);margin:.5rem 0">
+              <span class="hl-r">❌ Which store has the best price for eligible items</span><br>
+              <span class="hl-r">❌ How to allocate a limited balance wisely</span><br>
+              <span class="hl-r">❌ Smart product recommendations</span>
+            </p>
+          </div>
+          <div class="sc" style="background:rgba(168,5,5,.06);border-color:rgba(168,5,5,.15)">
+            <p style="font-size:.85rem;color:var(--red);font-weight:600">Billions are spent every year — with zero guidance on how to spend them well.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 06 OBJECTIVES ══════════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">Objectives</span>
+      <h1>Three Gaps.<br>Three Objectives.</h1>
+      <div class="sub">Each objective maps directly to a market gap we identified.</div>
+    </div>
+    <div class="body">
+      <ul class="objs">
+        <li class="obj">
+          <span class="obj-n">1</span>
+          <div>
+            <strong>Pricing Platform</strong>
+            <span>Price comparison across retailers, full price history visualization, and ML-based price prediction — so consumers know what to buy, where, and when.</span>
+          </div>
+        </li>
+        <li class="obj">
+          <span class="obj-n">2</span>
+          <div>
+            <strong>SARA / MyKasih Spending Guide</strong>
+            <span>A financial aid utilization module that helps recipients allocate their balance intelligently — identifying eligible items and the best-value stores.</span>
+          </div>
+        </li>
+        <li class="obj">
+          <span class="obj-n">3</span>
+          <div>
+            <strong>Grocery Spending Analytics Dashboard</strong>
+            <span>Post-purchase insights — spending visualization, category breakdowns, trend analysis, and personalized savings recommendations. First of its kind in Malaysia.</span>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 07 THREE PILLARS ════════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">Proposed Solution</span>
+      <h1>Three Pillars.<br>One Platform.</h1>
+      <div class="sub">Built specifically for the Malaysian grocery consumer.</div>
+    </div>
+    <div class="body">
+      <div class="pillars">
+        <div class="pillar">
+          <div class="p-icon">📊</div>
+          <div class="p-title">Pricing Intelligence</div>
+          <div class="p-desc">Real-time price comparison across Aeon, Lotus's &amp; Mydin. Full price history charts. ML-powered price predictions. Automated price drop alerts. Smart basket cross-store total.</div>
+        </div>
+        <div class="pillar">
+          <div class="p-icon">🏛️</div>
+          <div class="p-title">Aid Smart Guide</div>
+          <div class="p-desc">Purpose-built for SARA &amp; MyKasih recipients. Balance-aware smart spending plans. Eligible item filtering with price comparison. Partner store locator with map.</div>
+        </div>
+        <div class="pillar">
+          <div class="p-icon">📈</div>
+          <div class="p-title">Spending Analytics</div>
+          <div class="p-desc">The feature no competitor built. Monthly spending dashboard. Category distribution charts. Trend analysis over time. Data-driven personalized recommendations.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 08 WHO USES IT ══════════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">Proposed Solution</span>
+      <h1>Two Roles.<br>One System.</h1>
+      <div class="sub">Clean role separation. Purpose-built interfaces for each user type.</div>
+    </div>
+    <div class="body">
+      <div class="roles">
+        <div class="rc consumer">
+          <div class="rc-title">Consumer</div>
+          <div class="rc-plat">📱 Mobile App (iOS &amp; Android) · 🌐 Web</div>
+          <ul class="rc-list">
+            <li>Price comparison &amp; product search</li>
+            <li>Price history &amp; ML prediction</li>
+            <li>Price drop alerts</li>
+            <li>Virtual cart &amp; smart basket comparison</li>
+            <li>SARA / MyKasih spending guide</li>
+            <li>Store locator &amp; map</li>
+            <li>Spending analytics dashboard</li>
+          </ul>
+        </div>
+        <div class="rc admin">
+          <div class="rc-title">Admin</div>
+          <div class="rc-plat">🌐 Web Portal Only — Role-restricted</div>
+          <ul class="rc-list">
+            <li>API &amp; system health monitoring</li>
+            <li>Scraper status visibility</li>
+            <li>SARA aid item eligibility CRUD</li>
+            <li>Partner store eligibility CRUD</li>
+            <li>Real-time data propagation</li>
+          </ul>
+          <div class="note" style="margin-top:auto">Supported retailers: Aeon · Lotus's · Mydin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 09 SIX MODULES ══════════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">System Architecture</span>
+      <h1>Six Modules.<br>Fully Integrated.</h1>
+    </div>
+    <div class="body">
+      <div class="mods">
+        <div class="mc">
+          <div class="mc-num">01</div>
+          <div class="mc-title">Profile Management</div>
+          <ul class="mc-list">
+            <li>JWT access + refresh token auth</li>
+            <li>Registration, login, password recovery</li>
+            <li>Role-based access: Consumer / Admin</li>
+          </ul>
+        </div>
+        <div class="mc">
+          <div class="mc-num">02</div>
+          <div class="mc-title">Price Management</div>
+          <ul class="mc-list">
+            <li>PostgreSQL FTS-powered product search</li>
+            <li>Cross-store price comparison</li>
+            <li>Price history &amp; ML prediction (Prophet + ETS)</li>
+            <li>Automated price drop alerts</li>
+          </ul>
+        </div>
+        <div class="mc">
+          <div class="mc-num">03</div>
+          <div class="mc-title">Cart Management</div>
+          <ul class="mc-list">
+            <li>Virtual shopping cart</li>
+            <li>Smart basket — full cart cost per store in a single DB call</li>
+            <li>OpenStreetMap geolocation store finder</li>
+          </ul>
+        </div>
+        <div class="mc">
+          <div class="mc-num">04</div>
+          <div class="mc-title">Financial Aid Management</div>
+          <ul class="mc-list">
+            <li>SARA / MyKasih eligible item filter</li>
+            <li>Balance-aware spending guide</li>
+            <li>Partner store map (geocoded)</li>
+          </ul>
+        </div>
+        <div class="mc">
+          <div class="mc-num">05</div>
+          <div class="mc-title">Spending Analytics</div>
+          <ul class="mc-list">
+            <li>Purchase history aggregation</li>
+            <li>Monthly &amp; category charts</li>
+            <li>Trend analysis + recommendations</li>
+          </ul>
+        </div>
+        <div class="mc accent">
+          <div class="mc-num">06</div>
+          <div class="mc-title">Admin Management</div>
+          <ul class="mc-list">
+            <li>Real-time API health monitoring</li>
+            <li>Aid item eligibility CRUD</li>
+            <li>Partner store eligibility CRUD</li>
+            <li>Web-only — role guard enforced</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 10 SYSTEM ARCHITECTURE ══════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">System Architecture</span>
+      <h1>Production-Grade.<br>Not a Prototype.</h1>
+    </div>
+    <div class="body">
+      <div class="arch">
+        <div class="arch-lbl">Client Layer — Shared TypeScript interfaces via monorepo. API contract drift is impossible.</div>
+        <div class="arch-row c2">
+          <div class="ab cl"><div class="ab-lbl">Mobile</div><div class="ab-title">React Native + Expo</div><div class="ab-desc">iOS &amp; Android · Shared TS types from monorepo</div></div>
+          <div class="ab cl"><div class="ab-lbl">Web</div><div class="ab-title">Next.js</div><div class="ab-desc">Consumer + Admin · Same shared TS interface layer</div></div>
+        </div>
+        <div class="arch-div"></div>
+        <div class="arch-lbl">API Layer — NestJS modular architecture. Guards, Interceptors &amp; Exception Filters as cross-cutting concerns.</div>
+        <div class="arch-row c3">
+          <div class="ab al"><div class="ab-lbl">API</div><div class="ab-title">NestJS REST API</div><div class="ab-desc">Modular · DI via IoC · Role guards · Response interceptors</div></div>
+          <div class="ab al"><div class="ab-lbl">ORM + DB</div><div class="ab-title">Drizzle ORM + PostgreSQL 17</div><div class="ab-desc">Type-safe schema &amp; queries · FTS (tsvector/tsquery) · Schema = single source of truth</div></div>
+          <div class="ab al"><div class="ab-lbl">Auth</div><div class="ab-title">JWT — Access + Refresh Tokens</div><div class="ab-desc">Role-based guards at controller level · @CurrentUser() decorator · Secrets in Docker env only</div></div>
+        </div>
+        <div class="arch-div"></div>
+        <div class="arch-lbl">Worker Layer — Fully decoupled from API. Heavy jobs never block the request-response cycle.</div>
+        <div class="arch-row c3">
+          <div class="ab wl"><div class="ab-lbl">Worker</div><div class="ab-title">NestJS Worker</div><div class="ab-desc">Separate process · Consumes BullMQ jobs</div></div>
+          <div class="ab wl"><div class="ab-lbl">Queue</div><div class="ab-title">BullMQ + Redis</div><div class="ab-desc">Job retries · Priority queues · Dead-letter handling</div></div>
+          <div class="ab wl"><div class="ab-lbl">ML</div><div class="ab-title">Python Forecast Service</div><div class="ab-desc">Independent microservice · Prophet + ETS · Reads queue, writes DB · API has zero Python dependency</div></div>
+        </div>
+        <div class="arch-div"></div>
+        <div class="arch-lbl">External Data Sources</div>
+        <div class="arch-row c4">
+          <div class="ab el"><div class="ab-title">Scrapy</div><div class="ab-desc">Aeon · Lotus's · Mydin · Daily</div></div>
+          <div class="ab el"><div class="ab-title">OpenDOSM API</div><div class="ab-desc">Govt CPI &amp; historical price data</div></div>
+          <div class="ab el"><div class="ab-title">MySARA</div><div class="ab-desc">Aid eligibility rules · Periodic sync</div></div>
+          <div class="ab el"><div class="ab-title">OpenStreetMap</div><div class="ab-desc">Geocoding · Store locations</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 11 DATA PIPELINE ════════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">System Architecture</span>
+      <h1>Automated Data<br>Pipeline</h1>
+      <div class="sub">No manual intervention. No stale data. Fully automated end-to-end.</div>
+    </div>
+    <div class="body">
+      <div class="pipe">
+        <div class="ps">
+          <div class="pb pb-scrape">
+            <div class="pb-icon">🕷️</div>
+            <div class="pb-title">Scrapy Spiders</div>
+            <ul class="pb-list">
+              <li>Hits Aeon, Lotus's, Mydin daily</li>
+              <li>CSS selector extraction</li>
+              <li>Item pipeline: validate → normalize → deduplicate</li>
+              <li>Weekly store address geocoding</li>
+            </ul>
+          </div>
+        </div>
+        <div class="ps">
+          <div class="pb pb-dosm">
+            <div class="pb-icon">🏛️</div>
+            <div class="pb-title">OpenDOSM API</div>
+            <ul class="pb-list">
+              <li>Official govt CPI &amp; commodity data</li>
+              <li>Malay item names → Gemini-translated</li>
+              <li>Fuzzy-matched to product catalog</li>
+              <li>Bridge table: item_code → product_id</li>
+            </ul>
+          </div>
+        </div>
+        <div class="ps">
+          <div class="pb pb-q">
+            <div class="pb-icon">⚙️</div>
+            <div class="pb-title">BullMQ Worker</div>
+            <ul class="pb-list">
+              <li>Triggers forecast jobs every 6 hrs</li>
+              <li>Dispatches to Python service</li>
+              <li>Retry logic on failure</li>
+              <li>Job priority management</li>
+            </ul>
+          </div>
+        </div>
+        <div class="ps">
+          <div class="pb pb-ml">
+            <div class="pb-icon">🤖</div>
+            <div class="pb-title">Forecast Service</div>
+            <ul class="pb-list">
+              <li>Prophet + ETS ensemble</li>
+              <li>Trains on scraped + DOSM data</li>
+              <li>Writes to price_predictions table</li>
+              <li>Zero API dependency</li>
+            </ul>
+          </div>
+        </div>
+        <div class="ps">
+          <div class="pb pb-api">
+            <div class="pb-icon">⚡</div>
+            <div class="pb-title">NestJS API</div>
+            <ul class="pb-list">
+              <li>Serves live comparison data</li>
+              <li>Reads predictions on demand</li>
+              <li>PostgreSQL FTS for search</li>
+              <li>Real-time to mobile + web</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 12 ML & SECURITY ════════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">System Architecture</span>
+      <h1>ML Forecasting<br>&amp; Security Design</h1>
+      <div class="sub">Architected for correctness, separation of concerns, and resilience.</div>
+    </div>
+    <div class="body">
+      <div class="mlg">
+        <div class="mlc ml1">
+          <span class="mlc-tag">Model 1</span>
+          <div class="mlc-title">Prophet (Facebook)</div>
+          <div class="mlc-desc">Captures <strong>long-term price trends, weekly &amp; monthly seasonality</strong>, and Malaysian public holiday effects on grocery demand. Robust to missing data gaps — critical for real-world web-scraped datasets.</div>
+        </div>
+        <div class="mlc ml2">
+          <span class="mlc-tag">Model 2</span>
+          <div class="mlc-title">ETS — Exponential Smoothing (statsmodels)</div>
+          <div class="mlc-desc">Handles <strong>short-term price volatility</strong> that Prophet can over-smooth. The ensemble of both models is more robust than either alone — long-range trend awareness combined with short-range sensitivity.</div>
+        </div>
+        <div class="mlc ml3">
+          <span class="mlc-tag">Microservice Design</span>
+          <div class="mlc-title">Python Forecast Service — Fully Decoupled</div>
+          <div class="mlc-desc">Python chosen for the ML ecosystem (Prophet, statsmodels, NumPy). Runs as an independent process consuming BullMQ jobs. The NestJS API reads only the <code>price_predictions</code> table — <strong>zero runtime dependency on Python</strong>. Two services are fully isolated.</div>
+        </div>
+        <div class="mlc ml4">
+          <span class="mlc-tag">Security Architecture</span>
+          <div class="mlc-title">JWT · Role Guards · Interceptors</div>
+          <div class="mlc-desc"><strong>Access + refresh token pattern</strong> on all protected endpoints. Role-based guards distinguish Consumer from Admin at the controller level — never in business logic. Global response interceptors normalize all API output. All secrets isolated via Docker environment — nothing in the codebase.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 13 IMPACT — BENEFITS ════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">Impact &amp; Benefits</span>
+      <h1>What This<br>Changes.</h1>
+      <div class="sub">Support at every stage — before, during, and after the shopping trip.</div>
+    </div>
+    <div class="body">
+      <ul class="blist">
+        <li class="bli"><span class="bli-icon">⏱️</span><div><strong>Saves Time</strong><span>No more checking three supermarket websites manually. One search. All prices. Instantly.</span></div></li>
+        <li class="bli"><span class="bli-icon">💰</span><div><strong>Saves Money</strong><span>Smart basket identifies the cheapest store for the full cart — not just individual items. Real savings every trip.</span></div></li>
+        <li class="bli"><span class="bli-icon">📅</span><div><strong>Smarter Planning</strong><span>ML price predictions tell you whether to buy now or wait. Price history shows whether today's price is actually a good deal.</span></div></li>
+        <li class="bli"><span class="bli-icon">🏛️</span><div><strong>Maximizes Government Aid</strong><span>SARA / MyKasih recipients get a smart spending plan — which products, which store — to maximize every ringgit of aid.</span></div></li>
+        <li class="bli"><span class="bli-icon">📊</span><div><strong>Post-Purchase Intelligence</strong><span>First app in Malaysia with grocery spending analytics. Track, understand, and improve spending patterns over time.</span></div></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 14 IMPACT — SDG ═════════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-lt">Impact &amp; Benefits</span>
+      <h1>Beyond the App.</h1>
+      <div class="sub">ValueTrack is financial empowerment infrastructure for Malaysia — aligned to four UN SDGs.</div>
+    </div>
+    <div class="body">
+      <div class="sdgs">
+        <div class="sdg"><div class="sdg-n">1</div><div class="sdg-title">No Poverty</div><div class="sdg-desc">Helps low-income households maximize every ringgit of government financial aid.</div></div>
+        <div class="sdg"><div class="sdg-n">2</div><div class="sdg-title">Zero Hunger</div><div class="sdg-desc">Supports access to affordable, nutritious groceries by surfacing the best prices for essential items.</div></div>
+        <div class="sdg"><div class="sdg-n">10</div><div class="sdg-title">Reduced Inequalities</div><div class="sdg-desc">Levels the playing field — every consumer gets access to the same pricing intelligence.</div></div>
+        <div class="sdg"><div class="sdg-n">12</div><div class="sdg-title">Responsible Consumption</div><div class="sdg-desc">Promotes mindful, data-informed spending through analytics and recommendations.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 15 ENTREPRENEURSHIP — MARKET ════════════════════════════ -->
+<div class="slide pt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-biz">Entrepreneurship</span>
+      <h1 class="cream">The Market<br>Opportunity.</h1>
+      <div class="sub lt-muted">A RM-billion problem. A US$18.6B market. And no integrated solution — until now.</div>
+    </div>
+    <div class="body">
+      <div class="mkt">
+        <div class="ms"><div class="ms-n">US$14.5B → 18.6B</div><div class="ms-l">Malaysian grocery retail today → 2028. That is the total addressable market.</div></div>
+        <div class="ms"><div class="ms-n cc">77%</div><div class="ms-l">of Malaysians already compare prices actively. We are not creating demand. We are capturing it.</div></div>
+        <div class="ms"><div class="ms-n">RM15B</div><div class="ms-l">Government aid budget annually — millions of recipients, zero smart guidance on how to spend it.</div></div>
+        <div class="ms" style="background:rgba(255,145,77,.1);border-color:rgba(255,145,77,.2)">
+          <div class="ms-n" style="color:var(--cream);font-size:clamp(1.8rem,3.5vw,3rem)">The window to<br>own this space<br>is open — now.</div>
+          <div class="ms-l">Inflation persists. Digital adoption accelerates. No competitor has all three pillars.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 16 REVENUE MODELS ════════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-biz">Entrepreneurship</span>
+      <h1>Five Revenue<br>Streams.</h1>
+      <div class="sub">All unlocked by what ValueTrack already does. Zero new builds required.</div>
+    </div>
+    <div class="body">
+      <div class="revs">
+        <div class="rv rv1">
+          <div class="rv-icon">💎</div>
+          <div class="rv-title">Freemium B2C</div>
+          <div class="rv-desc">Free: price compare, basic search.<br><strong>Premium RM4.99/mo</strong>: ML predictions, alerts, full analytics. 77% of users are already motivated to save.</div>
+        </div>
+        <div class="rv rv2">
+          <div class="rv-icon">📊</div>
+          <div class="rv-title">B2B Retail Analytics</div>
+          <div class="rv-desc">Every cart, every comparison, every purchase = behavioural data. Basket composition. Price sensitivity. Sold to Aeon, Lotus's, Mydin &amp; FMCG brands.</div>
+        </div>
+        <div class="rv rv3">
+          <div class="rv-icon">📣</div>
+          <div class="rv-title">B2B In-App Advertising</div>
+          <div class="rv-desc">Purchase-intent audience at decision point. <strong>Targeted push notifications</strong> for deals. <strong>Sponsored splash screens</strong> on launch. Right user. Right moment. Premium inventory.</div>
+        </div>
+        <div class="rv rv4">
+          <div class="rv-icon">🏛️</div>
+          <div class="rv-title">Government Partnership</div>
+          <div class="rv-desc">Become the <strong>official guidance layer</strong> for SARA &amp; MyKasih. Infrastructure is built. Government wants recipients to spend wisely. We connect the two.</div>
+        </div>
+        <div class="rv rv5">
+          <div class="rv-icon">🤝</div>
+          <div class="rv-title">Affiliate Commission</div>
+          <div class="rv-desc">Partner with supermarkets on cost-per-conversion. ValueTrack drives cart decisions — retailers pay per conversion. Proven by Trolley (UK).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 17 PRE-COMMERCIALIZATION ════════════════════════════════ -->
+<div class="slide pt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-biz">Entrepreneurship</span>
+      <h1 class="cream">Not a Concept.<br>A Working Product.</h1>
+      <div class="sub lt-muted">The foundation is built. What comes next is execution, not invention.</div>
+    </div>
+    <div class="body">
+      <div class="ready-cols">
+        <div>
+          <div class="ready-col-title">✅ &nbsp;Built &amp; Running</div>
+          <ul class="cklist">
+            <li><span class="ck">📱</span>Cross-platform — Android, iOS, Web</li>
+            <li><span class="ck">🕷️</span>Live scraping: Aeon, Lotus's &amp; Mydin</li>
+            <li><span class="ck">🤖</span>ML price prediction deployed (Prophet + ETS)</li>
+            <li><span class="ck">🏛️</span>SARA spending guide functional</li>
+            <li><span class="ck">📊</span>Spending analytics dashboard live</li>
+            <li><span class="ck">🔐</span>JWT auth + role-based access control</li>
+            <li><span class="ck">🐳</span>Production Docker infrastructure</li>
+          </ul>
+        </div>
+        <div>
+          <div class="ready-col-title dim">🚀 &nbsp;Commercialization Roadmap</div>
+          <ul class="cklist">
+            <li class="dim"><span class="ck">📲</span>App Store &amp; Google Play submission</li>
+            <li class="dim"><span class="ck">🛒</span>Expand scrapers — Giant, 99 Speedmart, Tesco</li>
+            <li class="dim"><span class="ck">🔗</span>Official MySARA API integration</li>
+            <li class="dim"><span class="ck">💎</span>Premium subscription tier rollout</li>
+            <li class="dim"><span class="ck">📣</span>In-app advertising &amp; B2B data partnerships</li>
+            <li class="dim"><span class="ck">🌏</span>ASEAN expansion — Indonesia, Thailand</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 18 COMPETITIVE MOAT ═════════════════════════════════════ -->
+<div class="slide lt">
+  <div class="wrap">
+    <div class="hd">
+      <span class="badge badge-biz">Entrepreneurship</span>
+      <h1>Why Can't Someone<br>Just Copy This?</h1>
+      <div class="sub">Three structural advantages that compound over time.</div>
+    </div>
+    <div class="body">
+      <div class="moats">
+        <div class="moat">
+          <div class="moat-n">01</div>
+          <div class="moat-title">🔄 &nbsp;The Data Flywheel</div>
+          <div class="moat-desc">Every spending log makes the recommendation engine smarter. Better recommendations attract more users. More users generate more data. It compounds — and competitors always start from zero.</div>
+        </div>
+        <div class="moat">
+          <div class="moat-n">02</div>
+          <div class="moat-title">🤖 &nbsp;ML Depth</div>
+          <div class="moat-desc">Predictions trained on scraped retail data combined with official Malaysian government CPI data from OpenDOSM. Replicating this dual-source pipeline takes months to build, longer to make accurate.</div>
+        </div>
+        <div class="moat">
+          <div class="moat-n">03</div>
+          <div class="moat-title">🌏 &nbsp;Architecture Scalability</div>
+          <div class="moat-desc">New retailer = one new Scrapy spider. New city = extend the location layer. ASEAN expansion — Indonesia, Thailand — same codebase. Similar aid structures. Transferable immediately.</div>
+        </div>
+      </div>
+      <p style="margin-top:1.2rem;font-size:.88rem;font-weight:600;color:var(--g-teal);text-align:center">ValueTrack is production-ready, commercially viable, and positioned at the intersection of consumer empowerment and government digital transformation.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 19 DEMO TRANSITION ══════════════════════════════════════ -->
+<div class="slide dk">
+  <div class="wrap">
+    <div class="body" style="justify-content:center">
+      <div class="demo-c">
+        <span class="badge badge-dk">Project Demonstration</span>
+        <div class="demo-hl">Let me show<br>you what<br>this looks like.</div>
+        <div class="demo-sub">Live system walkthrough</div>
+        <div class="demo-badges">
+          <span class="demo-badge">📱 Mobile — Consumer View</span>
+          <span class="demo-badge">🌐 Web — Admin Portal</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /deck -->
+
+<div id="nav">
+  <span id="ctr">1 / 19</span>
+  <button class="nb" onclick="go(-1)">←</button>
+  <button class="nb" onclick="go(1)">→</button>
+</div>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+const ctr = document.getElementById('ctr');
+const bar = document.getElementById('pgbar');
+let cur = 0;
+
+function show(n) {
+  slides[cur].classList.remove('active');
+  cur = Math.max(0, Math.min(n, slides.length - 1));
+  slides[cur].classList.add('active');
+  ctr.textContent = (cur + 1) + ' / ' + slides.length;
+  bar.style.width = ((cur + 1) / slides.length * 100) + '%';
+}
+function go(d) { show(cur + d); }
+
+document.addEventListener('keydown', e => {
+  if (['ArrowRight','ArrowDown',' '].includes(e.key)) { e.preventDefault(); go(1); }
+  if (['ArrowLeft','ArrowUp'].includes(e.key))        { e.preventDefault(); go(-1); }
+  if (e.key.toLowerCase() === 'f') {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+});
+
+let tx = 0;
+document.addEventListener('touchstart', e => tx = e.touches[0].clientX);
+document.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 50) go(d < 0 ? 1 : -1); });
+
+show(0);
+</script>
+</body>
+</html>
