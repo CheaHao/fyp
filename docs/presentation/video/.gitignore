@@ -1,0 +1,9 @@
+# Dependencies
+node_modules/
+
+# Remotion build output
+.remotion/
+
+# Render artifacts — ignore throwaway stills/renders, keep the committed preview
+out/*
+!out/valuetrack-preview.mp4
