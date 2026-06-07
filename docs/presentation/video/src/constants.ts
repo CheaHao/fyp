@@ -1,10 +1,10 @@
 export const COLORS = {
   // ── Modern-tech dark surfaces (crisp blue-tinted dark; cards clearly raised) ─
-  bg: "#0e1320", // deep blue-slate canvas (cleaner than muddy black)
-  bgWarm: "#0a0e18", // deepest sections
-  card: "#1c2435", // clearly-raised card (distinctly lighter than bg)
-  cardAlt: "#27314699", // raised inner panel
-  panelDark: "#080b13", // darkest inset panel
+  bg: "#1a2236", // lifted blue-slate canvas (lighter, less heavy)
+  bgWarm: "#141b2c", // deeper sections
+  card: "#28324a", // clearly-raised card (distinctly lighter than bg)
+  cardAlt: "#33405c99", // raised inner panel
+  panelDark: "#101624", // darkest inset panel
 
   // ── Borders / hairlines (the key modern-tech device) ──────
   border: "rgba(255,255,255,0.10)", // default hairline
@@ -27,8 +27,8 @@ export const COLORS = {
   red: "#fb7185",
 
   // ── Legacy aliases (kept so untouched code still resolves) ─
-  darkGreen: "#05060a",
-  cream: "#0b0d12",
+  darkGreen: "#101624",
+  cream: "#1a2236",
   creamText: "#f3f5f9",
   forestGreen: "#f3f5f9",
   white: "#ffffff",

@@ -70,7 +70,19 @@
       "Bash(npm start *)",
       "Bash(node -e \"const fs=require\\('fs'\\);const p='public/assets';for\\(const f of fs.readdirSync\\(p\\).filter\\(x=>x.startsWith\\('clip-s9'\\)\\)\\){const b=fs.readFileSync\\(p+'/'+f\\);let dur=null;const idx=b.indexOf\\('mvhd'\\);if\\(idx>=0\\){const o=idx+4;const ver=b[o];if\\(ver===0\\){const ts=b.readUInt32BE\\(o+12\\);const d=b.readUInt32BE\\(o+16\\);dur=d/ts;}else{const ts=b.readUInt32BE\\(o+20\\);const hi=b.readUInt32BE\\(o+24\\),lo=b.readUInt32BE\\(o+28\\);dur=\\(hi*2**32+lo\\)/ts;}}console.log\\(f, dur?dur.toFixed\\(2\\)+'s \\('+Math.ceil\\(dur*30\\)+' frames @30fps\\)':'?'\\);}\")",
       "Bash(echo \"---exit:$?---\")",
-      "Bash(echo \"exit:$?\")"
+      "Bash(echo \"exit:$?\")",
+      "Bash(perl -i -pe 's/borderRadius: 26, padding: \"50px 60px\", width: 1220, boxShadow: \"0 24px 60px rgba\\\\\\(0,0,0,0\\\\.12\\\\\\)\"/borderRadius: 18, padding: \"50px 60px\", width: 1220, border: `1px solid ${COLORS.border}`, boxShadow: \"0 24px 60px rgba\\(0,0,0,0.35\\)\"/g' compositions/Section07Impact.tsx)",
+      "Bash(perl -i -pe 's/borderRadius: 18, padding: \"32px 48px\", boxShadow: \"0 16px 40px rgba\\\\\\(0,0,0,0\\\\.1\\\\\\)\"/borderRadius: 14, padding: \"32px 48px\", border: `1px solid ${COLORS.border}`, boxShadow: \"none\"/g' compositions/Section07Impact.tsx)",
+      "Bash(git check-ignore *)",
+      "Bash(git add *)",
+      "Bash(git commit -m '@ *)",
+      "Bash(git push *)",
+      "Bash(git commit --amend -m '@ *)",
+      "Bash(git commit *)",
+      "Bash(npm run *)",
+      "Bash(node -e \"const fs=require\\('fs'\\);const f='clip-s9-06-compare.mp4';const b=fs.readFileSync\\(f\\);const idx=b.indexOf\\('mvhd'\\);if\\(idx>=0\\){const o=idx+4;const ver=b[o];let dur;if\\(ver===0\\){const ts=b.readUInt32BE\\(o+12\\);const d=b.readUInt32BE\\(o+16\\);dur=d/ts;}else{const ts=b.readUInt32BE\\(o+20\\);const hi=b.readUInt32BE\\(o+24\\),lo=b.readUInt32BE\\(o+28\\);dur=\\(hi*2**32+lo\\)/ts;}console.log\\(f, dur.toFixed\\(2\\)+'s =', Math.round\\(dur*30\\),'frames @30fps'\\);}\")",
+      "Bash(perl -i -pe 's/ span=\\\\{s\\\\.dur\\\\}//g' Section09Demo.tsx)",
+      "PowerShell($f = \\(Get-Command ffmpeg -ErrorAction SilentlyContinue\\); if \\($f\\) { $f.Source } else { \"ffmpeg not on PATH\" })"
     ]
   }
 }

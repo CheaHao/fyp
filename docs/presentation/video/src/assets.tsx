@@ -170,15 +170,17 @@ export const LogoImg: React.FC<{ height: number }> = ({ height }) => {
 export const AssetVideo: React.FC<{
   src: string; // e.g. "assets/clip-s9-01-login.mp4"
   stepFrom: number; // absolute frame the step begins (for Sequence offset)
+  durationInFrames?: number; // length of the step window — bounds the Sequence
   style?: React.CSSProperties;
   fallback?: React.ReactNode; // shown when the clip is not ready yet
-}> = ({ src, stepFrom, style, fallback }) => {
+}> = ({ src, stepFrom, durationInFrames, style, fallback }) => {
   if (isReady(src)) {
     return (
-      <Sequence from={stepFrom} layout="none">
+      <Sequence from={stepFrom} durationInFrames={durationInFrames} layout="none">
         <Video
           src={staticFile(src)}
           muted
+          pauseWhenBuffering
           style={{
             position: "absolute",
             inset: 0,

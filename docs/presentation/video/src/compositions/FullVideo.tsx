@@ -11,7 +11,8 @@ import { Section08Entrepreneurship } from "./Section08Entrepreneurship";
 import { Section09Demo } from "./Section09Demo";
 import { Section10Outro } from "./Section10Outro";
 
-// Total = 27000 frames @ 30fps = 900s = 15:00 exactly
+// Total = 24840 frames @ 30fps = 828s = 13:48
+// (§9 tightened to its clip lengths — no frozen tails, shorter demo)
 export const SECTION_DURATIONS = {
   s1: 600, // 0:00 – 0:20
   s2: 1500, // 0:20 – 1:10
@@ -21,8 +22,8 @@ export const SECTION_DURATIONS = {
   s6: 3750, // 5:05 – 7:10
   s7: 2700, // 7:10 – 8:40
   s8: 3600, // 8:40 – 10:40
-  s9: 7200, // 10:40 – 14:40
-  s10: 600, // 14:40 – 15:00
+  s9: 5040, // 10:40 – 13:28
+  s10: 600, // 13:28 – 13:48
 } as const;
 
 export const FULL_VIDEO_DURATION = Object.values(SECTION_DURATIONS).reduce(
