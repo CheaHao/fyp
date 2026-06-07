@@ -315,8 +315,8 @@ export class PriceHistoriesRepository {
         (array_agg(currency ORDER BY observed_at DESC))[1] AS currency
       FROM price_histories
       WHERE product_listing_id = ${productListingId}
-        AND observed_at >= ${startDate}
-        AND observed_at <= ${endDate}
+        AND DATE(observed_at AT TIME ZONE 'UTC') >= DATE(${startDate})
+        AND DATE(observed_at AT TIME ZONE 'UTC') <= DATE(${endDate})
       GROUP BY DATE(observed_at AT TIME ZONE 'UTC')
       ORDER BY date ASC
     `);
@@ -341,8 +341,8 @@ export class PriceHistoriesRepository {
       FROM price_histories ph
       INNER JOIN product_listings pl ON pl.product_listing_id = ph.product_listing_id
       WHERE pl.product_id = ${productId}
-        AND ph.observed_at >= ${startDate}
-        AND ph.observed_at <= ${endDate}
+        AND DATE(ph.observed_at AT TIME ZONE 'UTC') >= DATE(${startDate})
+        AND DATE(ph.observed_at AT TIME ZONE 'UTC') <= DATE(${endDate})
       GROUP BY DATE(ph.observed_at AT TIME ZONE 'UTC')
       ORDER BY date ASC
     `);
