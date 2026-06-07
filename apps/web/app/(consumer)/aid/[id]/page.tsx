@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Info,
   MapPinned,
+  Search,
   Store,
   Wallet,
 } from 'lucide-react';
@@ -17,6 +18,8 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { SaraRecommendationsPanel } from '@/components/aid/sara-recommendations-panel';
 import { useAidEligibleSupermarkets, useAidProgram } from '@/hooks/use-aid';
 import { useSupermarkets } from '@/hooks/use-retailers';
+import { getSupermarketLogoUrl } from '@/lib/supermarket-branding';
+import { FEATURED_SUPERMARKETS, MYKASIH_MERCHANTS } from '@/lib/mykasih-merchants';
 import { formatPrice } from '@/lib/utils';
 
 function matchesSara(text?: string | null) {
@@ -123,6 +126,7 @@ export default function AidProgramDetailPage() {
   });
 
   const [isSupermarketsExpanded, setIsSupermarketsExpanded] = useState(false);
+  const [supermarketSearch, setSupermarketSearch] = useState('');
 
   const supermarketNameById = useMemo(() => {
     return new Map((supermarketsData?.data ?? []).map((item) => [item.supermarketId, item.name]));
@@ -134,6 +138,37 @@ export default function AidProgramDetailPage() {
   );
   const eligibleCount = eligibleSupermarkets.length;
 
+  // The supermarket list is split into two sections: a fixed set of "featured"
+  // supermarkets that ValueTrack fully supports (logos, price tracking), and the
+  // rest of the MyKasih merchant partners (name only). Featured names are short
+  // brands (e.g. "AEON"); the MyKasih list holds their longer legal names
+  // (e.g. "AEON BiG"), so we exclude those from the long list by keyword match
+  // to avoid duplicates.
+  const otherMerchants = useMemo(() => {
+    const keywords = FEATURED_SUPERMARKETS.map((name) => name.trim().toLowerCase());
+    return MYKASIH_MERCHANTS.filter((name) => {
+      const lower = name.toLowerCase();
+      return !keywords.some((keyword) => lower.includes(keyword));
+    });
+  }, []);
+
+  const totalMerchantCount = FEATURED_SUPERMARKETS.length + otherMerchants.length;
+
+  const query = supermarketSearch.trim().toLowerCase();
+  const matchesQuery = (name: string) => !query || name.toLowerCase().includes(query);
+
+  const filteredFeatured = useMemo(
+    () => FEATURED_SUPERMARKETS.filter(matchesQuery),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [query],
+  );
+  const filteredOthers = useMemo(
+    () => otherMerchants.filter(matchesQuery),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [otherMerchants, query],
+  );
+  const filteredTotal = filteredFeatured.length + filteredOthers.length;
+
   const balanceStorageKey = useMemo(
     () => `aid-balance:${user?.userId ?? 'guest'}:${id || 'sara'}`,
     [id, user?.userId],
@@ -142,13 +177,10 @@ export default function AidProgramDetailPage() {
   const isSaraProgram = matchesSara(program?.name) || matchesSara(program?.description);
 
   const supermarketsPreview = useMemo(() => {
-    if (eligibleCount === 0) return 'No participating supermarkets linked yet.';
-    const names = eligibleSupermarkets
-      .slice(0, 3)
-      .map((item) => supermarketNameById.get(item.supermarketId) ?? item.supermarketId);
-    if (eligibleCount <= 3) return names.join(', ');
-    return `${names.join(', ')} +${eligibleCount - 3} more`;
-  }, [eligibleCount, eligibleSupermarkets, supermarketNameById]);
+    if (totalMerchantCount === 0) return 'No participating supermarkets linked yet.';
+    const names = FEATURED_SUPERMARKETS.slice(0, 3);
+    return `${names.join(', ')} +${totalMerchantCount - names.length} more`;
+  }, [totalMerchantCount]);
 
   if (programLoading || eligibilityLoading || supermarketsLoading) {
     return (
@@ -232,7 +264,7 @@ export default function AidProgramDetailPage() {
               </Link>
             </div>
 
-            {eligibleCount === 0 ? (
+            {totalMerchantCount === 0 ? (
               <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-600">
                 No participating supermarkets are currently linked to this program.
               </div>
@@ -242,9 +274,8 @@ export default function AidProgramDetailPage() {
                   <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
                     <Info className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
                     <p className="text-[11px] leading-relaxed text-amber-700">
-                      <span className="font-semibold">Disclaimer:</span> This is only part of the
-                      list. For the full list of participating supermarkets, please visit the
-                      MySara official website.
+                      <span className="font-semibold">Disclaimer:</span> Merchant list sourced from
+                      MyKasih. For the latest official list, please visit the MyKasih website.
                     </p>
                   </div>
                 ) : null}
@@ -255,11 +286,13 @@ export default function AidProgramDetailPage() {
                 >
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
-                      {isSupermarketsExpanded ? 'Hide supermarket list' : 'Show supermarket list'}
+                      {isSupermarketsExpanded
+                        ? 'Hide participating supermarkets'
+                        : 'Show participating supermarkets'}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-600">
                       {isSupermarketsExpanded
-                        ? 'Tap again to collapse the participating supermarkets.'
+                        ? `${totalMerchantCount} participating merchants — tap to collapse.`
                         : supermarketsPreview}
                     </p>
                   </div>
@@ -271,37 +304,90 @@ export default function AidProgramDetailPage() {
                 </button>
 
                 {isSupermarketsExpanded ? (
-                  <div className="mt-3 space-y-2">
-                    {eligibleSupermarkets.map((item) => {
-                      const supermarketName =
-                        supermarketNameById.get(item.supermarketId) ?? item.supermarketId;
-                      return (
-                        <div
-                          key={item.aidSupermarketEligibilityId}
-                          className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5"
-                        >
-                          <p className="text-sm font-medium text-slate-900">{supermarketName}</p>
-                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-                            Eligible
-                          </span>
-                        </div>
-                      );
-                    })}
+                  <div className="mt-3">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        value={supermarketSearch}
+                        onChange={(event) => setSupermarketSearch(event.target.value)}
+                        placeholder="Search merchant name..."
+                        className="h-10 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm outline-none ring-emerald-300 transition focus:ring-2"
+                      />
+                    </div>
+
+                    <p className="mt-2 px-1 text-[11px] text-slate-500">
+                      {filteredTotal} of {totalMerchantCount} merchants
+                    </p>
+
+                    {filteredTotal === 0 ? (
+                      <div className="mt-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
+                        No merchants match &ldquo;{supermarketSearch}&rdquo;.
+                      </div>
+                    ) : (
+                      <div className="mt-3 max-h-96 space-y-4 overflow-y-auto pr-1">
+                        {filteredFeatured.length > 0 ? (
+                          <div>
+                            <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-700">
+                              Featured supermarkets in this app
+                            </p>
+                            <div className="space-y-2">
+                              {filteredFeatured.map((name) => {
+                                const logoUrl = getSupermarketLogoUrl(name);
+                                return (
+                                  <div
+                                    key={`featured:${name}`}
+                                    className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/40 px-3 py-2.5"
+                                  >
+                                    <span className="inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-slate-200">
+                                      {logoUrl ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={logoUrl}
+                                          alt={name}
+                                          className="size-full object-contain p-1"
+                                        />
+                                      ) : (
+                                        <Store className="size-4 text-emerald-700" />
+                                      )}
+                                    </span>
+                                    <p className="text-sm font-semibold text-slate-900">{name}</p>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : null}
+
+                        {filteredOthers.length > 0 ? (
+                          <div>
+                            <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                              Other MyKasih merchants
+                            </p>
+                            <div className="space-y-2">
+                              {filteredOthers.map((name) => (
+                                <div
+                                  key={`other:${name}`}
+                                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5"
+                                >
+                                  <p className="text-sm font-medium text-slate-900">{name}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {eligibleSupermarkets.slice(0, 4).map((item) => {
-                      const supermarketName =
-                        supermarketNameById.get(item.supermarketId) ?? item.supermarketId;
-                      return (
-                        <span
-                          key={item.aidSupermarketEligibilityId}
-                          className="inline-flex rounded-full border border-slate-300 bg-white px-3 py-1 text-xs text-slate-700"
-                        >
-                          {supermarketName}
-                        </span>
-                      );
-                    })}
+                    {FEATURED_SUPERMARKETS.map((name) => (
+                      <span
+                        key={`chip:${name}`}
+                        className="inline-flex rounded-full border border-slate-300 bg-white px-3 py-1 text-xs text-slate-700"
+                      >
+                        {name}
+                      </span>
+                    ))}
                   </div>
                 )}
               </div>

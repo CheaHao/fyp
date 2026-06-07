@@ -761,7 +761,7 @@ export default function CartComparisonPage() {
             </p>
             <p>
               <span className="font-semibold">Note:</span> We only compare against supermarkets
-              listed in our system. This is for reference only — you can always shop at other
+              listed in our system. This is for reference only. You can always shop at other
               supermarkets not listed here.
             </p>
           </div>

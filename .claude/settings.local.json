@@ -82,7 +82,35 @@
       "Bash(npm run *)",
       "Bash(node -e \"const fs=require\\('fs'\\);const f='clip-s9-06-compare.mp4';const b=fs.readFileSync\\(f\\);const idx=b.indexOf\\('mvhd'\\);if\\(idx>=0\\){const o=idx+4;const ver=b[o];let dur;if\\(ver===0\\){const ts=b.readUInt32BE\\(o+12\\);const d=b.readUInt32BE\\(o+16\\);dur=d/ts;}else{const ts=b.readUInt32BE\\(o+20\\);const hi=b.readUInt32BE\\(o+24\\),lo=b.readUInt32BE\\(o+28\\);dur=\\(hi*2**32+lo\\)/ts;}console.log\\(f, dur.toFixed\\(2\\)+'s =', Math.round\\(dur*30\\),'frames @30fps'\\);}\")",
       "Bash(perl -i -pe 's/ span=\\\\{s\\\\.dur\\\\}//g' Section09Demo.tsx)",
-      "PowerShell($f = \\(Get-Command ffmpeg -ErrorAction SilentlyContinue\\); if \\($f\\) { $f.Source } else { \"ffmpeg not on PATH\" })"
+      "PowerShell($f = \\(Get-Command ffmpeg -ErrorAction SilentlyContinue\\); if \\($f\\) { $f.Source } else { \"ffmpeg not on PATH\" })",
+      "WebFetch(domain:www.mykasih.com.my)",
+      "Bash(node -e \"const w=require\\('./apps/web/package.json'\\).scripts; const m=require\\('./apps/mobile/package.json'\\).scripts; console.log\\('WEB:',JSON.stringify\\(w,null,1\\)\\); console.log\\('MOBILE:',JSON.stringify\\(m,null,1\\)\\);\")",
+      "Bash(echo \"---MOBILE EXIT: $?---\")",
+      "Bash(echo \"---WEB EXIT: $?---\")",
+      "Bash(grep -vE \"ignoreDeprecations|^$|> |type-check\")",
+      "Bash(cd /d/dev/valuetrack && grep -n \"eligibleCount\\\\|supermarketsPreview\\\\|supermarketPreview\\\\|eligibleSupermarkets\\\\.slice\" \"apps/web/app/\\(consumer\\)/aid/[id]/page.tsx\" \"apps/mobile/components/aid/SaraSummary.tsx\")",
+      "Read(//d/d/dev/valuetrack/apps/web/app/\\(consumer\\)/**)",
+      "Bash(python -c \"import playwright; print\\('py playwright', playwright.__version__\\)\" 2>&1; ls ~/AppData/Local/ms-playwright 2>/dev/null | head)",
+      "Read(//c/Users/cch/AppData/Local/ms-playwright/**)",
+      "Bash(curl -s \"http://localhost:3001/api/v1/aid/programs?page=1&limit=20\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"http://localhost:3001/api/v1/aid/programs?page=1&limit=5\")",
+      "WebFetch(domain:valuetrack.vercel.app)",
+      "Bash(rm -f /d/dev/valuetrack/scripts/eyeball-aid.py /tmp/verify.py /tmp/web-dev.log; rmdir /d/dev/valuetrack/scripts 2>/dev/null; echo cleaned)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3001/)",
+      "Bash(tasklist)",
+      "Bash(npx --yes kill-port 3001)",
+      "Bash(curl -s -o /dev/null -w \"warmup1=%{http_code}\\\\n\" \"http://localhost:3001/aid/a1b2c3d4-e5f6-7890-abcd-ef1234567890\")",
+      "Bash(curl -s -o /dev/null -w \"warmup2=%{http_code}\\\\n\" \"http://localhost:3001/aid/a1b2c3d4-e5f6-7890-abcd-ef1234567890\")",
+      "Bash(node scripts/check-featured.mjs)",
+      "Bash(node --input-type=module -e ' *)",
+      "Bash(curl -s -o /dev/null -w \"warmup=%{http_code}\\\\n\" \"http://localhost:3001/aid/a1b2c3d4-e5f6-7890-abcd-ef1234567890\")",
+      "Bash(rm -f scripts/eyeball.py)",
+      "Bash(rmdir scripts *)",
+      "Bash(grep -E \"\\\\.sql$\")",
+      "PowerShell(Set-Location d:\\\\dev\\\\valuetrack\\\\apps\\\\api; node scripts/check-stores.js; Write-Host \"exit: $LASTEXITCODE\")"
+    ],
+    "additionalDirectories": [
+      "\\tmp"
     ]
   }
 }

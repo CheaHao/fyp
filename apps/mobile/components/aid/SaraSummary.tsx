@@ -1,10 +1,27 @@
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ChevronDown, ChevronRight, Info, MapPinned, Store, Wallet } from 'lucide-react-native';
+import {
+  ActivityIndicator,
+  Image,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {
+  ChevronDown,
+  ChevronRight,
+  Info,
+  MapPinned,
+  Search,
+  Store,
+  Wallet,
+} from 'lucide-react-native';
 
 import { useAidEligibleSupermarkets } from '@/hooks/use-aid';
 import { useSupermarkets } from '@/hooks/use-retailers';
 import { getSupermarketImage } from '@/lib/supermarket-branding';
+import { FEATURED_SUPERMARKETS, MYKASIH_MERCHANTS } from '@/lib/mykasih-merchants';
 import { useTheme, typography, spacing, radius } from '@/lib/theme';
 import { formatPrice } from '@/lib/utils';
 import { Card, EmptyState } from '@/components/ui';
@@ -70,41 +87,55 @@ export function SaraSummary({
   onOpenMap,
 }: SaraSummaryProps) {
   const theme = useTheme();
-  const { data: supermarketsData, isLoading: supermarketsLoading } = useSupermarkets();
+  const { isLoading: supermarketsLoading } = useSupermarkets();
 
   const programId = program?.aidProgramId ?? '';
   const { data: eligibilityData, isLoading: eligibilityLoading } =
     useAidEligibleSupermarkets(programId);
   const eligibleRecords = eligibilityData ?? [];
 
-  const supermarketNameById = useMemo(() => {
-    const items = supermarketsData?.data ?? [];
-    return new Map(items.map((item) => [item.supermarketId, item.name]));
-  }, [supermarketsData?.data]);
-
-  const eligibleSupermarkets = useMemo(
-    () => eligibleRecords.filter((item) => item.eligible === true),
+  const eligibleCount = useMemo(
+    () => eligibleRecords.filter((item) => item.eligible === true).length,
     [eligibleRecords],
   );
-  const eligibleCount = eligibleSupermarkets.length;
 
   const [isSupermarketsExpanded, setIsSupermarketsExpanded] = useState(false);
+  const [supermarketSearch, setSupermarketSearch] = useState('');
+
+  // The list is split into a fixed set of "featured" supermarkets that the app
+  // fully supports (logos, price tracking) and the rest of the MyKasih merchant
+  // partners (name only). Featured names are short brands (e.g. "AEON"); the
+  // MyKasih list holds their longer legal names (e.g. "AEON BiG"), so we exclude
+  // those from the long list by keyword match to avoid duplicates.
+  const otherMerchants = useMemo(() => {
+    const keywords = FEATURED_SUPERMARKETS.map((name) => name.trim().toLowerCase());
+    return MYKASIH_MERCHANTS.filter((name) => {
+      const lower = name.toLowerCase();
+      return !keywords.some((keyword) => lower.includes(keyword));
+    });
+  }, []);
+
+  const totalMerchantCount = FEATURED_SUPERMARKETS.length + otherMerchants.length;
+
+  const query = supermarketSearch.trim().toLowerCase();
+
+  const filteredFeatured = useMemo(
+    () => FEATURED_SUPERMARKETS.filter((name) => !query || name.toLowerCase().includes(query)),
+    [query],
+  );
+  const filteredOthers = useMemo(
+    () => otherMerchants.filter((name) => !query || name.toLowerCase().includes(query)),
+    [otherMerchants, query],
+  );
+  const filteredTotal = filteredFeatured.length + filteredOthers.length;
 
   const isSaraProgram = matchesSara(program?.name) || matchesSara(program?.description);
 
   const supermarketPreview = useMemo(() => {
-    if (eligibleCount === 0) return 'No participating supermarkets linked yet.';
-
-    const names = eligibleSupermarkets
-      .slice(0, 2)
-      .map((item) => supermarketNameById.get(item.supermarketId) ?? item.supermarketId);
-
-    if (eligibleCount <= 2) {
-      return names.join(', ');
-    }
-
-    return `${names.join(', ')} +${eligibleCount - 2} more`;
-  }, [eligibleCount, eligibleSupermarkets, supermarketNameById]);
+    if (totalMerchantCount === 0) return 'No participating supermarkets linked yet.';
+    const names = FEATURED_SUPERMARKETS.slice(0, 2);
+    return `${names.join(', ')} +${totalMerchantCount - names.length} more`;
+  }, [totalMerchantCount]);
 
   if (loading || !program || eligibilityLoading || supermarketsLoading) {
     return (
@@ -150,20 +181,19 @@ export function SaraSummary({
           </View>
         </View>
 
-        {isSaraProgram && eligibleCount > 0 ? (
+        {isSaraProgram && totalMerchantCount > 0 ? (
           <View style={styles.disclaimer}>
             <Info size={14} color="#f59e0b" style={{ marginTop: 1, flexShrink: 0 }} />
             <Text style={styles.disclaimerText}>
-              <Text style={{ fontWeight: '600' }}>Disclaimer:</Text> This is only part of the list.
-              For the full list of participating supermarkets, please visit the MySara official
-              website.
+              <Text style={{ fontWeight: '600' }}>Disclaimer:</Text> Merchant list sourced from
+              MyKasih. For the latest official list, please visit the MyKasih website.
             </Text>
           </View>
         ) : null}
 
-        {eligibleCount === 0 ? (
+        {totalMerchantCount === 0 ? (
           <EmptyState
-            title="No eligible supermarkets"
+            title="No participating supermarkets"
             description="No participating supermarkets are currently linked to this program."
           />
         ) : (
@@ -181,11 +211,13 @@ export function SaraSummary({
             >
               <View style={styles.supermarketAccordionCopy}>
                 <Text style={[typography.captionMedium, { color: theme.colors.text }]}>
-                  {isSupermarketsExpanded ? 'Hide supermarket list' : 'Show supermarket list'}
+                  {isSupermarketsExpanded
+                    ? 'Hide participating supermarkets'
+                    : 'Show participating supermarkets'}
                 </Text>
                 <Text style={[typography.small, { color: theme.colors.textSecondary }]}>
                   {isSupermarketsExpanded
-                    ? 'Tap to collapse the participating supermarkets.'
+                    ? `${totalMerchantCount} participating merchants — tap to collapse.`
                     : supermarketPreview}
                 </Text>
               </View>
@@ -201,81 +233,152 @@ export function SaraSummary({
             </TouchableOpacity>
 
             {isSupermarketsExpanded ? (
-              eligibleSupermarkets.map((store, index) => {
-                const supermarketName =
-                  supermarketNameById.get(store.supermarketId) ?? store.supermarketId;
-                const supermarketLogo = getSupermarketImage(supermarketName);
-                const isLotus = supermarketName.toLowerCase().includes('lotus');
+              <>
+                <View
+                  style={[
+                    styles.searchRow,
+                    { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+                  ]}
+                >
+                  <Search size={16} color={theme.colors.textTertiary} />
+                  <TextInput
+                    value={supermarketSearch}
+                    onChangeText={setSupermarketSearch}
+                    placeholder="Search merchant name..."
+                    placeholderTextColor={theme.colors.textTertiary}
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    style={[styles.searchInput, { color: theme.colors.text }]}
+                  />
+                </View>
 
-                return (
-                  <View
-                    key={store.aidSupermarketEligibilityId}
+                <Text
+                  style={[
+                    typography.small,
+                    { color: theme.colors.textSecondary, marginBottom: spacing.xs },
+                  ]}
+                >
+                  {filteredTotal} of {totalMerchantCount} merchants
+                </Text>
+
+                {filteredTotal === 0 ? (
+                  <Text
                     style={[
-                      styles.storeRow,
-                      index !== eligibleCount - 1 && {
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                        borderBottomColor: theme.colors.border,
+                      typography.caption,
+                      {
+                        color: theme.colors.textSecondary,
+                        paddingVertical: spacing.md,
+                        textAlign: 'center',
                       },
                     ]}
                   >
-                    <View style={[styles.storeLogo, { backgroundColor: theme.colors.background }]}>
-                      {supermarketLogo ? (
-                        <Image
-                          source={supermarketLogo}
-                          resizeMode={isLotus ? 'cover' : 'contain'}
-                          style={isLotus ? styles.storeLogoImageLotus : styles.storeLogoImage}
-                        />
-                      ) : (
-                        <Store size={16} color={theme.colors.primary} />
-                      )}
-                    </View>
-                    <Text
-                      style={[
-                        typography.captionMedium,
-                        styles.storeName,
-                        { color: theme.colors.text },
-                      ]}
-                    >
-                      {supermarketName}
-                    </Text>
-                    <View
-                      style={[styles.storeBadge, { backgroundColor: theme.colors.primary + '12' }]}
-                    >
-                      <Text
-                        style={[
-                          typography.small,
-                          { color: theme.colors.primary, fontWeight: '600' },
-                        ]}
-                      >
-                        Eligible
-                      </Text>
-                    </View>
-                  </View>
-                );
-              })
+                    No merchants match &ldquo;{supermarketSearch}&rdquo;.
+                  </Text>
+                ) : (
+                  <>
+                    {filteredFeatured.length > 0 ? (
+                      <>
+                        <Text style={[styles.sectionLabel, { color: theme.colors.primary }]}>
+                          Featured supermarkets in this app
+                        </Text>
+                        {filteredFeatured.map((name, index) => {
+                          const supermarketLogo = getSupermarketImage(name);
+                          const isLotus = name.toLowerCase().includes('lotus');
+
+                          return (
+                            <View
+                              key={`featured:${name}`}
+                              style={[
+                                styles.storeRow,
+                                index !== filteredFeatured.length - 1 && {
+                                  borderBottomWidth: StyleSheet.hairlineWidth,
+                                  borderBottomColor: theme.colors.border,
+                                },
+                              ]}
+                            >
+                              <View
+                                style={[
+                                  styles.storeLogo,
+                                  { backgroundColor: theme.colors.background },
+                                ]}
+                              >
+                                {supermarketLogo ? (
+                                  <Image
+                                    source={supermarketLogo}
+                                    resizeMode={isLotus ? 'cover' : 'contain'}
+                                    style={
+                                      isLotus ? styles.storeLogoImageLotus : styles.storeLogoImage
+                                    }
+                                  />
+                                ) : (
+                                  <Store size={16} color={theme.colors.primary} />
+                                )}
+                              </View>
+                              <Text
+                                style={[
+                                  typography.captionMedium,
+                                  styles.storeName,
+                                  { color: theme.colors.text },
+                                ]}
+                              >
+                                {name}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </>
+                    ) : null}
+
+                    {filteredOthers.length > 0 ? (
+                      <>
+                        <Text
+                          style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}
+                        >
+                          Other MyKasih merchants
+                        </Text>
+                        {filteredOthers.map((name, index) => (
+                          <View
+                            key={`other:${name}`}
+                            style={[
+                              styles.storeRow,
+                              index !== filteredOthers.length - 1 && {
+                                borderBottomWidth: StyleSheet.hairlineWidth,
+                                borderBottomColor: theme.colors.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                typography.captionMedium,
+                                styles.storeName,
+                                { color: theme.colors.text },
+                              ]}
+                            >
+                              {name}
+                            </Text>
+                          </View>
+                        ))}
+                      </>
+                    ) : null}
+                  </>
+                )}
+              </>
             ) : (
               <View style={styles.previewBadgeRow}>
-                {eligibleSupermarkets.slice(0, 3).map((store) => {
-                  const supermarketName =
-                    supermarketNameById.get(store.supermarketId) ?? store.supermarketId;
-
-                  return (
-                    <View
-                      key={store.aidSupermarketEligibilityId}
-                      style={[
-                        styles.previewBadge,
-                        {
-                          backgroundColor: theme.colors.background,
-                          borderColor: theme.colors.border,
-                        },
-                      ]}
-                    >
-                      <Text style={[typography.small, { color: theme.colors.text }]}>
-                        {supermarketName}
-                      </Text>
-                    </View>
-                  );
-                })}
+                {FEATURED_SUPERMARKETS.map((name) => (
+                  <View
+                    key={`chip:${name}`}
+                    style={[
+                      styles.previewBadge,
+                      {
+                        backgroundColor: theme.colors.background,
+                        borderColor: theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[typography.small, { color: theme.colors.text }]}>{name}</Text>
+                  </View>
+                ))}
               </View>
             )}
           </>
@@ -403,6 +506,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    height: 42,
+    marginBottom: spacing.sm,
+  },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    padding: 0,
+  },
   storeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -436,11 +562,6 @@ const styles = StyleSheet.create({
   },
   storeName: {
     flex: 1,
-  },
-  storeBadge: {
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
   },
   previewBadgeRow: {
     flexDirection: 'row',

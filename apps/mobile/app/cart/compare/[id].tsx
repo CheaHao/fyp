@@ -713,7 +713,7 @@ export default function CartCompareScreen() {
                 }}
               >
                 <Text style={{ fontWeight: '600' }}>Note:</Text> We only compare against
-                supermarkets listed in our system. This is for reference only — you can always shop
+                supermarkets listed in our system. This is for reference only. You can always shop
                 at other supermarkets not listed here.
               </Text>
             </View>

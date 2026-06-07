@@ -266,8 +266,8 @@ function ConsumerFooter() {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(163,230,53,0.15),transparent_48%)]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/35" />
       <div className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-4">
-          <div className="col-span-2 sm:col-span-1">
+        <div className="flex flex-col gap-8 sm:flex-row sm:gap-24">
+          <div className="max-w-xs">
             <Link href="/home" className="flex items-center gap-2">
               <span className="font-display text-base font-semibold text-emerald-50">
                 ValueTrack
@@ -290,28 +290,6 @@ function ConsumerFooter() {
                   Categories
                 </Link>
               </li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="mb-2 text-sm font-semibold text-emerald-50">Account</h4>
-            <ul className="space-y-1.5 text-sm text-emerald-100/80">
-              <li>
-                <Link href="/carts" className="transition-colors hover:text-lime-200">
-                  My Cart
-                </Link>
-              </li>
-              <li>
-                <Link href="/login" className="transition-colors hover:text-lime-200">
-                  Sign In
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="mb-2 text-sm font-semibold text-emerald-50">Data Sources</h4>
-            <ul className="space-y-1.5 text-sm text-emerald-100/80">
-              <li className="transition-colors hover:text-lime-200">OpenDOSM</li>
-              <li className="transition-colors hover:text-lime-200">KPDN Malaysia</li>
             </ul>
           </div>
         </div>
