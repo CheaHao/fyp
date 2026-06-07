@@ -95,9 +95,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends xvfb \
 #   --max-old-space-size MUST sit BELOW the container's memory limit, leaving
 #   headroom for Chromium (~0.5–1 GB) and native/off-heap allocations. The old
 #   value of 8192 (8 GB) exceeded the 3 GB container cap, so V8 never triggered
-#   GC before the kernel cgroup OOM-killed the process mid-ingestion. At 1536 MB
-#   V8 garbage-collects aggressively well under the cap and the worker survives
-#   full multi-adapter runs. If the container limit is raised, raise this too
-#   (keep it ≈ limit − 1024 MB).
-#   --expose-gc lets the ingestion service hint a GC between adapters.
-CMD ["sh", "-c", "rm -f /tmp/.X99-lock && Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp & sleep 1 && DISPLAY=:99 node --max-old-space-size=1536 --expose-gc dist/worker.js"]
+#   GC before the kernel cgroup OOM-killed the process mid-ingestion. 1536 MB
+#   was then too tight — Pandan's pass-2 (~9,600 detail fetches) hit the V8 heap
+#   limit. Since adapters run SEQUENTIALLY (one working set live at a time),
+#   2560 MB is safe: 2560 heap + ~500 MB Chromium/off-heap ≈ under the 3 GB cap.
+#   If the container limit changes, keep heap ≈ limit − 512 MB.
+#   --expose-gc lets the adapters/ingestion service hint a GC mid-run.
+CMD ["sh", "-c", "rm -f /tmp/.X99-lock && Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp & sleep 1 && DISPLAY=:99 node --max-old-space-size=2560 --expose-gc dist/worker.js"]

@@ -39,16 +39,19 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
     # Override CMD to cap Node.js heap BELOW the 3 GB container limit. The
     # DigitalOcean prod VM has ~3.8 GB RAM (no swap). The heap MUST be under the
-    # container memory cap (with ~1 GB headroom for Chromium + off-heap), or V8
-    # grows its heap toward the limit and the kernel OOM-killer fires mid-scrape
-    # before V8 ever garbage-collects. 4096 (the previous value) exceeded the
-    # 3 GB cap and caused exactly that OOM loop. 1536 MB leaves safe headroom.
-    # --expose-gc lets IngestionService hint a GC between adapters.
+    # container memory cap (with headroom for Chromium + off-heap), or V8 grows
+    # its heap toward the limit and either V8 throws "heap limit reached" or the
+    # kernel OOM-killer fires mid-scrape. 4096 (an earlier value) exceeded the
+    # 3 GB cap and caused an OOM loop. 1536 was too tight — Pandan's pass-2
+    # (~9,600 detail-page fetches) hit the V8 heap limit. Adapters now run
+    # SEQUENTIALLY (only one adapter's working set is live), so 2560 MB is safe:
+    # 2560 heap + ~500 MB Chromium/off-heap ≈ under the 3 GB cap.
+    # --expose-gc lets the adapters/IngestionService hint a GC mid-run.
     command: >
       sh -c "rm -f /tmp/.X99-lock &&
              Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
              sleep 1 &&
-             DISPLAY=:99 node --max-old-space-size=1536 --expose-gc dist/worker.js"
+             DISPLAY=:99 node --max-old-space-size=2560 --expose-gc dist/worker.js"
     deploy:
       resources:
         limits:
