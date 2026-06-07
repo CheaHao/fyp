@@ -86,36 +86,45 @@ export class PriceHistoriesRepository {
   async createBatch(items: NewPriceHistory[]): Promise<PriceHistory[]> {
     if (items.length === 0) return [];
 
-    const valueFragments = items.map(
-      (item) =>
-        sql`(${item.productListingId}, ${item.price}, ${item.unitPrice ?? null}, ${item.unitPriceUnit ?? null}, ${item.currency ?? 'MYR'}, ${item.observedAt}, ${item.source}, ${item.sourceBatchId ?? null})`,
-    );
+    // 8 parameters per row; stay well under PostgreSQL's 65535 limit
+    const CHUNK_SIZE = 500;
+    const allRows: PriceHistory[] = [];
 
-    const rows = await this.db.execute<PriceHistory>(sql`
-      INSERT INTO ${priceHistories} (
-        product_listing_id, price, unit_price, unit_price_unit,
-        currency, observed_at, source, source_batch_id
-      ) VALUES ${sql.join(valueFragments, sql`, `)}
-      ON CONFLICT (product_listing_id, (DATE(observed_at AT TIME ZONE 'UTC')), source)
-      DO UPDATE SET
-        price = EXCLUDED.price,
-        unit_price = EXCLUDED.unit_price,
-        unit_price_unit = EXCLUDED.unit_price_unit,
-        currency = EXCLUDED.currency,
-        observed_at = EXCLUDED.observed_at,
-        source_batch_id = EXCLUDED.source_batch_id
-      RETURNING
-        price_history_id    AS "priceHistoryId",
-        product_listing_id  AS "productListingId",
-        price,
-        unit_price          AS "unitPrice",
-        unit_price_unit     AS "unitPriceUnit",
-        currency,
-        observed_at         AS "observedAt",
-        source,
-        source_batch_id     AS "sourceBatchId"
-    `);
-    return rows.rows;
+    for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+      const chunk = items.slice(i, i + CHUNK_SIZE);
+      const valueFragments = chunk.map(
+        (item) =>
+          sql`(${item.productListingId}, ${item.price}, ${item.unitPrice ?? null}, ${item.unitPriceUnit ?? null}, ${item.currency ?? 'MYR'}, ${item.observedAt}, ${item.source}, ${item.sourceBatchId ?? null})`,
+      );
+
+      const rows = await this.db.execute<PriceHistory>(sql`
+        INSERT INTO ${priceHistories} (
+          product_listing_id, price, unit_price, unit_price_unit,
+          currency, observed_at, source, source_batch_id
+        ) VALUES ${sql.join(valueFragments, sql`, `)}
+        ON CONFLICT (product_listing_id, (DATE(observed_at AT TIME ZONE 'UTC')), source)
+        DO UPDATE SET
+          price = EXCLUDED.price,
+          unit_price = EXCLUDED.unit_price,
+          unit_price_unit = EXCLUDED.unit_price_unit,
+          currency = EXCLUDED.currency,
+          observed_at = EXCLUDED.observed_at,
+          source_batch_id = EXCLUDED.source_batch_id
+        RETURNING
+          price_history_id    AS "priceHistoryId",
+          product_listing_id  AS "productListingId",
+          price,
+          unit_price          AS "unitPrice",
+          unit_price_unit     AS "unitPriceUnit",
+          currency,
+          observed_at         AS "observedAt",
+          source,
+          source_batch_id     AS "sourceBatchId"
+      `);
+      allRows.push(...rows.rows);
+    }
+
+    return allRows;
   }
 
   /**
