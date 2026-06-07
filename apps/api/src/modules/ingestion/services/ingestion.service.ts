@@ -313,28 +313,41 @@ export class IngestionService {
       `[${adapter.name}] Fast path: ${batchPriceWrites.length} batch-written, ${pricesSkippedDedup} deduped, ${unmatchedProducts.length} unmatched`,
     );
 
-    // ── PHASE 3: SLOW PATH — unmatched products (individual) ─────────────
-    for (const product of unmatchedProducts) {
-      try {
-        await options?.assertCanContinue?.();
-        const result = await this.processScrapedProduct(
-          product,
-          adapter.supermarketId,
-          batchId,
-          now,
-        );
+    // ── PHASE 3: SLOW PATH — unmatched products (parallel chunks) ────────
+    // Each unmatched product needs 3-6 sequential DB round-trips (barcode +
+    // SKU + fuzzy pg_trgm match, then create/upsert). Done one-at-a-time this
+    // was ~57 products/min — hours for a full catalog's worth of new SKUs.
+    // The per-product work is independent and read-heavy, so process in
+    // concurrent chunks. Chunk size is kept under the DB pool (max: 20) so the
+    // concurrent queries don't exhaust connections and hit connectionTimeout.
+    // ~12x faster than one-at-a-time. Stop checks run per chunk so admin
+    // cancellation still terminates promptly.
+    const SLOW_CHUNK_SIZE = 12;
+    for (let i = 0; i < unmatchedProducts.length; i += SLOW_CHUNK_SIZE) {
+      await options?.assertCanContinue?.();
+      const chunk = unmatchedProducts.slice(i, i + SLOW_CHUNK_SIZE);
 
-        if (result === 'updated') pricesUpdated++;
-        else if (result === 'dedup') pricesSkippedDedup++;
-        else if (result === 'discovered') discoveredNew++;
-      } catch (err) {
-        // Re-throw stop signals so they terminate the loop immediately
-        if (err instanceof Error && err.name === 'StopRequestedError') {
-          throw err;
+      const results = await Promise.allSettled(
+        chunk.map((product) =>
+          this.processScrapedProduct(product, adapter.supermarketId, batchId, now),
+        ),
+      );
+
+      for (let j = 0; j < results.length; j++) {
+        const r = results[j];
+        if (r.status === 'fulfilled') {
+          if (r.value === 'updated') pricesUpdated++;
+          else if (r.value === 'dedup') pricesSkippedDedup++;
+          else if (r.value === 'discovered') discoveredNew++;
+        } else {
+          // Re-throw stop signals so they terminate the loop immediately
+          if (r.reason instanceof Error && r.reason.name === 'StopRequestedError') {
+            throw r.reason;
+          }
+          const msg = `Error processing ${chunk[j].retailerSku}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`;
+          this.logger.error(msg);
+          errors.push(msg);
         }
-        const msg = `Error processing ${product.retailerSku}: ${err instanceof Error ? err.message : String(err)}`;
-        this.logger.error(msg);
-        errors.push(msg);
       }
     }
 
@@ -402,12 +415,15 @@ export class IngestionService {
           }
           return this.upsertPrice(existingListing.productListingId, productByBarcode.productId, product, batchId, observedAt);
         }
-        const newListing = await this.productListingsService.create({
+        // Use findOrCreate (INSERT ... ON CONFLICT DO NOTHING) instead of a
+        // plain create so concurrent slow-path chunks can't collide on the
+        // same (retailer_sku, supermarket_id) unique constraint.
+        const newListing = await this.productListingsRepository.findOrCreateBySkuAndSupermarket({
           productId: productByBarcode.productId,
           supermarketId,
           retailerSku: product.retailerSku,
-          sourceUrl: product.sourceUrl,
-          barcode: product.barcode,
+          sourceUrl: product.sourceUrl ?? null,
+          barcode: product.barcode ?? null,
         });
         return this.upsertPrice(newListing.productListingId, productByBarcode.productId, product, batchId, observedAt);
       }
