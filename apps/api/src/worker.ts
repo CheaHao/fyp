@@ -18,6 +18,24 @@ import { WorkerAppModule } from './worker-app.module';
 async function bootstrap() {
   const logger = new Logger('WorkerBootstrap');
 
+  // Survive stray async errors. The scrapers fire thousands of fetches per run
+  // (Pandan alone fetches ~9,600 product pages); a single rejected promise that
+  // escapes a try/catch would otherwise crash the Node process — Node's default
+  // for an unhandledRejection is to terminate, sometimes with exit code 0, which
+  // looked like a clean shutdown but was actually killing in-flight ingestion
+  // jobs mid-run. Log and keep running instead; BullMQ's own error handling
+  // deals with genuinely failed jobs.
+  process.on('unhandledRejection', (reason) => {
+    logger.error(
+      `Unhandled promise rejection (continuing): ${
+        reason instanceof Error ? reason.stack || reason.message : String(reason)
+      }`,
+    );
+  });
+  process.on('uncaughtException', (error) => {
+    logger.error(`Uncaught exception (continuing): ${error.stack || error.message}`);
+  });
+
   // Create standalone app — no HTTP server
   const app = await NestFactory.createApplicationContext(WorkerAppModule);
 

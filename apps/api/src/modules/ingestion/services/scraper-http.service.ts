@@ -59,6 +59,9 @@ export class ScraperHttpService {
   private readonly cacheDir: string;
   private readonly baseDelayMs: number;
   private readonly concurrency: number;
+  /** Per-request timeout (ms). A hung socket must not stall a scrape queue
+   *  forever or surface as an unhandled rejection that can kill the worker. */
+  private readonly requestTimeoutMs: number;
   /**
    * Per-host p-queues — each retailer website gets its own rate-limited
    * queue so adapters scraping different sites run truly in parallel.
@@ -73,6 +76,7 @@ export class ScraperHttpService {
     this.cacheTtlMs = Number(this.configService.get('SCRAPE_CACHE_TTL_MS', 3600000)); // 1h
     this.baseDelayMs = Number(this.configService.get('SCRAPE_BASE_DELAY_MS', 800));
     this.concurrency = Number(this.configService.get('SCRAPE_CONCURRENCY', 3));
+    this.requestTimeoutMs = Number(this.configService.get('SCRAPE_REQUEST_TIMEOUT_MS', 20000));
     this.cacheDir = join(process.cwd(), '.cache', 'scraper');
 
     if (!existsSync(this.cacheDir)) {
@@ -158,6 +162,9 @@ export class ScraperHttpService {
           ...options?.headers,
         },
         ...(fetchOpts?.body ? { body: fetchOpts.body } : {}),
+        // Abort hung connections so a single stalled socket can't block the
+        // queue forever or bubble up as a process-killing unhandled rejection.
+        signal: AbortSignal.timeout(this.requestTimeoutMs),
       });
 
       if (response.status === 429 || response.status === 503) {
@@ -214,6 +221,8 @@ export class ScraperHttpService {
           Accept: 'text/html,application/xhtml+xml',
           ...options?.headers,
         },
+        // Abort hung connections — see fetchJson for why this matters.
+        signal: AbortSignal.timeout(this.requestTimeoutMs),
       });
 
       if (response.status === 429 || response.status === 503) {
