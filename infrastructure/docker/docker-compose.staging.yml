@@ -35,12 +35,14 @@ services:
       SCRAPE_CONCURRENCY: "2"               # Reduced for 1-OCPU staging VM
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
-    # Override CMD to reduce Node.js heap from 8192 MB to 3072 MB for staging
+    # Override CMD to cap Node.js heap at 3072 MB (under the 4 GB container
+    # limit, leaving ~1 GB headroom for Chromium + off-heap). --expose-gc lets
+    # IngestionService hint a GC between adapters.
     command: >
       sh -c "rm -f /tmp/.X99-lock &&
              Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
              sleep 1 &&
-             DISPLAY=:99 node --max-old-space-size=3072 dist/worker.js"
+             DISPLAY=:99 node --max-old-space-size=3072 --expose-gc dist/worker.js"
     deploy:
       resources:
         limits:

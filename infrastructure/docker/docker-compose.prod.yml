@@ -37,14 +37,18 @@ services:
       SCRAPE_CONCURRENCY: ${SCRAPE_CONCURRENCY:-5}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
-    # Override CMD to cap Node.js heap at 2048 MB — the DigitalOcean prod VM has
-    # 3.8 GB RAM (no swap). Dockerfile default is 8192 MB (sized for Oracle 18 GB),
-    # which causes the kernel OOM killer to fire mid-scrape on this VM.
+    # Override CMD to cap Node.js heap BELOW the 3 GB container limit. The
+    # DigitalOcean prod VM has ~3.8 GB RAM (no swap). The heap MUST be under the
+    # container memory cap (with ~1 GB headroom for Chromium + off-heap), or V8
+    # grows its heap toward the limit and the kernel OOM-killer fires mid-scrape
+    # before V8 ever garbage-collects. 4096 (the previous value) exceeded the
+    # 3 GB cap and caused exactly that OOM loop. 1536 MB leaves safe headroom.
+    # --expose-gc lets IngestionService hint a GC between adapters.
     command: >
       sh -c "rm -f /tmp/.X99-lock &&
              Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp &
              sleep 1 &&
-             DISPLAY=:99 node --max-old-space-size=4096 dist/worker.js"
+             DISPLAY=:99 node --max-old-space-size=1536 --expose-gc dist/worker.js"
     deploy:
       resources:
         limits:

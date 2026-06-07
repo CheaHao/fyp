@@ -98,30 +98,38 @@ export class IngestionService {
       return [];
     }
 
-    // Run adapters in parallel — each adapter scrapes a different website
-    // so there's no contention. The shared p-queue rate-limits HTTP requests
-    // per hostname, so parallel adapters don't amplify load on any single site.
+    // Run adapters SEQUENTIALLY — one at a time — to cap peak memory.
     //
-    // Promise.allSettled rather than Promise.all — one adapter failing (e.g. AEON
-    // DataDome ban) must not cancel all other retailers. Rejected adapters are
-    // logged but do not prevent the remaining summaries from being returned.
-    const results = await Promise.allSettled(
-      targets.map(async (adapter) => {
-        await options?.assertCanContinue?.();
-        return this.runAdapterIngestion(adapter, options, options?.jobId);
-      }),
-    );
-
+    // Running all adapters in parallel held every adapter's full ScrapeResult
+    // (tens of thousands of product objects) in memory at once, AND spun up
+    // AEON's Chromium instance alongside the HTTP adapters. On a 3 GB worker
+    // container this peaked over the cgroup limit and the kernel OOM-killed the
+    // process mid-run, leaving jobs stuck. Sequential execution bounds peak
+    // memory to a single adapter's working set; each adapter's scrape data is
+    // eligible for GC once its iteration completes. The per-hostname rate
+    // limiting is unaffected (different sites never contended anyway).
+    //
+    // One adapter failing (e.g. AEON DataDome ban) must not abort the rest, so
+    // each iteration is wrapped — non-stop errors are logged and skipped, while
+    // a StopRequestedError propagates to halt the whole run.
     const summaries: IngestionRunSummary[] = [];
-    for (const result of results) {
-      if (result.status === 'fulfilled') {
-        summaries.push(result.value);
-      } else {
-        // Only log errors that aren't stop signals
-        const err = result.reason;
-        if (!(err instanceof Error && err.name === 'StopRequestedError')) {
-          this.logger.error(`Adapter failed: ${err}`);
+    for (const adapter of targets) {
+      try {
+        await options?.assertCanContinue?.();
+        const summary = await this.runAdapterIngestion(adapter, options, options?.jobId);
+        summaries.push(summary);
+      } catch (err) {
+        if (err instanceof Error && err.name === 'StopRequestedError') {
+          throw err;
         }
+        this.logger.error(`Adapter failed: ${err}`);
+      }
+
+      // Encourage prompt reclamation of the just-finished adapter's working set
+      // before the next adapter allocates its own. Best-effort: only runs when
+      // Node was started with --expose-gc.
+      if (typeof global.gc === 'function') {
+        global.gc();
       }
     }
 
@@ -334,6 +342,15 @@ export class IngestionService {
     this.logger.log(
       `[${adapter.name}] Ingestion complete: ${pricesUpdated} updated, ${pricesSkippedDedup} dedup, ${discoveredNew} discovered, ${errors.length} errors (${durationMs}ms)`,
     );
+
+    // Free this adapter's cached scrape products if it discovered nothing new.
+    // The scrapeCache only exists so the seed phase can re-match DISCOVERED
+    // products; when discoveredNew === 0 (the steady state after initial
+    // seeding) the cached product array is pure dead weight that would
+    // otherwise pin tens of thousands of objects in memory for the whole run.
+    if (discoveredNew === 0 && jobId) {
+      this.dropCachedAdapterResult(jobId, adapter.supermarketId);
+    }
 
     return {
       supermarketId: adapter.supermarketId,
@@ -624,6 +641,25 @@ export class IngestionService {
 
   getCachedScrapeResults(jobId: string): Map<string, ScrapeResult> | undefined {
     return this.scrapeCache.get(jobId);
+  }
+
+  /**
+   * Drop a single adapter's cached scrape result mid-run to release memory.
+   * Called when an adapter discovered no new products, so its product list is
+   * no longer needed by the downstream seed phase. If this empties the job's
+   * cache map, the map itself is removed too.
+   */
+  dropCachedAdapterResult(jobId: string, supermarketId: string): void {
+    const jobCache = this.scrapeCache.get(jobId);
+    if (!jobCache) return;
+    if (jobCache.delete(supermarketId)) {
+      this.logger.log(
+        `Dropped cached scrape result for job ${jobId}, supermarket ${supermarketId} (no new products)`,
+      );
+    }
+    if (jobCache.size === 0) {
+      this.scrapeCache.delete(jobId);
+    }
   }
 
   clearScrapeCache(jobId: string): void {

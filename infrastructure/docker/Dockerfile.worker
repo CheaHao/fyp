@@ -91,4 +91,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends xvfb \
 # :99 = display number, 1280x1024x24 = resolution + colour depth.
 # Remove any stale lock file left over from a previous container run
 # (docker restart doesn't wipe /tmp, so Xvfb would refuse to start).
-CMD ["sh", "-c", "rm -f /tmp/.X99-lock && Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp & sleep 1 && DISPLAY=:99 node --max-old-space-size=8192 dist/worker.js"]
+# Heap sizing — CRITICAL for OOM safety:
+#   --max-old-space-size MUST sit BELOW the container's memory limit, leaving
+#   headroom for Chromium (~0.5–1 GB) and native/off-heap allocations. The old
+#   value of 8192 (8 GB) exceeded the 3 GB container cap, so V8 never triggered
+#   GC before the kernel cgroup OOM-killed the process mid-ingestion. At 1536 MB
+#   V8 garbage-collects aggressively well under the cap and the worker survives
+#   full multi-adapter runs. If the container limit is raised, raise this too
+#   (keep it ≈ limit − 1024 MB).
+#   --expose-gc lets the ingestion service hint a GC between adapters.
+CMD ["sh", "-c", "rm -f /tmp/.X99-lock && Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp & sleep 1 && DISPLAY=:99 node --max-old-space-size=1536 --expose-gc dist/worker.js"]
