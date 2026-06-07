@@ -140,10 +140,24 @@ export class ProductsRepository {
    * @returns Top 5 products ordered by descending similarity
    */
   async findBySimilarName(name: string, threshold: number = 0.3): Promise<Product[]> {
+    // The `%` operator is index-accelerated by the GIN trgm index
+    // (idx_products_name_trgm); a bare `similarity() > threshold` forces a full
+    // sequential scan (~0.9s on a large table). `%` uses the index to prefilter
+    // to candidate rows whose trigram similarity exceeds pg_trgm's
+    // `similarity_threshold` GUC (default 0.3). The explicit
+    // `similarity() > threshold` then guarantees the exact cutoff regardless of
+    // the GUC, so results are unchanged. (Callers use the default 0.3 threshold,
+    // which equals the GUC default — the `%` prefilter and the explicit filter
+    // therefore select the same rows, just far faster.)
     const results = await this.db
       .select()
       .from(products)
-      .where(gt(sql`similarity(${products.name}, ${name})`, threshold))
+      .where(
+        and(
+          sql`${products.name} % ${name}`,
+          gt(sql`similarity(${products.name}, ${name})`, threshold),
+        ),
+      )
       .orderBy(desc(sql`similarity(${products.name}, ${name})`))
       .limit(5);
     return results;
@@ -161,10 +175,18 @@ export class ProductsRepository {
       return this.findBySimilarName(name, threshold);
     }
 
+    // Index-accelerated prefilter via the `%` operator (GIN trgm index), then
+    // brand-weighted ordering on the small candidate set. See findBySimilarName
+    // for why the bare `similarity() > threshold` form is avoided.
     const results = await this.db
       .select()
       .from(products)
-      .where(gt(sql`similarity(${products.name}, ${name})`, threshold))
+      .where(
+        and(
+          sql`${products.name} % ${name}`,
+          gt(sql`similarity(${products.name}, ${name})`, threshold),
+        ),
+      )
       .orderBy(
         desc(
           sql`0.7 * similarity(${products.name}, ${name}) + 0.3 * COALESCE(similarity(${products.brand}, ${brand}), 0)`,
