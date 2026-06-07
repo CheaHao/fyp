@@ -633,9 +633,11 @@ export interface AlertRule {
 export interface AlertEvent {
   alertEventId: string;
   alertRuleId: string;
-  actualPrice: string;
+  observedPrice: number;
+  triggeredAt: string;
   status: string;
-  createdAt: string;
+  errorCode?: string | null;
+  payloadRef?: string | null;
 }
 
 export interface CreateAlertRuleInput {

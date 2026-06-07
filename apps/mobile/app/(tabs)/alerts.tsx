@@ -12,7 +12,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Plus, BellOff, Package, Trash2 } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BellOff, Package, Trash2 } from 'lucide-react-native';
 import { useTheme, spacing, radius, shadows, typography } from '@/lib/theme';
 import {
   useAlertRules,
@@ -190,6 +191,7 @@ function AlertRuleCard({
 export default function AlertsScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { data, isLoading, refetch } = useAlertRules();
   const updateRule = useUpdateAlertRule();
   const deleteRule = useDeleteAlertRule();
@@ -243,7 +245,7 @@ export default function AlertsScreen() {
         <FlatList
           data={rules}
           keyExtractor={(r) => r.alertRuleId}
-          contentContainerStyle={{ padding: 16, gap: 12 }}
+          contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 16 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           renderItem={({ item }) => (
             <AlertRuleCard

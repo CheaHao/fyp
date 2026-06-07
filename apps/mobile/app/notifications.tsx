@@ -7,10 +7,12 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  Image,
 } from 'react-native';
 import { Stack } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, typography, spacing, radius } from '@/lib/theme';
-import { Bell, BellOff, Check, CheckCheck } from 'lucide-react-native';
+import { BellOff, Check, CheckCheck, Package, TrendingDown, TrendingUp } from 'lucide-react-native';
 import {
   useNotifications,
   useUnreadNotificationCount,
@@ -44,66 +46,73 @@ function NotificationCard({
 }) {
   const metadata = item.metadata as Record<string, unknown> | null;
   const supermarkets = (metadata?.supermarkets as string[]) ?? [];
-  const direction = metadata?.direction as string | undefined;
+  const direction = (metadata?.direction as string | undefined)?.toLowerCase();
   const targetPrice = metadata?.targetPrice as number | undefined;
   const observedPrice = metadata?.observedPrice as number | undefined;
+  const imageUrl = metadata?.imageUrl as string | undefined;
+  const isPriceDrop = direction === 'below';
 
   return (
     <View
       style={[
         styles.card,
         {
-          backgroundColor: item.isRead ? theme.colors.surface : (theme.colors.primaryLight ?? '#f0fdf4'),
+          backgroundColor: item.isRead ? theme.colors.surface : (theme.mode === 'dark' ? 'rgba(64,192,87,0.08)' : '#f0fdf4'),
           borderColor: item.isRead ? theme.colors.borderLight : theme.colors.primary,
           borderLeftWidth: item.isRead ? 1 : 3,
         },
       ]}
     >
       <View style={styles.cardRow}>
-        {/* Icon */}
-        <View
-          style={[
-            styles.iconWrap,
-            {
-              backgroundColor: item.isRead
-                ? theme.colors.borderLight
-                : 'rgba(13, 102, 104, 0.12)',
-            },
-          ]}
-        >
-          {/* @ts-ignore */}
-          <Bell size={16} color={item.isRead ? theme.colors.textTertiary : theme.colors.primary} />
+        {/* Product image / icon */}
+        <View style={styles.imageWrap}>
+          {imageUrl ? (
+            <Image
+              source={{ uri: imageUrl }}
+              style={styles.productImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <View
+              style={[
+                styles.iconFallback,
+                {
+                  backgroundColor: item.isRead
+                    ? theme.colors.borderLight
+                    : isPriceDrop
+                      ? '#dcfce7'
+                      : '#fef9c3',
+                },
+              ]}
+            >
+              {/* @ts-ignore */}
+              <Package size={18} color={item.isRead ? theme.colors.textTertiary : theme.colors.primary} />
+            </View>
+          )}
+          {/* Direction badge overlay */}
+          {!item.isRead && (
+            <View
+              style={[
+                styles.directionBadge,
+                { backgroundColor: isPriceDrop ? '#10b981' : '#f59e0b' },
+              ]}
+            >
+              {isPriceDrop
+                /* @ts-ignore */
+                ? <TrendingDown size={9} color="#fff" />
+                /* @ts-ignore */
+                : <TrendingUp size={9} color="#fff" />}
+            </View>
+          )}
         </View>
 
         {/* Content */}
         <View style={styles.cardContent}>
-          <View style={styles.titleRow}>
-            <Text
-              style={[
-                typography.bodySemibold,
-                {
-                  color: item.isRead ? theme.colors.textSecondary : theme.colors.text,
-                  flex: 1,
-                  fontSize: 14,
-                },
-              ]}
-              numberOfLines={1}
-            >
-              {item.title}
-            </Text>
-            {!item.isRead && (
-              <View style={[styles.newBadge, { backgroundColor: theme.colors.primary }]}>
-                <Text style={styles.newBadgeText}>NEW</Text>
-              </View>
-            )}
-          </View>
-
           <Text
             style={[
               typography.small,
               {
-                color: item.isRead ? theme.colors.textTertiary : theme.colors.textSecondary,
-                marginTop: 4,
+                color: item.isRead ? theme.colors.textSecondary : theme.colors.text,
                 lineHeight: 18,
               },
             ]}
@@ -120,23 +129,22 @@ function NotificationCard({
                   <Text style={[styles.chipText, { color: theme.colors.textSecondary }]}>{s}</Text>
                 </View>
               ))}
-              {targetPrice != null && direction && (
+              {targetPrice != null && observedPrice != null && (
                 <View
                   style={[
                     styles.chip,
-                    {
-                      backgroundColor: direction === 'above' ? '#fef2f2' : '#f0fdf4',
-                    },
+                    { backgroundColor: isPriceDrop ? '#f0fdf4' : '#fffbeb' },
                   ]}
                 >
                   <Text
                     style={[
                       styles.chipText,
-                      { color: direction === 'above' ? '#dc2626' : '#16a34a' },
+                      { color: isPriceDrop ? '#16a34a' : '#d97706' },
                     ]}
                   >
-                    {direction === 'above' ? '↑' : '↓'} RM{Number(targetPrice).toFixed(2)}
-                    {observedPrice != null ? ` → RM${Number(observedPrice).toFixed(2)}` : ''}
+                    RM{Number(observedPrice).toFixed(2)}
+                    {'  '}
+                    <Text style={{ opacity: 0.6 }}>target RM{Number(targetPrice).toFixed(2)}</Text>
                   </Text>
                 </View>
               )}
@@ -146,7 +154,7 @@ function NotificationCard({
           <Text
             style={[
               typography.small,
-              { color: theme.colors.textTertiary, marginTop: 6, fontSize: 11 },
+              { color: theme.colors.textTertiary, marginTop: 4, fontSize: 11 },
             ]}
           >
             {formatTimeAgo(item.createdAt)}
@@ -172,6 +180,7 @@ function NotificationCard({
 
 export default function NotificationsScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const { data, isLoading, refetch } = useNotifications({ page: 1, limit: 50 });
   const { data: unreadData } = useUnreadNotificationCount();
@@ -256,7 +265,11 @@ export default function NotificationsScreen() {
               theme={theme}
             />
           )}
-          contentContainerStyle={{ paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}
+          contentContainerStyle={{
+            paddingHorizontal: spacing.md,
+            paddingTop: spacing.md,
+            paddingBottom: insets.bottom + spacing.lg,
+          }}
           ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           refreshControl={
             <RefreshControl
@@ -284,36 +297,41 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10,
   },
-  iconWrap: {
-    width: 32,
-    height: 32,
+  imageWrap: {
+    position: 'relative',
+    width: 44,
+    height: 44,
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  productImage: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+  },
+  iconFallback: {
+    width: 44,
+    height: 44,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
+  },
+  directionBadge: {
+    position: 'absolute',
+    bottom: -3,
+    right: -3,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardContent: { flex: 1 },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  newBadge: {
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 6,
-  },
-  newBadgeText: {
-    color: '#fff',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
   chipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 4,
-    marginTop: 8,
+    marginTop: 6,
   },
   chip: {
     paddingHorizontal: 6,

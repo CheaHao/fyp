@@ -98,6 +98,10 @@ function RootLayoutNav() {
           name="aid/supermarkets-map"
           options={{ headerShown: true, title: 'Eligible Supermarkets', presentation: 'card' }}
         />
+        <Stack.Screen
+          name="notifications"
+          options={{ headerShown: true, title: 'Notifications', presentation: 'card' }}
+        />
         <Stack.Screen name="search" options={{ headerShown: false, presentation: 'card' }} />
         <Stack.Screen
           name="stores/map"

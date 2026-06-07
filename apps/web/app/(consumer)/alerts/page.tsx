@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Bell, BellOff, Package, Trash2 } from 'lucide-react';
+import { Bell, BellOff, Clock, History, Package, Pause, Play, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { PriceAlertDialog, normalizeAlertDirection } from '@/components/consumer/price-alert-dialog';
 import {
@@ -14,7 +14,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -28,18 +27,12 @@ import { cn, formatPrice } from '@/lib/utils';
 import type { AlertEvent, AlertRule } from '@/types';
 
 function formatCooldown(minutes: number) {
-  if (minutes < 60) {
-    return `${minutes} min cooldown`;
-  }
-
+  if (minutes < 60) return `${minutes}m cooldown`;
   if (minutes % 60 === 0) {
-    const hours = minutes / 60;
-    return `${hours} hr${hours === 1 ? '' : 's'} cooldown`;
+    const h = minutes / 60;
+    return `${h}h cooldown`;
   }
-
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  return `${hours} hr ${remainder} min cooldown`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m cooldown`;
 }
 
 function formatCreatedDate(value: string) {
@@ -55,19 +48,15 @@ function resolveTargetPrice(value: number | string) {
 }
 
 function resolveEventPrice(event: AlertEvent): number | null {
-  const raw = (event as AlertEvent & { observedPrice?: number | string; actualPrice?: number | string })
-    .observedPrice ?? (event as AlertEvent & { actualPrice?: number | string }).actualPrice;
+  const raw = event.observedPrice;
   if (raw == null) return null;
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-  const parsed = Number.parseFloat(raw);
+  const parsed = Number.parseFloat(String(raw));
   return Number.isFinite(parsed) ? parsed : null;
 }
 
 function resolveEventTimestamp(event: AlertEvent): string | null {
-  const raw = (
-    event as AlertEvent & { triggeredAt?: string | null; createdAt?: string | null }
-  ).triggeredAt ?? event.createdAt;
-  return raw ?? null;
+  return event.triggeredAt ?? null;
 }
 
 function formatEventDate(value: string | null): string {
@@ -81,6 +70,20 @@ function formatEventDate(value: string | null): string {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+function SkeletonCard() {
+  return (
+    <div className="flex items-start gap-4 rounded-2xl border border-border/50 bg-card p-4">
+      <Skeleton className="size-14 shrink-0 rounded-xl" />
+      <div className="flex-1 space-y-2">
+        <Skeleton className="h-4 w-2/3 rounded" />
+        <Skeleton className="h-3 w-1/3 rounded" />
+        <Skeleton className="h-3 w-1/4 rounded" />
+      </div>
+      <Skeleton className="size-10 shrink-0 rounded-full" />
+    </div>
+  );
 }
 
 export default function AlertsPage() {
@@ -100,13 +103,13 @@ export default function AlertsPage() {
   );
   const historyEvents = historyEventsData?.data ?? [];
 
+  const activeCount = rules.filter((r) => r.isActive).length;
+  const pausedCount = rules.length - activeCount;
+
   async function handleToggle(rule: AlertRule) {
     try {
-      await updateRule.mutateAsync({
-        id: rule.alertRuleId,
-        data: { isActive: !rule.isActive },
-      });
-      toast.success(rule.isActive ? 'Price alert paused' : 'Price alert resumed');
+      await updateRule.mutateAsync({ id: rule.alertRuleId, data: { isActive: !rule.isActive } });
+      toast.success(rule.isActive ? 'Alert paused' : 'Alert resumed');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to update alert');
     }
@@ -116,212 +119,240 @@ export default function AlertsPage() {
     if (!deletingRule) return;
     try {
       await deleteRule.mutateAsync(deletingRule.alertRuleId);
-      toast.success('Price alert deleted');
+      toast.success('Alert deleted');
       setDeletingRule(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to remove alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to delete alert');
     }
   }
 
   const historyProduct = historyRule ? productsById.get(historyRule.productId) : undefined;
   const historyProductName =
-    historyRule?.productName ??
-    historyRule?.product?.name ??
-    historyProduct?.name ??
-    'Alert History';
-  const historyConditionLabel = historyRule
-    ? normalizeAlertDirection(historyRule.direction) === 'below'
-      ? `Notify below ${formatPrice(resolveTargetPrice(historyRule.targetPrice))}`
-      : `Notify above ${formatPrice(resolveTargetPrice(historyRule.targetPrice))}`
-    : null;
+    historyRule?.productName ?? historyRule?.product?.name ?? historyProduct?.name ?? 'Alert History';
+  const historyTargetPrice = historyRule ? resolveTargetPrice(historyRule.targetPrice) : null;
+  const historyDirection = historyRule ? normalizeAlertDirection(historyRule.direction) : null;
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_right,rgba(132,204,22,0.16),transparent_45%),radial-gradient(circle_at_top_left,rgba(13,102,104,0.12),transparent_40%),linear-gradient(180deg,#f2fbf8_0%,#f7f8f4_46%,#f4f6f5_100%)]">
-      <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_8px_20px_rgba(15,23,42,0.05)] sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                Price Alerts
-              </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                Get notified when prices drop on products you care about.
-              </p>
-            </div>
+    <div className="mx-auto max-w-2xl px-4 py-10">
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-2xl font-bold tracking-tight">Price Alerts</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Get notified when prices move on products you care about.
+        </p>
+        {rules.length > 0 && (
+          <div className="mt-3 flex items-center gap-3">
+            {activeCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400">
+                <span className="size-1.5 rounded-full bg-emerald-500" />
+                {activeCount} active
+              </span>
+            )}
+            {pausedCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-muted-foreground/40" />
+                {pausedCount} paused
+              </span>
+            )}
           </div>
+        )}
+      </div>
 
-          {isLoading ? (
-            <div className="mt-6 space-y-3">
-              <Skeleton className="h-24 w-full rounded-xl" />
-              <Skeleton className="h-24 w-full rounded-xl" />
-              <Skeleton className="h-24 w-full rounded-xl" />
-            </div>
-          ) : rules.length === 0 ? (
-            <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-10 text-center">
-              <BellOff className="mx-auto size-10 text-slate-400" />
-              <h2 className="mt-3 text-lg font-semibold text-slate-900">No Price Alerts</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Get notified when prices drop on products you care about
-              </p>
-            </div>
-          ) : (
-            <div className="mt-6 space-y-3">
-              {rules.map((rule) => {
-                const normalizedDirection = normalizeAlertDirection(rule.direction);
-                const targetPrice = resolveTargetPrice(rule.targetPrice);
-                const product = productsById.get(rule.productId);
-                const productName = rule.productName ?? rule.product?.name ?? product?.name ?? 'Product';
-                const productImage = rule.product?.imageUrl ?? product?.imageUrl ?? null;
-                const conditionLabel =
-                  normalizedDirection === 'below'
-                    ? `Notify me below ${formatPrice(targetPrice)}`
-                    : `Notify me above ${formatPrice(targetPrice)}`;
+      {/* Content */}
+      {isLoading ? (
+        <div className="space-y-3">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : rules.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed py-20 text-center">
+          <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-muted">
+            <BellOff className="size-6 text-muted-foreground" />
+          </div>
+          <h2 className="text-base font-semibold">No price alerts</h2>
+          <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">
+            Set a target price on any product and we&apos;ll notify you when it&apos;s hit.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {rules.map((rule) => {
+            const normalizedDirection = normalizeAlertDirection(rule.direction);
+            const targetPrice = resolveTargetPrice(rule.targetPrice);
+            const product = productsById.get(rule.productId);
+            const productName = rule.productName ?? rule.product?.name ?? product?.name ?? 'Product';
+            const productImage = rule.product?.imageUrl ?? product?.imageUrl ?? null;
+            const isDropAlert = normalizedDirection === 'below';
 
-                return (
-                  <article
-                    key={rule.alertRuleId}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.05)] sm:p-5"
-                  >
-                    <div className="flex min-w-0 items-start justify-between gap-3">
+            return (
+              <article
+                key={rule.alertRuleId}
+                className={cn(
+                  'group rounded-2xl border bg-card p-4 transition-all duration-200 hover:shadow-md',
+                  rule.isActive
+                    ? 'border-border'
+                    : 'border-border/50 opacity-70 hover:opacity-100',
+                )}
+              >
+                <div className="flex items-start gap-3">
+                  {/* Product image */}
+                  <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted">
+                    {productImage ? (
+                      <img src={productImage} alt={productName} className="h-full w-full object-cover" />
+                    ) : (
+                      <Package className="size-5 text-muted-foreground" />
+                    )}
+                  </div>
+
+                  {/* Info */}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-1 text-sm font-semibold text-foreground">
+                      {productName}
+                    </p>
+
+                    {/* Condition badge */}
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
+                          isDropAlert
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400'
+                            : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
+                        )}
+                      >
+                        {isDropAlert
+                          ? <TrendingDown className="size-3" />
+                          : <TrendingUp className="size-3" />}
+                        {isDropAlert ? 'Below' : 'Above'} {formatPrice(targetPrice)}
+                      </span>
+                    </div>
+
+                    {/* Meta row */}
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="size-3" />
+                        {formatCooldown(rule.cooldownMinutes)}
+                      </span>
+                      <span>·</span>
+                      <span>Since {formatCreatedDate(rule.createdAt)}</span>
                       <button
                         type="button"
                         onClick={() => setHistoryRule(rule)}
-                        className="flex min-w-0 flex-1 items-start gap-3 rounded-xl p-1 -m-1 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                        className="inline-flex items-center gap-1 font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
                       >
-                        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                          {productImage ? (
-                            <img
-                              src={productImage}
-                              alt={productName}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <Package className="size-5 text-slate-400" />
-                          )}
-                        </div>
-
-                        <div className="min-w-0">
-                          <p className="line-clamp-2 text-sm font-semibold text-slate-900 sm:text-base">
-                            {productName}
-                          </p>
-                          <p
-                            className={`mt-1 text-sm ${rule.isActive ? 'text-emerald-700' : 'text-slate-500'}`}
-                          >
-                            {conditionLabel}
-                          </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <Badge variant={rule.isActive ? 'default' : 'outline'}>
-                              {rule.isActive ? 'Active' : 'Paused'}
-                            </Badge>
-                            <p className="text-xs text-slate-500">
-                              {formatCooldown(rule.cooldownMinutes)}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              Created {formatCreatedDate(rule.createdAt)}
-                            </p>
-                            <p className="text-xs font-medium text-emerald-700">
-                              View trigger history
-                            </p>
-                          </div>
-                        </div>
+                        <History className="size-3" />
+                        History
                       </button>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={rule.isActive}
-                          aria-label={rule.isActive ? 'Pause alert' : 'Resume alert'}
-                          className={cn(
-                            'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors',
-                            rule.isActive
-                              ? 'border-emerald-200 bg-emerald-100'
-                              : 'border-slate-300 bg-slate-200',
-                          )}
-                          onClick={() => handleToggle(rule)}
-                          disabled={updateRule.isPending}
-                        >
-                          <span
-                            className={cn(
-                              'inline-block size-5 rounded-full shadow-[0_1px_2px_rgba(15,23,42,0.2)] transition-transform',
-                              rule.isActive
-                                ? 'translate-x-[1.35rem] bg-emerald-600'
-                                : 'translate-x-1 bg-slate-500',
-                            )}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingRule(rule)}
-                          className="inline-flex min-h-[34px] items-center justify-center rounded-full bg-slate-100 px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200 disabled:pointer-events-none disabled:opacity-50"
-                          disabled={updateRule.isPending || deleteRule.isPending}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingRule(rule)}
-                          className="inline-flex size-[34px] items-center justify-center rounded-full bg-rose-100 text-rose-600 transition-colors hover:bg-rose-200 disabled:pointer-events-none disabled:opacity-50"
-                          disabled={deleteRule.isPending}
-                          aria-label="Delete alert"
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
-                      </div>
                     </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+                  </div>
 
-      <Dialog
-        open={!!historyRule}
-        onOpenChange={(open) => {
-          if (!open) setHistoryRule(null);
-        }}
-      >
-        <DialogContent className="w-[calc(100%-1.5rem)] max-w-2xl p-0 sm:max-w-2xl">
-          <DialogHeader className="border-b border-slate-200 px-5 pt-5 pb-3">
-            <DialogTitle className="pr-8 text-lg text-slate-900">{historyProductName}</DialogTitle>
-            <DialogDescription className="text-xs text-slate-600">
-              {historyConditionLabel ?? 'Alert trigger history'}
-            </DialogDescription>
+                  {/* Actions */}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {/* Toggle */}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={rule.isActive}
+                      aria-label={rule.isActive ? 'Pause alert' : 'Resume alert'}
+                      onClick={() => handleToggle(rule)}
+                      disabled={updateRule.isPending}
+                      title={rule.isActive ? 'Pause' : 'Resume'}
+                      className={cn(
+                        'flex size-8 items-center justify-center rounded-full border transition-colors disabled:pointer-events-none disabled:opacity-50',
+                        rule.isActive
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-400'
+                          : 'border-border bg-muted text-muted-foreground hover:bg-muted/80',
+                      )}
+                    >
+                      {rule.isActive ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+                    </button>
+
+                    {/* Edit */}
+                    <button
+                      type="button"
+                      onClick={() => setEditingRule(rule)}
+                      disabled={updateRule.isPending || deleteRule.isPending}
+                      className="flex h-8 items-center justify-center rounded-full border border-border bg-muted px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/80 disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      Edit
+                    </button>
+
+                    {/* Delete */}
+                    <button
+                      type="button"
+                      onClick={() => setDeletingRule(rule)}
+                      disabled={deleteRule.isPending}
+                      aria-label="Delete alert"
+                      className="flex size-8 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-rose-500 transition-colors hover:bg-rose-100 disabled:pointer-events-none disabled:opacity-50 dark:border-rose-800/50 dark:bg-rose-900/20 dark:text-rose-400"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* History dialog */}
+      <Dialog open={!!historyRule} onOpenChange={(open) => { if (!open) setHistoryRule(null); }}>
+        <DialogContent className="w-[calc(100%-1.5rem)] max-w-lg p-0">
+          <DialogHeader className="border-b px-5 pb-4 pt-5">
+            <DialogTitle className="pr-8 text-base">{historyProductName}</DialogTitle>
+            {historyTargetPrice != null && historyDirection && (
+              <DialogDescription className="text-xs">
+                {historyDirection === 'below' ? 'Notify below' : 'Notify above'}{' '}
+                {formatPrice(historyTargetPrice)}
+              </DialogDescription>
+            )}
           </DialogHeader>
 
-          <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
+          <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
             {isHistoryLoading ? (
-              <div className="space-y-2.5">
-                <Skeleton className="h-14 w-full rounded-xl" />
-                <Skeleton className="h-14 w-full rounded-xl" />
-                <Skeleton className="h-14 w-full rounded-xl" />
+              <div className="space-y-2">
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-12 w-full rounded-xl" />
               </div>
             ) : historyEvents.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-10 text-center">
-                <Bell className="mx-auto size-10 text-slate-400" />
-                <h2 className="mt-3 text-lg font-semibold text-slate-900">No Events Yet</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  You&apos;ll see events here when the alert triggers.
+              <div className="flex flex-col items-center py-10 text-center">
+                <Bell className="mx-auto size-8 text-muted-foreground/50" />
+                <p className="mt-3 text-sm font-medium">No events yet</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Events appear here when the alert triggers.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {historyEvents.map((event) => {
                   const eventPrice = resolveEventPrice(event);
                   const eventTime = formatEventDate(resolveEventTimestamp(event));
+                  const status = (event as AlertEvent & { status?: string }).status;
+                  const isSuppressed = status === 'SUPPRESSED';
                   return (
-                    <article
+                    <div
                       key={event.alertEventId}
-                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-3"
+                      className="flex items-center justify-between rounded-xl border border-border/60 bg-card px-3.5 py-3"
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-semibold text-rose-600">
-                          {eventPrice != null ? formatPrice(eventPrice) : 'Price unavailable'}
-                        </p>
-                        <p className="text-xs text-slate-500">{eventTime}</p>
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={cn(
+                            'size-1.5 rounded-full',
+                            isSuppressed ? 'bg-muted-foreground/40' : 'bg-emerald-500',
+                          )}
+                        />
+                        <span className={cn('text-sm font-semibold', isSuppressed ? 'text-muted-foreground' : 'text-foreground')}>
+                          {eventPrice != null ? formatPrice(eventPrice) : '—'}
+                        </span>
+                        {isSuppressed && (
+                          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            suppressed
+                          </span>
+                        )}
                       </div>
-                    </article>
+                      <span className="text-xs text-muted-foreground">{eventTime}</span>
+                    </div>
                   );
                 })}
               </div>
@@ -330,28 +361,28 @@ export default function AlertsPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Edit dialog */}
       <PriceAlertDialog
-        key={`edit-alert-${editingRule?.alertRuleId ?? 'none'}-${editingRule ? 'open' : 'closed'}`}
+        key={`edit-${editingRule?.alertRuleId ?? 'none'}-${editingRule ? 'open' : 'closed'}`}
         open={!!editingRule}
-        onOpenChange={(open) => {
-          if (!open) setEditingRule(null);
-        }}
+        onOpenChange={(open) => { if (!open) setEditingRule(null); }}
         editingRule={editingRule}
       />
 
+      {/* Delete confirmation */}
       <AlertDialog
         open={!!deletingRule}
-        onOpenChange={(open) => {
-          if (!open && !deleteRule.isPending) {
-            setDeletingRule(null);
-          }
-        }}
+        onOpenChange={(open) => { if (!open && !deleteRule.isPending) setDeletingRule(null); }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove Alert</AlertDialogTitle>
+            <AlertDialogTitle>Delete alert?</AlertDialogTitle>
             <AlertDialogDescription>
-              This alert set will be deleted permanently.
+              This will permanently remove the alert for{' '}
+              <span className="font-medium text-foreground">
+                {deletingRule?.productName ?? deletingRule?.product?.name ?? 'this product'}
+              </span>
+              .
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -361,7 +392,7 @@ export default function AlertsPage() {
               disabled={deleteRule.isPending}
               onClick={handleDeleteConfirm}
             >
-              {deleteRule.isPending ? 'Removing...' : 'Remove'}
+              {deleteRule.isPending ? 'Deleting...' : 'Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
