@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>State Diagram - Cart Comparison</title></head>
+<body style="margin:0;background:#fff;">
+<canvas id="cv" width="700" height="700"></canvas>
+<script src="state-lib.js"></script>
+<script>
+initState('cv');
+const X = 300;
+
+initialNode(X, 60);
+arrowV(X, 76, 146);
+
+const w1 = stateBox(X, 170, 'Signing In (S1)');
+selfLoop(X, 170, w1, 'Invalid Credentials (IC)', 'Error Message (EM)');
+
+arrowV(X, 189, 296);
+transLabel(X, 232, 'Valid Credentials (VC)', 'Display Cart (DC)');
+
+const w2 = stateBox(X, 320, 'Viewing Cart (S2)');
+selfLoop(X, 320, w2, 'Add Item (AI)', 'Cart Updated (CU)');
+
+arrowV(X, 339, 446);
+transLabel(X, 382, 'Click "Compare" (CP)', 'Display Comparison Results (CR)');
+
+const w3 = stateBox(X, 470, 'Viewing Comparison Results (S3)');
+
+arrowV(X, 489, 556);
+finalNode(X, 576);
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Test Script - Create Alert Rule</title></head>
+<body>
+<script src="postman-script-lib.js"></script>
+<script>
+renderScriptEditor({
+  name: 'Create Alert Rule',
+  method: 'POST',
+  url: 'http://localhost:3000/api/v1/alerts/rules',
+  startLine: 1,
+  code: `
+pm.test("Response status code is 201 Created", function () {
+    pm.expect(pm.response.code).to.equal(201);
+});
+
+pm.test("Response body is a valid JSON object", function () {
+    pm.expect(pm.response.json()).to.be.an('object');
+});
+
+const responseData = pm.response.json();
+const requestBody = JSON.parse(pm.request.body.raw);
+
+pm.test("Scenario: Create alert with VALID target price - Response contains rule 'id'", function () {
+    pm.expect(responseData.id).to.exist;
+});
+
+pm.test("Scenario: Create alert with VALID target price - 'isActive' is true", function () {
+    pm.expect(responseData.isActive).to.equal(true);
+});
+
+pm.test("Rule 'targetPrice' matches the request body", function () {
+    pm.expect(Number(responseData.targetPrice)).to.equal(requestBody.targetPrice);
+});
+
+pm.environment.set("alertRuleId", responseData.id);
+`,
+});
+</script>
+</body>
+</html>

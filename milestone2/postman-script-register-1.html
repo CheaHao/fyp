@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Test Script - Register (Part 1)</title></head>
+<body>
+<script src="postman-script-lib.js"></script>
+<script>
+renderScriptEditor({
+  name: 'Register',
+  method: 'POST',
+  url: 'http://localhost:3000/api/v1/auth/register',
+  startLine: 1,
+  code: `
+pm.test("Response body is a valid JSON object", function () {
+    pm.expect(function () {
+        pm.response.json();
+    }).to.not.throw();
+    pm.expect(pm.response.json()).to.be.an('object');
+});
+
+const responseData = pm.response.json();
+
+let requestBody = {};
+try {
+    requestBody = JSON.parse(pm.request.body.raw);
+} catch (e) {
+    console.warn("Could not parse request body for scenario detection.", e);
+}
+
+pm.test("Request body includes non-empty 'name'", function () {
+    pm.expect(requestBody.name).to.exist;
+    pm.expect(requestBody.name).to.be.a('string');
+    pm.expect(requestBody.name).to.not.be.empty;
+});
+
+pm.test("Request body includes non-empty 'email'", function () {
+    pm.expect(requestBody.email).to.exist;
+    pm.expect(requestBody.email).to.be.a('string');
+`,
+});
+</script>
+</body>
+</html>

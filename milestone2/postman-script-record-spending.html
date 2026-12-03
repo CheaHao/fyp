@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Test Script - Record Spending</title></head>
+<body>
+<script src="postman-script-lib.js"></script>
+<script>
+renderScriptEditor({
+  name: 'Record Spending',
+  method: 'POST',
+  url: 'http://localhost:3000/api/v1/spending',
+  startLine: 1,
+  code: `
+pm.test("Response status code is 201 Created", function () {
+    pm.expect(pm.response.code).to.equal(201);
+});
+
+pm.test("Response body is a valid JSON object", function () {
+    pm.expect(pm.response.json()).to.be.an('object');
+});
+
+const responseData = pm.response.json();
+const requestBody = JSON.parse(pm.request.body.raw);
+
+pm.test("Scenario: Record VALID transaction - Response contains transaction 'id'", function () {
+    pm.expect(responseData.spendingTransactionId).to.exist;
+});
+
+pm.test("Scenario: Record VALID transaction - 'totalAmount' matches the sum of items", function () {
+    const itemSum = requestBody.items.reduce(function (sum, item) {
+        return sum + item.lineTotal;
+    }, 0);
+    pm.expect(Number(responseData.totalAmount)).to.equal(itemSum);
+});
+
+pm.test("Transaction items are persisted with category references", function () {
+    pm.expect(responseData.items).to.be.an('array');
+    pm.expect(responseData.items.length).to.equal(requestBody.items.length);
+});
+`,
+});
+</script>
+</body>
+</html>

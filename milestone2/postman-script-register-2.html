@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Test Script - Register (Part 2)</title></head>
+<body>
+<script src="postman-script-lib.js"></script>
+<script>
+renderScriptEditor({
+  name: 'Register',
+  method: 'POST',
+  url: 'http://localhost:3000/api/v1/auth/register',
+  startLine: 26,
+  code: `
+    pm.expect(requestBody.email).to.not.be.empty;
+});
+
+pm.test("Request body includes non-empty 'password'", function () {
+    pm.expect(requestBody.password).to.exist;
+    pm.expect(requestBody.password).to.be.a('string');
+    pm.expect(requestBody.password).to.not.be.empty;
+});
+
+pm.test("Scenario: Consumer Registration - Status code is 201 Created", function () {
+    pm.expect(pm.response.code).to.equal(201);
+});
+
+pm.test("Scenario: Consumer Registration - Response contains tokens", function () {
+    pm.expect(responseData.accessToken).to.exist;
+    pm.expect(responseData.refreshToken).to.exist;
+    pm.expect(responseData.accessToken).to.be.a('string');
+});
+
+if (responseData.accessToken) {
+    pm.environment.set("accessToken", responseData.accessToken);
+    pm.environment.set("refreshToken", responseData.refreshToken);
+    console.log("User registered successfully. Tokens stored for later requests.");
+}
+`,
+});
+</script>
+</body>
+</html>

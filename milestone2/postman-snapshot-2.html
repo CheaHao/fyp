@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Postman Snapshot 2 - Search, Pricing, Alerts</title></head>
+<body>
+<script src="postman-lib.js"></script>
+<script>
+renderRun([
+  {
+    method: 'GET', name: 'Search Products', status: 200, time: 87, size: '3.1 KB',
+    url: 'http://localhost:3000/api/v1/search/products?q=milk&page=1&limit=20',
+    tests: [
+      "Response status code is 200 OK",
+      "Response has the required Content-Type header with value application/json",
+      "Response body contains a 'data' array",
+      "Each product includes 'id', 'name' and 'category'",
+      "Pagination metadata includes 'total' and 'page'",
+    ],
+  },
+  {
+    method: 'GET', name: 'Daily Price History', status: 200, time: 64, size: '1.8 KB',
+    url: 'http://localhost:3000/api/v1/price-histories/daily?productId=18&startDate=2026-05-01&endDate=2026-06-01',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Each entry includes 'date', 'minPrice', 'maxPrice' and 'avgPrice'",
+      "Entries are sorted by date in ascending order",
+    ],
+  },
+  {
+    method: 'GET', name: 'Latest Price Prediction', status: 200, time: 39, size: '742 B',
+    url: 'http://localhost:3000/api/v1/price-predictions/product/18/latest',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Response contains 'predictedPrice' and 'horizonDays'",
+      "Prediction includes a confidence interval ('lowerBound', 'upperBound')",
+    ],
+  },
+  {
+    method: 'POST', name: 'Create Alert Rule', status: 201, time: 73, size: '498 B',
+    url: 'http://localhost:3000/api/v1/alerts/rules',
+    tests: [
+      "Response status code is 201 Created",
+      "Response body is a valid JSON object",
+      "Scenario: Create alert with VALID target price - Response contains rule 'id'",
+      "Scenario: Create alert with VALID target price - 'isActive' is true",
+      "Rule 'targetPrice' matches the request body",
+    ],
+  },
+  {
+    method: 'GET', name: 'List Alert Rules', status: 200, time: 35, size: '1.2 KB',
+    url: 'http://localhost:3000/api/v1/alerts/rules',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Newly created rule appears in the list",
+      "Each rule includes 'productId' and 'targetPrice'",
+    ],
+  },
+  {
+    method: 'GET', name: 'List Alert Events', status: 200, time: 33, size: '486 B',
+    url: 'http://localhost:3000/api/v1/alerts/rules/42/events',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Each event includes 'triggeredAt' and 'observedPrice'",
+      "Events belong to the requested rule",
+    ],
+  },
+]);
+</script>
+</body>
+</html>

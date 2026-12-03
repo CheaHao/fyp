@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Test Script - Compare Cart</title></head>
+<body>
+<script src="postman-script-lib.js"></script>
+<script>
+renderScriptEditor({
+  name: 'Compare Cart',
+  method: 'GET',
+  url: 'http://localhost:3000/api/v1/carts/{{cartId}}/compare?lat=3.1390&lon=101.6869&radiusKm=10',
+  startLine: 1,
+  code: `
+pm.test("Response status code is 200 OK", function () {
+    pm.response.to.have.status(200);
+});
+
+pm.test("Response body is a valid JSON object", function () {
+    pm.expect(pm.response.json()).to.be.an('object');
+});
+
+const responseData = pm.response.json();
+
+pm.test("Response contains a comparison option with total cost per supermarket", function () {
+    pm.expect(responseData.cheapest).to.exist;
+    pm.expect(responseData.cheapest.totalCost).to.be.a('number');
+    pm.expect(responseData.cheapest.stores).to.be.an('array');
+});
+
+pm.test("Cheapest option costs no more than the other options", function () {
+    if (responseData.nearest) {
+        pm.expect(responseData.cheapest.totalCost)
+            .to.be.at.most(responseData.nearest.totalCost);
+    }
+});
+
+pm.test("Each assignment lists the product, supermarket and line total", function () {
+    responseData.cheapest.assignments.forEach(function (item) {
+        pm.expect(item).to.have.property('productName');
+        pm.expect(item).to.have.property('assignedSupermarketName');
+        pm.expect(item).to.have.property('lineTotal');
+    });
+});
+`,
+});
+</script>
+</body>
+</html>

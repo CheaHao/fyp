@@ -70,9 +70,14 @@ function PriceLineChart({
   data: { date: string; price: number }[];
   theme: ReturnType<typeof useTheme>;
 }) {
-  if (data.length < 2) return null;
+  if (data.length === 0) return null;
 
-  const prices = data.map((d) => d.price);
+  // For a single point, duplicate it so the line renders across the full width
+  const chartPoints = data.length === 1
+    ? [{ date: data[0].date, price: data[0].price }, { date: data[0].date, price: data[0].price }]
+    : data;
+
+  const prices = chartPoints.map((d) => d.price);
   const minY = Math.min(...prices);
   const maxY = Math.max(...prices);
   const yRange = maxY - minY || 1;
@@ -84,8 +89,8 @@ function PriceLineChart({
   const plotW = CHART_WIDTH - padLeft - padRight;
   const plotH = CHART_HEIGHT - padTop - padBottom;
 
-  const points = data.map((d, i) => {
-    const x = padLeft + (i / (data.length - 1)) * plotW;
+  const points = chartPoints.map((d, i) => {
+    const x = padLeft + (i / Math.max(chartPoints.length - 1, 1)) * plotW;
     const y = padTop + plotH - ((d.price - minY) / yRange) * plotH;
     return { x, y, date: d.date, price: d.price };
   });
@@ -93,13 +98,15 @@ function PriceLineChart({
   const polylinePoints = points.map((p) => `${p.x},${p.y}`).join(' ');
   const yLabels = [minY, (minY + maxY) / 2, maxY];
   const tickCount = Math.min(5, data.length);
-  const xIndices = [
-    ...new Set(
-      Array.from({ length: tickCount }, (_, i) =>
-        Math.round((i / (tickCount - 1)) * (data.length - 1)),
-      ),
-    ),
-  ];
+  const xIndices = tickCount <= 1
+    ? [0]
+    : [
+        ...new Set(
+          Array.from({ length: tickCount }, (_, i) =>
+            Math.round((i / (tickCount - 1)) * (data.length - 1)),
+          ),
+        ),
+      ];
 
   return (
     <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
@@ -375,11 +382,11 @@ export default function ProductDetailScreen() {
     );
   };
 
-  const thirtyDaysAgo = useMemo(() => subDays(new Date(), 30).toISOString().split('T')[0], []);
+  const sixtyDaysAgo = useMemo(() => subDays(new Date(), 60).toISOString().split('T')[0], []);
   const today = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { data: historyRes } = useDailyPriceHistory({
     productId: id,
-    startDate: thirtyDaysAgo,
+    startDate: sixtyDaysAgo,
     endDate: today,
   });
 
@@ -848,7 +855,7 @@ export default function ProductDetailScreen() {
               </View>
             )}
 
-            {chartData.length >= 2 ? (
+            {chartData.length > 0 ? (
               <View
                 style={[
                   styles.chartContainer,
@@ -860,16 +867,7 @@ export default function ProductDetailScreen() {
               >
                 <PriceLineChart data={chartData} theme={theme} />
               </View>
-            ) : (
-              <Text
-                style={[
-                  typography.body,
-                  { color: theme.colors.textTertiary, marginTop: spacing.md, textAlign: 'center' },
-                ]}
-              >
-                Not enough data to display chart
-              </Text>
-            )}
+            ) : null}
           </Card>
 
           <Card style={styles.sectionCard}>

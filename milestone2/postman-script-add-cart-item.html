@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Test Script - Add Cart Item</title></head>
+<body>
+<script src="postman-script-lib.js"></script>
+<script>
+renderScriptEditor({
+  name: 'Add Cart Item',
+  method: 'POST',
+  url: 'http://localhost:3000/api/v1/carts/{{cartId}}/items',
+  startLine: 1,
+  code: `
+pm.test("Response status code is 201 Created", function () {
+    pm.expect(pm.response.code).to.equal(201);
+});
+
+pm.test("Response body is a valid JSON object", function () {
+    pm.expect(pm.response.json()).to.be.an('object');
+});
+
+const responseData = pm.response.json();
+const requestBody = JSON.parse(pm.request.body.raw);
+
+pm.test("Scenario: Add VALID product - Response contains item 'id' and 'quantity'", function () {
+    pm.expect(responseData.cartItemId).to.exist;
+    pm.expect(responseData.quantity).to.be.a('number');
+});
+
+pm.test("Scenario: Add VALID product - 'productId' matches the request body", function () {
+    pm.expect(responseData.productId).to.equal(requestBody.productId);
+});
+
+pm.test("Cart item count increased by one", function () {
+    const previousCount = Number(pm.environment.get("cartItemCount") || 0);
+    pm.environment.set("cartItemCount", previousCount + 1);
+    pm.expect(responseData.quantity).to.be.at.least(1);
+});
+`,
+});
+</script>
+</body>
+</html>

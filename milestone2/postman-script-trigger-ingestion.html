@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Test Script - Trigger Ingestion</title></head>
+<body>
+<script src="postman-script-lib.js"></script>
+<script>
+renderScriptEditor({
+  name: 'Trigger Ingestion',
+  method: 'POST',
+  url: 'http://localhost:3000/api/v1/ingestion/trigger',
+  startLine: 1,
+  code: `
+const isManager = pm.environment.get("role") === "manager";
+
+if (isManager) {
+    pm.test("Response status code is 201 Created", function () {
+        pm.expect(pm.response.code).to.equal(201);
+    });
+
+    pm.test("Response contains queued 'jobId' for the requested adapter", function () {
+        const responseData = pm.response.json();
+        pm.expect(responseData.jobId).to.exist;
+        pm.environment.set("ingestionJobId", responseData.jobId);
+    });
+}
+
+if (!isManager) {
+    pm.test("Request without manager role returns 403 Forbidden", function () {
+        pm.expect(pm.response.code).to.equal(403);
+    });
+
+    pm.test("Forbidden response does not queue a job", function () {
+        const responseData = pm.response.json();
+        pm.expect(responseData.jobId).to.not.exist;
+    });
+}
+`,
+});
+</script>
+</body>
+</html>

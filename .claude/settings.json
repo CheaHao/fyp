@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -m 10 https://valuetrack.duckdns.org/api/v1/health)",
+      "Bash(curl -s -m 10 -X POST https://valuetrack.duckdns.org/api/v1/auth/register -H 'Content-Type: application/json' -d '{\"email\":\"cfg-demo-missingcode@example.com\",\"password\":\"Password123\"}')",
+      "Bash(node login.js)",
+      "Bash(node record.js scenario2)",
+      "Bash(node inspect.js)",
+      "Bash(node inspect2.js)",
+      "Bash(node inspect3.js)",
+      "Bash(node inspect4.js)",
+      "Bash(rm -f videos/*.webm)",
+      "Bash(node demo.js scenario2)",
+      "PowerShell(winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements --scope user 2>&1)",
+      "Bash(curl -s -m 15 -X POST https://valuetrack.duckdns.org/api/v1/auth/send-verification-code -H 'Content-Type: application/json' -d '{\"email\":\"cheahaocheng+cfgdemo@gmail.com\"}')"
+    ]
+  }
+}

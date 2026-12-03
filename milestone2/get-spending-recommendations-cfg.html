@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Control Flow Graph — getRecommendations</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #fff; padding: 2rem; }
+    canvas { display: block; }
+    p { font-family: Arial, sans-serif; font-size: 13px; font-style: italic; text-align: center; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<canvas id="cfg" width="540" height="720"></canvas>
+<p>Figure: Control flow graph for getRecommendations</p>
+<script src="cfg-lib.js"></script>
+<script>
+initCFG('cfg');
+
+// a: 1-2 → 3
+arrow(270, 81, 270, 139);
+label('a', 284, 112);
+
+// b (T): 3 → 4
+arrow(296, 165, 404, 165);
+labelOnLine('T', 350, 165); label('b', 356, 145, 'center');
+
+// c (F): 3 → 6
+arrow(270, 191, 270, 259);
+labelOnLine('F', 270, 225); label('c', 288, 225);
+
+// d: 6 → 7
+arrow(270, 311, 270, 379);
+label('d', 284, 345);
+
+// e (T): 7 → 8
+arrow(270, 431, 270, 499);
+labelOnLine('T', 270, 465); label('e', 288, 465);
+
+// f (F): 7 → 14-15 (horizontal left)
+arrow(244, 405, 126, 405);
+labelOnLine('F', 185, 405); label('f', 179, 385, 'center');
+
+// g (T): 8 → 9
+arrow(296, 525, 404, 525);
+labelOnLine('T', 350, 525); label('g', 356, 505, 'center');
+
+// h: 9 → 7 (loop back, curve up on the right)
+curvedArrow([[438, 500], [470, 390], [296, 408]]);
+label('h', 462, 440);
+
+// i (F): 8 → 11 (down)
+arrow(270, 551, 270, 619);
+labelOnLine('F', 270, 585); label('i', 288, 585);
+
+// j: 11 → 7 (loop back, curve up on the left)
+curvedArrow([[246, 638], [180, 530], [251, 429]]);
+label('j', 186, 535);
+
+circle(270,  55, '1-2');
+circle(270, 165, '3');
+circle(430, 165, '4');
+circle(270, 285, '6');
+circle(270, 405, '7');
+circle(100, 405, '14-15');
+circle(270, 525, '8');
+circle(430, 525, '9');
+circle(270, 645, '11');
+</script>
+</body>
+</html>

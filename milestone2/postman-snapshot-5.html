@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Postman Snapshot 5 - Aid, Admin, Health</title></head>
+<body>
+<script src="postman-lib.js"></script>
+<script>
+renderRun([
+  {
+    method: 'GET', name: 'Aid Eligible Products', status: 200, time: 76, size: '2.4 KB',
+    url: 'http://localhost:3000/api/v1/aid/programs/2/products',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Each entry includes 'productId', 'productName' and 'eligible'",
+      "Only products eligible under the requested program are returned",
+    ],
+  },
+  {
+    method: 'GET', name: 'Aid Partner Supermarkets', status: 200, time: 47, size: '1.1 KB',
+    url: 'http://localhost:3000/api/v1/aid/programs/2/supermarkets',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Each entry includes 'supermarketId' and 'supermarketName'",
+      "Only approved partner supermarkets are returned",
+    ],
+  },
+  {
+    method: 'POST', name: 'Aid Product Recommendations', status: 200, time: 238, size: '1.9 KB',
+    url: 'http://localhost:3000/api/v1/aid/programs/2/product-recommendations',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Scenario: Budget RM100 - Recommended basket total does not exceed the budget",
+      "Scenario: Budget RM100 - Every basket item is eligible under the program",
+      "Basket items include 'cheapestPrice' and 'supermarket'",
+    ],
+  },
+  {
+    method: 'POST', name: 'Create Product Eligibility', status: 201, time: 58, size: '372 B',
+    url: 'http://localhost:3000/api/v1/aid/programs/2/products',
+    tests: [
+      "Response status code is 201 Created",
+      "Response body is a valid JSON object",
+      "Response contains 'eligible: true' for the new record",
+      "Duplicate request returns error 'Product already has eligibility for program'",
+    ],
+  },
+  {
+    method: 'POST', name: 'Create Supermarket Eligibility', status: 201, time: 53, size: '358 B',
+    url: 'http://localhost:3000/api/v1/aid/programs/2/supermarkets',
+    tests: [
+      "Response status code is 201 Created",
+      "Response body is a valid JSON object",
+      "Response contains 'eligible: true' for the new record",
+      "Duplicate request returns error 'Supermarket already has eligibility for program'",
+    ],
+  },
+  {
+    method: 'POST', name: 'Trigger Ingestion', status: 201, time: 91, size: '294 B',
+    url: 'http://localhost:3000/api/v1/ingestion/trigger',
+    tests: [
+      "Response status code is 201 Created",
+      "Response body is a valid JSON object",
+      "Response contains queued 'jobId' for the requested adapter",
+      "Request without manager role returns 403 Forbidden",
+    ],
+  },
+  {
+    method: 'POST', name: 'Upload Pricecatcher File', status: 201, time: 327, size: '316 B',
+    url: 'http://localhost:3000/api/v1/imports/opendosm/pricecatcher',
+    tests: [
+      "Response status code is 201 Created",
+      "Response body is a valid JSON object",
+      "Response contains import 'jobId' and 'status: pending'",
+      "Request without a file returns error 'File is required'",
+    ],
+  },
+  {
+    method: 'GET', name: 'List Jobs', status: 200, time: 38, size: '1.7 KB',
+    url: 'http://localhost:3000/api/v1/jobs?status=completed&limit=20',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body contains a 'data' array",
+      "Each job includes 'type', 'status' and 'createdAt'",
+      "Jobs are filtered by the requested status",
+    ],
+  },
+  {
+    method: 'GET', name: 'Health Check', status: 200, time: 22, size: '486 B',
+    url: 'http://localhost:3000/api/v1/health',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Response contains 'status: ok'",
+      "Database and Redis components report 'healthy'",
+      "Queue statistics are included for all job queues",
+    ],
+  },
+]);
+</script>
+</body>
+</html>

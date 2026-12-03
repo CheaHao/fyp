@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Test Script - Aid Product Recommendations</title></head>
+<body>
+<script src="postman-script-lib.js"></script>
+<script>
+renderScriptEditor({
+  name: 'Aid Product Recommendations',
+  method: 'POST',
+  url: 'http://localhost:3000/api/v1/aid/programs/{{programId}}/product-recommendations',
+  startLine: 1,
+  code: `
+pm.test("Response status code is 200 OK", function () {
+    pm.response.to.have.status(200);
+});
+
+const responseData = pm.response.json();
+const requestBody = JSON.parse(pm.request.body.raw);
+
+pm.test("Scenario: Budget RM100 - Recommended basket total does not exceed the budget", function () {
+    pm.expect(responseData.totalCost).to.be.at.most(requestBody.budget);
+});
+
+pm.test("Scenario: Budget RM100 - Every basket item is eligible under the program", function () {
+    responseData.items.forEach(function (item) {
+        pm.expect(item.isAidEligible).to.equal(true);
+    });
+});
+
+pm.test("Basket items include 'cheapestPrice' and 'supermarket'", function () {
+    responseData.items.forEach(function (item) {
+        pm.expect(item).to.have.property('cheapestPrice');
+        pm.expect(item).to.have.property('supermarket');
+    });
+});
+`,
+});
+</script>
+</body>
+</html>

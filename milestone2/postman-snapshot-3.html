@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Postman Snapshot 3 - Cart and Stores</title></head>
+<body>
+<script src="postman-lib.js"></script>
+<script>
+renderRun([
+  {
+    method: 'POST', name: 'Get or Create Cart', status: 201, time: 51, size: '388 B',
+    url: 'http://localhost:3000/api/v1/carts',
+    tests: [
+      "Response status code is 201 Created",
+      "Response body is a valid JSON object",
+      "Response contains cart 'id' belonging to the authenticated user",
+      "Store cart id for subsequent requests",
+    ],
+  },
+  {
+    method: 'POST', name: 'Add Cart Item', status: 201, time: 68, size: '452 B',
+    url: 'http://localhost:3000/api/v1/carts/7/items',
+    tests: [
+      "Response status code is 201 Created",
+      "Response body is a valid JSON object",
+      "Scenario: Add VALID product - Response contains item 'id' and 'quantity'",
+      "Scenario: Add VALID product - 'productId' matches the request body",
+      "Cart item count increased by one",
+    ],
+  },
+  {
+    method: 'PATCH', name: 'Update Cart Item', status: 200, time: 47, size: '441 B',
+    url: 'http://localhost:3000/api/v1/carts/7/items/31',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Item 'quantity' is updated to the requested value",
+      "Other cart items remain unchanged",
+    ],
+  },
+  {
+    method: 'DELETE', name: 'Remove Cart Item', status: 200, time: 42, size: '96 B',
+    url: 'http://localhost:3000/api/v1/carts/7/items/31',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Removed item no longer appears in the cart",
+      "Cart item count decreased by one",
+    ],
+  },
+  {
+    method: 'GET', name: 'Compare Cart', status: 200, time: 412, size: '2.7 KB',
+    url: 'http://localhost:3000/api/v1/carts/7/compare?lat=3.1390&lon=101.6869&radiusKm=10',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Response contains a 'retailers' array with total cost per supermarket",
+      "Cheapest retailer is ranked first",
+      "Each retailer breakdown lists priced and unpriced cart items",
+    ],
+  },
+  {
+    method: 'POST', name: 'Check Availability', status: 200, time: 386, size: '1.4 KB',
+    url: 'http://localhost:3000/api/v1/carts/7/check-availability',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Each cart item reports availability per nearby store",
+      "Stores outside the requested radius are excluded",
+    ],
+  },
+  {
+    method: 'GET', name: 'List Stores', status: 200, time: 44, size: '2.2 KB',
+    url: 'http://localhost:3000/api/v1/stores?lat=3.1390&lon=101.6869&radiusKm=10',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Each store includes 'name', 'latitude' and 'longitude'",
+      "Stores are sorted by distance in ascending order",
+    ],
+  },
+]);
+</script>
+</body>
+</html>

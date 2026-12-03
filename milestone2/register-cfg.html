@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Control Flow Graph — register</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #fff; padding: 2rem; }
+    canvas { display: block; }
+    p { font-family: Arial, sans-serif; font-size: 13px; font-style: italic; text-align: center; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<canvas id="cfg" width="480" height="860"></canvas>
+<p>Figure: Control flow graph for register</p>
+
+<script>
+const canvas = document.getElementById('cfg');
+const ctx = canvas.getContext('2d');
+
+ctx.font = '13px Arial';
+ctx.strokeStyle = 'black';
+ctx.fillStyle = 'black';
+ctx.lineWidth = 1.5;
+
+// ── helpers ──────────────────────────────────────────────
+
+function circle(x, y, label) {
+  ctx.beginPath();
+  ctx.arc(x, y, 26, 0, Math.PI * 2);
+  ctx.strokeStyle = 'black';
+  ctx.stroke();
+  ctx.fillStyle = 'white';
+  ctx.fill();
+  ctx.fillStyle = 'black';
+  ctx.font = '13px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x, y);
+}
+
+function arrow(x1, y1, x2, y2) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const headLen = 10;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = 'black';
+  ctx.stroke();
+  // arrowhead
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 7), y2 - headLen * Math.sin(angle - Math.PI / 7));
+  ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 7), y2 - headLen * Math.sin(angle + Math.PI / 7));
+  ctx.closePath();
+  ctx.fillStyle = 'black';
+  ctx.fill();
+}
+
+function curvedArrow(points) {
+  // points: array of [x,y] — drawn as quadratic/bezier curve
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  if (points.length === 3) {
+    ctx.quadraticCurveTo(points[1][0], points[1][1], points[2][0], points[2][1]);
+  } else {
+    ctx.bezierCurveTo(points[1][0], points[1][1], points[2][0], points[2][1], points[3][0], points[3][1]);
+  }
+  ctx.strokeStyle = 'black';
+  ctx.stroke();
+  // arrowhead at end
+  const last = points[points.length - 1];
+  const prev = points[points.length - 2];
+  const angle = Math.atan2(last[1] - prev[1], last[0] - prev[0]);
+  const headLen = 10;
+  ctx.beginPath();
+  ctx.moveTo(last[0], last[1]);
+  ctx.lineTo(last[0] - headLen * Math.cos(angle - Math.PI / 7), last[1] - headLen * Math.sin(angle - Math.PI / 7));
+  ctx.lineTo(last[0] - headLen * Math.cos(angle + Math.PI / 7), last[1] - headLen * Math.sin(angle + Math.PI / 7));
+  ctx.closePath();
+  ctx.fillStyle = 'black';
+  ctx.fill();
+}
+
+function label(text, x, y, align = 'left') {
+  ctx.fillStyle = 'black';
+  ctx.font = '12px Arial';
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+}
+
+// Label ON the line — clears a white rect behind it so it looks like it sits on the arrow
+function labelOnLine(text, x, y) {
+  ctx.font = '12px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 4;
+  ctx.fillStyle = 'white';
+  ctx.fillRect(x - w / 2, y - 8, w, 16);
+  ctx.fillStyle = 'black';
+  ctx.fillText(text, x, y);
+}
+
+// ── node positions ────────────────────────────────────────
+const N = {
+  n12:   [242,  55],
+  n3:    [242, 165],
+  n45:   [242, 295],
+  errA:  [390, 295],
+  n67:   [242, 415],
+  errB:  [390, 415],
+  n89:   [242, 535],
+  errC:  [390, 535],
+  n10:   [242, 645],
+  n1617: [ 80, 295],
+  errD:  [ 80, 415],
+  n1112: [242, 765],
+};
+
+// ── draw edges FIRST (under nodes) ───────────────────────
+
+// a: 1-2 → 3
+arrow(242, 81, 242, 139);
+label('a', 256, 112);
+
+// T b: 3 → 4-5
+arrow(242, 191, 242, 269);
+labelOnLine('T', 242, 230); label('b', 260, 230);
+
+// F c: 3 → 16-17  (curve)
+curvedArrow([[215, 158], [140, 158], [106, 269]]);
+labelOnLine('F', 158, 162); label('c', 178, 146);
+
+// T d: 4-5 → errA
+arrow(268, 295, 364, 295);
+labelOnLine('T', 316, 295); label('d', 322, 275, 'center');
+
+// F e: 4-5 → 6-7
+arrow(242, 321, 242, 389);
+labelOnLine('F', 242, 355); label('e', 260, 355);
+
+// F f: 6-7 → errB
+arrow(268, 415, 364, 415);
+labelOnLine('F', 316, 415); label('f', 322, 395, 'center');
+
+// T g: 6-7 → 8-9
+arrow(242, 441, 242, 509);
+labelOnLine('T', 242, 475); label('g', 260, 475);
+
+// F h: 8-9 → errC
+arrow(268, 535, 364, 535);
+labelOnLine('F', 316, 535); label('h', 322, 515, 'center');
+
+// T i: 8-9 → 10
+arrow(242, 561, 242, 619);
+labelOnLine('T', 242, 590); label('i', 260, 590);
+
+// j: 10 → 11-12
+arrow(242, 671, 242, 739);
+label('j', 256, 708);
+
+// T k: 16-17 → errD
+arrow(80, 321, 80, 389);
+labelOnLine('T', 80, 355); label('k', 98, 355);
+
+// F l: 16-17 → 11-12  (curve along left)
+// curve midpoint at t=0.5 is ≈ (73, 551)
+curvedArrow([[58, 315], [10, 565], [216, 761]]);
+labelOnLine('F', 73, 551); label('l', 90, 536);
+
+// ── draw nodes ON TOP ─────────────────────────────────────
+circle(242,  55, '1-2');
+circle(242, 165, '3');
+circle(242, 295, '4-5');
+circle(390, 295, 'error A');
+circle(242, 415, '6-7');
+circle(390, 415, 'error B');
+circle(242, 535, '8-9');
+circle(390, 535, 'error C');
+circle(242, 645, '10');
+circle( 80, 295, '16-17');
+circle( 80, 415, 'error D');
+circle(242, 765, '11-12');
+</script>
+</body>
+</html>

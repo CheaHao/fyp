@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Control Flow Graph — compare</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #fff; padding: 2rem; }
+    canvas { display: block; }
+    p { font-family: Arial, sans-serif; font-size: 13px; font-style: italic; text-align: center; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<canvas id="cfg" width="520" height="920"></canvas>
+<p>Figure: Control flow graph for compare</p>
+
+<script>
+const canvas = document.getElementById('cfg');
+const ctx = canvas.getContext('2d');
+ctx.lineWidth = 1.5;
+
+function circle(x, y, label) {
+  ctx.beginPath();
+  ctx.arc(x, y, 26, 0, Math.PI * 2);
+  ctx.strokeStyle = 'black';
+  ctx.stroke();
+  ctx.fillStyle = 'white';
+  ctx.fill();
+  ctx.fillStyle = 'black';
+  ctx.font = '12px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x, y);
+}
+
+function arrow(x1, y1, x2, y2) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const headLen = 10;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = 'black';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 7), y2 - headLen * Math.sin(angle - Math.PI / 7));
+  ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 7), y2 - headLen * Math.sin(angle + Math.PI / 7));
+  ctx.closePath();
+  ctx.fillStyle = 'black';
+  ctx.fill();
+}
+
+function curvedArrow(points) {
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  ctx.quadraticCurveTo(points[1][0], points[1][1], points[2][0], points[2][1]);
+  ctx.strokeStyle = 'black';
+  ctx.stroke();
+  const last = points[2];
+  const prev = points[1];
+  const angle = Math.atan2(last[1] - prev[1], last[0] - prev[0]);
+  const headLen = 10;
+  ctx.beginPath();
+  ctx.moveTo(last[0], last[1]);
+  ctx.lineTo(last[0] - headLen * Math.cos(angle - Math.PI / 7), last[1] - headLen * Math.sin(angle - Math.PI / 7));
+  ctx.lineTo(last[0] - headLen * Math.cos(angle + Math.PI / 7), last[1] - headLen * Math.sin(angle + Math.PI / 7));
+  ctx.closePath();
+  ctx.fillStyle = 'black';
+  ctx.fill();
+}
+
+function label(text, x, y, align = 'left') {
+  ctx.fillStyle = 'black';
+  ctx.font = '12px Arial';
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+}
+
+function labelOnLine(text, x, y) {
+  ctx.font = '12px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 4;
+  ctx.fillStyle = 'white';
+  ctx.fillRect(x - w / 2, y - 8, w, 16);
+  ctx.fillStyle = 'black';
+  ctx.fillText(text, x, y);
+}
+
+// ── edges ──
+
+// a: 1 → 2
+arrow(260, 81, 260, 139);
+label('a', 274, 112);
+
+// b (T): 2 → 3 (curve to the left)
+curvedArrow([[234, 177], [140, 185], [108, 232]]);
+labelOnLine('T', 155, 195); label('b', 172, 182);
+
+// c: 3 → 5-6 (curve back to the main chain)
+curvedArrow([[108, 278], [160, 305], [232, 292]]);
+label('c', 152, 318);
+
+// d (F): 2 → 5-6
+arrow(260, 191, 260, 259);
+labelOnLine('F', 260, 225); label('d', 278, 225);
+
+// e: 5-6 → 7
+arrow(260, 311, 260, 369);
+label('e', 274, 340);
+
+// f (T): 7 → return A
+arrow(286, 395, 394, 395);
+labelOnLine('T', 340, 395); label('f', 346, 375, 'center');
+
+// g (F): 7 → 10-11
+arrow(260, 421, 260, 479);
+labelOnLine('F', 260, 450); label('g', 278, 450);
+
+// h (F): 10-11 → return B
+arrow(286, 505, 394, 505);
+labelOnLine('F', 340, 505); label('h', 346, 485, 'center');
+
+// i (T): 10-11 → 14-15
+arrow(260, 531, 260, 589);
+labelOnLine('T', 260, 560); label('i', 278, 560);
+
+// j (F): 14-15 → return C
+arrow(286, 615, 394, 615);
+labelOnLine('F', 340, 615); label('j', 346, 595, 'center');
+
+// k (T): 14-15 → 18-19
+arrow(260, 641, 260, 699);
+labelOnLine('T', 260, 670); label('k', 278, 670);
+
+// l (F): 18-19 → return D
+arrow(286, 725, 394, 725);
+labelOnLine('F', 340, 725); label('l', 346, 705, 'center');
+
+// m (T): 18-19 → 22-24
+arrow(260, 751, 260, 819);
+labelOnLine('T', 260, 785); label('m', 278, 785);
+
+// ── nodes ──
+circle(260,  55, '1');
+circle(260, 165, '2');
+circle(100, 255, '3');
+circle(260, 285, '5-6');
+circle(260, 395, '7');
+circle(420, 395, 'return A');
+circle(260, 505, '10-11');
+circle(420, 505, 'return B');
+circle(260, 615, '14-15');
+circle(420, 615, 'return C');
+circle(260, 725, '18-19');
+circle(420, 725, 'return D');
+circle(260, 845, '22-24');
+</script>
+</body>
+</html>

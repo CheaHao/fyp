@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Control Flow Graph — findProductEligibility</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #fff; padding: 2rem; }
+    canvas { display: block; }
+    p { font-family: Arial, sans-serif; font-size: 13px; font-style: italic; text-align: center; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<canvas id="cfg" width="500" height="640"></canvas>
+<p>Figure: Control flow graph for findProductEligibility</p>
+<script src="cfg-lib.js"></script>
+<script>
+initCFG('cfg');
+
+// a: 1-2 → 3
+arrow(240, 81, 240, 144);
+label('a', 254, 112);
+
+// b (F): 3 → error A
+arrow(266, 170, 374, 170);
+labelOnLine('F', 320, 170); label('b', 326, 150, 'center');
+
+// c (T): 3 → 6-7
+arrow(240, 196, 240, 274);
+labelOnLine('T', 240, 235); label('c', 258, 235);
+
+// d (T): 6-7 → 8
+arrow(266, 300, 374, 300);
+labelOnLine('T', 320, 300); label('d', 326, 280, 'center');
+
+// e (F): 6-7 → 13-14 (straight down, long)
+arrow(240, 326, 240, 534);
+labelOnLine('F', 240, 430); label('e', 258, 430);
+
+// f (T): 8 → 9 (down)
+arrow(400, 326, 400, 404);
+labelOnLine('T', 400, 365); label('f', 418, 365);
+
+// g (F): 8 → 11 (right-down curve to node 11 placed left-below)
+curvedArrow([[378, 318], [330, 380], [330, 404]]);
+labelOnLine('F', 343, 360); label('g', 356, 348);
+
+// h: 11 → 13-14
+curvedArrow([[318, 426], [280, 500], [264, 546]]);
+label('h', 296, 490);
+
+circle(240,  55, '1-2');
+circle(240, 170, '3');
+circle(400, 170, 'error A');
+circle(240, 300, '6-7');
+circle(400, 300, '8');
+circle(400, 430, '9');
+circle(330, 430, '11');
+circle(240, 560, '13-14');
+</script>
+</body>
+</html>

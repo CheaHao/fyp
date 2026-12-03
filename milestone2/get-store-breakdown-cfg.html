@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Control Flow Graph — getStoreBreakdown</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #fff; padding: 2rem; }
+    canvas { display: block; }
+    p { font-family: Arial, sans-serif; font-size: 13px; font-style: italic; text-align: center; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<canvas id="cfg" width="470" height="380"></canvas>
+<p>Figure: Control flow graph for getStoreBreakdown</p>
+<script src="cfg-lib.js"></script>
+<script>
+initCFG('cfg');
+
+// a: 1-2 → 3
+arrow(220, 81, 220, 144);
+label('a', 234, 112);
+
+// b (T): 3 → 4
+arrow(246, 170, 354, 170);
+labelOnLine('T', 300, 170); label('b', 306, 150, 'center');
+
+// c (F): 3 → 6-8
+arrow(220, 196, 220, 274);
+labelOnLine('F', 220, 235); label('c', 238, 235);
+
+circle(220,  55, '1-2');
+circle(220, 170, '3');
+circle(380, 170, '4');
+circle(220, 300, '6-8');
+</script>
+</body>
+</html>

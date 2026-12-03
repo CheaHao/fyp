@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Test Script - Health Check</title></head>
+<body>
+<script src="postman-script-lib.js"></script>
+<script>
+renderScriptEditor({
+  name: 'Health Check',
+  method: 'GET',
+  url: 'http://localhost:3000/api/v1/health',
+  startLine: 1,
+  code: `
+pm.test("Response status code is 200 OK", function () {
+    pm.response.to.have.status(200);
+});
+
+pm.test("Response body is a valid JSON object", function () {
+    pm.expect(pm.response.json()).to.be.an('object');
+});
+
+const responseData = pm.response.json();
+
+pm.test("Response contains 'status: ok'", function () {
+    pm.expect(responseData.status).to.equal('ok');
+});
+
+pm.test("Database and Redis components report 'healthy'", function () {
+    pm.expect(responseData.components.database).to.equal('healthy');
+    pm.expect(responseData.components.redis).to.equal('healthy');
+});
+
+pm.test("Queue statistics are included for all job queues", function () {
+    pm.expect(responseData.queues).to.be.an('object');
+    Object.keys(responseData.queues).forEach(function (queueName) {
+        pm.expect(responseData.queues[queueName]).to.have.property('waiting');
+        pm.expect(responseData.queues[queueName]).to.have.property('active');
+    });
+});
+`,
+});
+</script>
+</body>
+</html>

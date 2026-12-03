@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Postman Snapshot 1 - Auth</title></head>
+<body>
+<script src="postman-lib.js"></script>
+<script>
+renderRun([
+  {
+    method: 'POST', name: 'Register', status: 201, time: 184, size: '612 B',
+    url: 'http://localhost:3000/api/v1/auth/register',
+    tests: [
+      "Response body is a valid JSON object",
+      "Request body includes non-empty 'name'",
+      "Request body includes non-empty 'email'",
+      "Scenario: Consumer Registration - Status code is 201 Created",
+      "Scenario: Consumer Registration - Response contains 'accessToken' and 'refreshToken'",
+    ],
+  },
+  {
+    method: 'POST', name: 'Sign In', status: 200, time: 132, size: '598 B',
+    url: 'http://localhost:3000/api/v1/auth/login',
+    tests: [
+      "Response status code is 200 OK",
+      "Response has the required Content-Type header with value application/json",
+      "Response body is a valid JSON object",
+      "Check for sensitive information in the response",
+      "Store authentication token for subsequent requests",
+    ],
+  },
+  {
+    method: 'POST', name: 'Refresh Token', status: 200, time: 58, size: '584 B',
+    url: 'http://localhost:3000/api/v1/auth/refresh',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Response contains a new 'accessToken'",
+      "New access token differs from the previous token",
+    ],
+  },
+  {
+    method: 'GET', name: 'Get Profile', status: 200, time: 41, size: '326 B',
+    url: 'http://localhost:3000/api/v1/auth/profile',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Response contains 'email' matching the registered account",
+      "Response does not expose the password hash",
+    ],
+  },
+  {
+    method: 'POST', name: 'Forgot Password', status: 200, time: 312, size: '184 B',
+    url: 'http://localhost:3000/api/v1/auth/forgot-password',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Response contains 'message: If the email exists, a reset link has been sent'",
+      "Response time is within acceptable threshold",
+    ],
+  },
+  {
+    method: 'POST', name: 'Reset Password', status: 200, time: 96, size: '162 B',
+    url: 'http://localhost:3000/api/v1/auth/reset-password',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON object",
+      "Response contains 'message: Password updated successfully'",
+      "Sign in with the new password succeeds",
+    ],
+  },
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Postman Snapshot 4 - Spending Analytics</title></head>
+<body>
+<script src="postman-lib.js"></script>
+<script>
+renderRun([
+  {
+    method: 'POST', name: 'Record Spending', status: 201, time: 89, size: '684 B',
+    url: 'http://localhost:3000/api/v1/spending',
+    tests: [
+      "Response status code is 201 Created",
+      "Response body is a valid JSON object",
+      "Scenario: Record VALID transaction - Response contains transaction 'id'",
+      "Scenario: Record VALID transaction - 'totalAmount' matches the sum of items",
+      "Transaction items are persisted with category references",
+    ],
+  },
+  {
+    method: 'GET', name: 'Monthly Spending Summary', status: 200, time: 52, size: '928 B',
+    url: 'http://localhost:3000/api/v1/spending/analytics/monthly?startDate=2026-01-01&endDate=2026-06-01',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Each month entry includes 'month' and 'totalSpent'",
+      "Recorded transaction is reflected in the current month total",
+    ],
+  },
+  {
+    method: 'GET', name: 'Spending by Category', status: 200, time: 57, size: '764 B',
+    url: 'http://localhost:3000/api/v1/spending/analytics/by-category?startDate=2026-01-01&endDate=2026-06-01',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Each entry includes 'category', 'totalSpent' and 'percentage'",
+      "Percentages sum to approximately 100",
+    ],
+  },
+  {
+    method: 'GET', name: 'Spending by Store', status: 200, time: 49, size: '702 B',
+    url: 'http://localhost:3000/api/v1/spending/analytics/by-store?startDate=2026-01-01&endDate=2026-06-01',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Each entry includes 'storeName' and 'totalSpent'",
+      "Stores are sorted by total spent in descending order",
+    ],
+  },
+  {
+    method: 'GET', name: 'Spending Recommendations', status: 200, time: 124, size: '1.6 KB',
+    url: 'http://localhost:3000/api/v1/spending/recommendations',
+    tests: [
+      "Response status code is 200 OK",
+      "Response body is a valid JSON array",
+      "Each recommendation includes 'type', 'message' and 'estimatedSaving'",
+      "Recommendations are ranked by estimated saving",
+    ],
+  },
+]);
+</script>
+</body>
+</html>

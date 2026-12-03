@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>State Diagram - Price Alert Creation</title></head>
+<body style="margin:0;background:#fff;">
+<canvas id="cv" width="680" height="840"></canvas>
+<script src="state-lib.js"></script>
+<script>
+initState('cv');
+const X = 300;
+
+initialNode(X, 60);
+arrowV(X, 76, 146);
+
+const w1 = stateBox(X, 170, 'Signing In (S1)');
+selfLoop(X, 170, w1, 'Invalid Credentials (IC)', 'Error Message (EM)');
+
+arrowV(X, 189, 296);
+transLabel(X, 232, 'Valid Credentials (VC)', 'Display Product Details (PD)');
+
+const w2 = stateBox(X, 320, 'Viewing Product Details (S2)');
+
+arrowV(X, 339, 446);
+transLabel(X, 382, 'Click "Set Alert" (SA)', 'Display Alert Form (AF)');
+
+const w3 = stateBox(X, 470, 'Filling Alert Form (S3)');
+
+arrowV(X, 489, 596);
+transLabel(X, 532, 'Submit (S)', 'Alert Created (AC)');
+
+const w4 = stateBox(X, 620, 'Saving Alert Rule (S4)');
+
+arrowV(X, 639, 706);
+finalNode(X, 726);
+</script>
+</body>
+</html>

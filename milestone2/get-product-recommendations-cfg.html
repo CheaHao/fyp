@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Control Flow Graph — getProductRecommendations</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #fff; padding: 2rem; }
+    canvas { display: block; }
+    p { font-family: Arial, sans-serif; font-size: 13px; font-style: italic; text-align: center; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<canvas id="cfg" width="520" height="700"></canvas>
+<p>Figure: Control flow graph for getProductRecommendations</p>
+<script src="cfg-lib.js"></script>
+<script>
+initCFG('cfg');
+
+// a: 1-2 → 3
+arrow(260, 81, 260, 139);
+label('a', 274, 112);
+
+// b (T): 3 → 4
+arrow(286, 165, 394, 165);
+labelOnLine('T', 340, 165); label('b', 346, 145, 'center');
+
+// c (F): 3 → 6-7
+arrow(260, 191, 260, 259);
+labelOnLine('F', 260, 225); label('c', 278, 225);
+
+// d (T): 6-7 → 8 (curve left)
+curvedArrow([[234, 297], [150, 305], [116, 354]]);
+labelOnLine('T', 168, 312); label('d', 184, 300);
+
+// e: 8 → 10 (curve back to main)
+curvedArrow([[112, 404], [160, 430], [234, 412]]);
+label('e', 158, 442);
+
+// f (F): 6-7 → 10
+arrow(260, 311, 260, 379);
+labelOnLine('F', 260, 345); label('f', 278, 345);
+
+// g (T): 10 → return A
+arrow(286, 405, 394, 405);
+labelOnLine('T', 340, 405); label('g', 346, 385, 'center');
+
+// h (F): 10 → 13-14
+arrow(260, 431, 260, 499);
+labelOnLine('F', 260, 465); label('h', 278, 465);
+
+// i (T): 13-14 → return B
+arrow(286, 525, 394, 525);
+labelOnLine('T', 340, 525); label('i', 346, 505, 'center');
+
+// j (F): 13-14 → 17-19
+arrow(260, 551, 260, 619);
+labelOnLine('F', 260, 585); label('j', 278, 585);
+
+circle(260,  55, '1-2');
+circle(260, 165, '3');
+circle(420, 165, '4');
+circle(260, 285, '6-7');
+circle(90, 380, '8');
+circle(260, 405, '10');
+circle(420, 405, 'return A');
+circle(260, 525, '13-14');
+circle(420, 525, 'return B');
+circle(260, 645, '17-19');
+</script>
+</body>
+</html>
