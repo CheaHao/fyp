@@ -41,7 +41,7 @@ Output revealed leading spaces on every value:
 
 ```
 SMTP_USER= cheahaocheng@gmail.com
-SMTP_PASS= ***REMOVED***
+SMTP_PASS= <REDACTED_GMAIL_APP_PASSWORD>
 EMAIL_FROM= cheahaocheng@gmail.com
 ```
 
@@ -52,7 +52,7 @@ sed -i 's|^SMTP_USER= *|SMTP_USER=|' /root/valuetrack/.env
 sed -i 's|^SMTP_PASS= *|SMTP_PASS=|' /root/valuetrack/.env
 sed -i 's|^EMAIL_FROM= *|EMAIL_FROM=|' /root/valuetrack/.env
 # Also removed spaces from the app password (Gmail format has spaces for readability only)
-sed -i 's|^SMTP_PASS=***REMOVED***|SMTP_PASS=***REMOVED***|' /root/valuetrack/.env
+sed -i 's|^SMTP_PASS=<REDACTED_GMAIL_APP_PASSWORD>|SMTP_PASS=<REDACTED_GMAIL_APP_PASSWORD>|' /root/valuetrack/.env
 ```
 
 Recreated the container:
@@ -158,7 +158,7 @@ docker exec valuetrack-api env | grep SMTP
 
 Output:
 ```
-SMTP_PASS=***REMOVED***
+SMTP_PASS=<REDACTED_GMAIL_APP_PASSWORD>
 SMTP_PORT=587
 SMTP_USER=cheahaocheng@gmail.com
 SMTP_HOST=smtp.gmail.com
